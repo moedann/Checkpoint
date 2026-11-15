@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../bridge.dart';
 import '../journey.dart';
+import '../question_player/pack_practice_screen.dart';
 import '../review_question_parser.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_ui.dart' show EmptyState;
@@ -70,6 +71,19 @@ class _ReviewQuestionsScreenState extends State<ReviewQuestionsScreen> {
             ],
             const SizedBox(height: 4),
             const Caption('数字はステージ。20問ごとに1つ進みます。'),
+            const SizedBox(height: 20),
+            JourneyCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                key: const ValueKey('open_sample_pack'),
+                title: const Text('答え方の見本を解く'),
+                subtitle: const Text('選ぶ・入力・表・並べ替え・分類・穴埋め・自己採点の10問'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const PackPracticeScreen(load: loadSamplePack)),
+                ),
+              ),
+            ),
           ],
         ),
       ),
