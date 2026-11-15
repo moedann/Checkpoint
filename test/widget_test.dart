@@ -12,6 +12,24 @@ class FakeBridge extends NanishiniBridge {
 
   AppSnapshot snapshot;
   int introAcceptedCount = 0;
+  final recordedAnswers = <(String, bool)>[];
+  final savedGoals = <JourneyGoal>[];
+
+  @override
+  Future<void> recordReviewAnswer(String id, bool correct) async {
+    recordedAnswers.add((id, correct));
+  }
+
+  @override
+  Future<void> setJourneyGoal(JourneyGoal goal) async {
+    savedGoals.add(goal);
+    snapshot = copySnapshot(snapshot, journey: goal);
+  }
+
+  @override
+  Future<void> setSelectedQuestionBookIds(Set<String> ids) async {
+    snapshot = copySnapshot(snapshot, selectedQuestionBookIds: ids);
+  }
 
   @override
   Future<AppSnapshot> loadSnapshot() async => snapshot;
@@ -19,15 +37,7 @@ class FakeBridge extends NanishiniBridge {
   @override
   Future<void> acceptIntro() async {
     introAcceptedCount += 1;
-    snapshot = AppSnapshot(
-      introAccepted: true,
-      permissionSummary: snapshot.permissionSummary,
-      pauseSummary: snapshot.pauseSummary,
-      purposeCategories: snapshot.purposeCategories,
-      purposeItems: snapshot.purposeItems,
-      activityCategories: snapshot.activityCategories,
-      privacyConfiguration: snapshot.privacyConfiguration,
-    );
+    snapshot = copySnapshot(snapshot, introAccepted: true);
   }
 
   @override
@@ -102,6 +112,32 @@ class FakeBridge extends NanishiniBridge {
   Future<void> updatePurposeItem(PurposeItem item) async {}
 }
 
+AppSnapshot copySnapshot(
+  AppSnapshot s, {
+  bool? introAccepted,
+  JourneyGoal? journey,
+  Set<String>? selectedQuestionBookIds,
+  List<ReviewQuestion>? reviewQuestions,
+  List<StudyAnswer>? studyLog,
+}) => AppSnapshot(
+  introAccepted: introAccepted ?? s.introAccepted,
+  checkpointEnabled: s.checkpointEnabled,
+  reviewCaptchaEnabled: s.reviewCaptchaEnabled,
+  permissionSummary: s.permissionSummary,
+  pauseSummary: s.pauseSummary,
+  purposeCategories: s.purposeCategories,
+  purposeItems: s.purposeItems,
+  activityCategories: s.activityCategories,
+  privacyConfiguration: s.privacyConfiguration,
+  targetApps: s.targetApps,
+  reviewQuestions: reviewQuestions ?? s.reviewQuestions,
+  questionBooks: s.questionBooks,
+  selectedQuestionBookIds: selectedQuestionBookIds ?? s.selectedQuestionBookIds,
+  reviewQuestionCount: s.reviewQuestionCount,
+  journey: journey ?? s.journey,
+  studyLog: studyLog ?? s.studyLog,
+);
+
 void main() {
   testWidgets('first launch explains the value before entering the app', (
     tester,
@@ -152,14 +188,33 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NavigationBar), findsNothing);
-    expect(find.text('調べたら、勉強に戻ろう。'), findsOneWidget);
+    expect(find.text('何の合格を\nめざしますか？'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('accept_intro_button')),
       300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    // めざす検定が空の間は先へ進めない
+    expect(
+      tester.widget<FilledButton>(find.byKey(const ValueKey('accept_intro_button'))).onPressed,
+      isNull,
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('exam_name_field')),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(find.byKey(const ValueKey('exam_name_field')), '基本情報技術者試験');
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('accept_intro_button')),
+      300,
+      scrollable: find.byType(Scrollable).first,
     );
     await tester.tap(find.byKey(const ValueKey('accept_intro_button')));
     await tester.pumpAndSettle();
     expect(bridge.introAcceptedCount, 0);
+    expect(bridge.savedGoals.single.examName, '基本情報技術者試験');
     bridge.snapshot = AppSnapshot(
       introAccepted: false,
       permissionSummary: const PermissionSummary(
@@ -175,13 +230,23 @@ void main() {
       purposeItems: bridge.snapshot.purposeItems,
       activityCategories: bridge.snapshot.activityCategories,
       privacyConfiguration: bridge.snapshot.privacyConfiguration,
+      journey: bridge.snapshot.journey,
     );
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('accept_intro_button')),
       300,
+      scrollable: find.byType(Scrollable).first,
     );
     await tester.tap(find.byKey(const ValueKey('accept_intro_button')));
     await tester.pumpAndSettle();
@@ -237,6 +302,9 @@ void main() {
   testWidgets('four-tab shell renders home status and navigation', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
     final bridge = FakeBridge(
       snapshot: AppSnapshot(
         introAccepted: true,
@@ -260,12 +328,14 @@ void main() {
     await tester.pumpWidget(NanishiniApp(bridge: bridge));
     await tester.pumpAndSettle();
 
-    expect(find.text('今日の振り返り'), findsOneWidget);
-    expect(find.text('今日はまだCheckpointを通っていません'), findsOneWidget);
-    expect(find.text('問題'), findsOneWidget);
-    expect(find.text('設定が必要です'), findsOneWidget);
-    expect(find.text('ホーム'), findsOneWidget);
-    expect(find.text('分析'), findsOneWidget);
-    expect(find.text('設定'), findsOneWidget);
+    expect(find.text('！ 設定が必要です'), findsOneWidget);
+    expect(find.text('問題集がまだありません'), findsOneWidget);
+    for (final tab in ['ホーム', '問題集', '記録', '設定']) {
+      expect(find.text(tab), findsOneWidget);
+    }
+    await tester.tap(find.text('記録'));
+    await tester.pumpAndSettle();
+    expect(find.text('旅の記録'), findsOneWidget);
+    expect(find.text('もう一度解きたい問題'), findsOneWidget);
   });
 }

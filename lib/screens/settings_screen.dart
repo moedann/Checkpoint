@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../bridge.dart';
+import '../theme/app_theme.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/journey_ui.dart';
+import 'journey_goal_editor.dart';
 import 'management_screens.dart';
 import 'review_questions_screen.dart';
 
@@ -54,10 +57,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
           _SettingsGroup(
-            title: 'Checkpoint',
+            title: '旅',
+            children: [
+              _SettingsTile(
+                icon: Icons.flag_outlined,
+                title: 'めざす検定',
+                subtitle: widget.snapshot.journey.hasExam ? widget.snapshot.journey.examName : '未設定',
+                onTap: _editJourney,
+              ),
+              _SettingsTile(
+                icon: Icons.event_outlined,
+                title: '試験日',
+                subtitle: widget.snapshot.journey.examDate.isEmpty ? '未設定' : formatExamDate(widget.snapshot.journey.examDate),
+                onTap: _editJourney,
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          _SettingsGroup(
+            title: 'アプリを開く時',
             children: [
               SwitchListTile(
-                secondary: const Icon(Icons.check_circle_outline_rounded),
                 title: const Text('Checkpointを使用'),
                 subtitle: Text(widget.snapshot.checkpointEnabled ? 'アプリを開く前に目的を確認します' : '確認画面を表示しません'),
                 value: widget.snapshot.checkpointEnabled,
@@ -87,10 +107,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 20),
           _SettingsGroup(
-            title: '復習CAPTCHA',
+            title: '開く前の1問',
             children: [
               SwitchListTile(
-                secondary: const Icon(Icons.quiz_outlined),
                 title: const Text('復習問題を使用'),
                 subtitle: Text(widget.snapshot.reviewCaptchaEnabled ? '目的と時間を決めた後に出題します' : '復習問題をスキップします'),
                 value: widget.snapshot.reviewCaptchaEnabled,
@@ -102,7 +121,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 20),
           _SettingsGroup(
-            title: '入力',
+            title: '目的とチェックポイントの候補',
             children: [
               _SettingsTile(
                 icon: Icons.sell_outlined,
@@ -121,7 +140,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 20),
           _SettingsGroup(
-            title: '権限と診断',
+            title: '動作と許可',
             children: [
               _SettingsTile(
                 icon: Icons.accessibility_new_rounded,
@@ -197,6 +216,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _editJourney() async {
+    final changed = await showJourneyGoalEditor(context, widget.bridge, widget.snapshot.journey);
+    if (changed) await widget.onRefresh();
   }
 
   Future<void> _confirm(String title, Future<void> Function() action) async {
@@ -306,63 +330,61 @@ class _SettingsGroup extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Padding(
-        padding: const EdgeInsets.only(left: 4, bottom: 8),
-        child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-      ),
-      Column(
+      Padding(padding: const EdgeInsets.only(left: 4, bottom: 4), child: Caption(title)),
+      JourneyCard(
+        padding: EdgeInsets.zero,
+        child: Column(
           children: [
             for (var i = 0; i < children.length; i++) ...[
               children[i],
-              if (i < children.length - 1) const Divider(height: 1, indent: 58),
+              if (i < children.length - 1) const Divider(height: 1, indent: 14, endIndent: 14),
             ],
           ],
         ),
+      ),
     ],
   );
 }
 
+/// 設定の行（§5.5：設定に絵は置かない）。[icon] は互換のため受け取るが表示しない。
 class _SettingsTile extends StatelessWidget {
   const _SettingsTile({
-    required this.icon,
+    // ignore: unused_element_parameter
+    this.icon,
     required this.title,
     this.subtitle,
     this.onTap,
     this.warning = false,
+    // ignore: unused_element_parameter
     this.danger = false,
   });
-  final IconData icon;
+  final IconData? icon;
   final String title;
   final String? subtitle;
   final VoidCallback? onTap;
   final bool warning, danger;
   @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
-    leading: Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: danger ? const Color(0xFFFFEEEE) : const Color(0xFFE6F1FF),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Icon(icon, color: danger ? Colors.red : appPrimary, size: 21),
-    ),
-    title: Text(title, style: TextStyle(color: danger ? Colors.red : null)),
-    subtitle:
-        subtitle == null
-            ? null
-            : Text(
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      title: Text(title, style: const TextStyle(fontSize: 15)),
+      subtitle: subtitle == null
+          ? null
+          : Text(
               subtitle!,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: warning ? appWarning : null,
-                fontWeight: warning ? FontWeight.w600 : null,
+                fontSize: 13,
+                color: warning ? c.verm : c.muted,
+                fontWeight: warning ? FontWeight.w700 : null,
               ),
             ),
-    trailing: onTap == null ? null : const Icon(Icons.chevron_right_rounded),
-    onTap: onTap,
-  );
+      trailing: onTap == null ? null : Text('→', style: TextStyle(color: c.muted)),
+      onTap: onTap,
+    );
+  }
 }
 
 class PauseSettingsScreen extends StatefulWidget {
@@ -530,7 +552,7 @@ class PrivacyScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.shield_outlined, color: appPrimary, size: 38),
+              Icon(Icons.shield_outlined, color: JourneyColors.of(context).verm, size: 38),
               const SizedBox(height: 16),
               Text(summary, style: Theme.of(context).textTheme.bodyLarge),
               const SizedBox(height: 16),

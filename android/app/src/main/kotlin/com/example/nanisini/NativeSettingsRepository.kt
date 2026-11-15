@@ -39,6 +39,8 @@ class NativeSettingsRepository(context: Context) {
             selectedQuestionBookIds = getSelectedQuestionBookIds(),
             reviewQuestionCount = getReviewQuestionCount(),
             privacyConfiguration = PrivacyConfiguration(privacySummaryText),
+            journey = getJourneyGoal(),
+            studyLog = getStudyLog(),
         )
     }
 
@@ -269,6 +271,7 @@ class NativeSettingsRepository(context: Context) {
                         isEnabled = item.optBoolean("isEnabled", true),
                         answerCount = item.optInt("answerCount", 0),
                         correctCount = item.optInt("correctCount", 0),
+                        lastCorrect = if (item.has("lastCorrect")) item.optBoolean("lastCorrect") else null,
                     ),
                 )
             }
@@ -303,7 +306,8 @@ class NativeSettingsRepository(context: Context) {
         val items = getReviewQuestions().toMutableList()
         val index = items.indexOfFirst { it.id == item.id }
         if (index < 0) return false
-        items[index] = item.copy(question = item.question.trim(), answer = item.answer.trim(), updatedAt = System.currentTimeMillis())
+        // 回答数・正誤は端末側の値を保つ（画面から古い値で上書きしない）。
+        items[index] = items[index].copy(question = item.question.trim(), answer = item.answer.trim(), isEnabled = item.isEnabled, updatedAt = System.currentTimeMillis())
         writeReviewQuestions(items)
         return true
     }
@@ -320,7 +324,8 @@ class NativeSettingsRepository(context: Context) {
         items.forEach { item ->
             array.put(JSONObject().put("id", item.id).put("question", item.question).put("answer", item.answer)
                 .put("bookId", item.bookId).put("createdAt", item.createdAt).put("updatedAt", item.updatedAt)
-                .put("isEnabled", item.isEnabled).put("answerCount", item.answerCount).put("correctCount", item.correctCount))
+                .put("isEnabled", item.isEnabled).put("answerCount", item.answerCount).put("correctCount", item.correctCount)
+                .apply { item.lastCorrect?.let { put("lastCorrect", it) } })
         }
         prefs.edit().putString(KEY_REVIEW_QUESTIONS, array.toString()).apply()
     }
@@ -330,8 +335,26 @@ class NativeSettingsRepository(context: Context) {
         val index = items.indexOfFirst { it.id == id }
         if (index < 0) return
         val item = items[index]
-        items[index] = item.copy(answerCount = item.answerCount + 1, correctCount = item.correctCount + if (correct) 1 else 0, updatedAt = System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        items[index] = item.copy(answerCount = item.answerCount + 1, correctCount = item.correctCount + if (correct) 1 else 0, updatedAt = now, lastCorrect = correct)
         writeReviewQuestions(items)
+        val log = StudyLog.append(getStudyLog(), StudyAnswerEntry(now, id, correct))
+        prefs.edit().putString(KEY_STUDY_LOG, StudyLog.encode(log)).apply()
+    }
+
+    fun getStudyLog(): List<StudyAnswerEntry> = StudyLog.decode(prefs.getString(KEY_STUDY_LOG, null))
+
+    fun getJourneyGoal(): JourneyGoalModel = JourneyGoalModel(
+        examName = prefs.getString(KEY_JOURNEY_EXAM_NAME, "") ?: "",
+        examDate = prefs.getString(KEY_JOURNEY_EXAM_DATE, "") ?: "",
+    )
+
+    fun setJourneyGoal(examName: String, examDate: String) {
+        val cleanDate = examDate.trim().takeIf { Regex("""^\d{4}-\d{2}-\d{2}$""").matches(it) }.orEmpty()
+        prefs.edit()
+            .putString(KEY_JOURNEY_EXAM_NAME, examName.trim().take(60))
+            .putString(KEY_JOURNEY_EXAM_DATE, cleanDate)
+            .apply()
     }
 
     fun getQuestionBooks(): List<QuestionBookModel> = runCatching {
@@ -509,6 +532,9 @@ class NativeSettingsRepository(context: Context) {
         private const val KEY_REVIEW_COUNT = "review_question_count"
         private const val KEY_CHECKPOINT_ENABLED = "checkpoint_enabled"
         private const val KEY_REVIEW_CAPTCHA_ENABLED = "review_captcha_enabled"
+        private const val KEY_STUDY_LOG = "study_answer_log"
+        private const val KEY_JOURNEY_EXAM_NAME = "journey_exam_name"
+        private const val KEY_JOURNEY_EXAM_DATE = "journey_exam_date"
         const val DEFAULT_BOOK_ID = "default-question-book"
     }
 }

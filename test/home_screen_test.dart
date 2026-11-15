@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nanisini/bridge.dart';
 import 'package:nanisini/screens/home_screen.dart';
-import 'widget_test.dart' show FakeBridge;
+import 'package:nanisini/theme/app_theme.dart';
+import 'widget_test.dart' show FakeBridge, copySnapshot;
 
-AppSnapshot snapshot({bool running = true}) => AppSnapshot(
+final today = DateTime(2026, 11, 14, 10);
+
+AppSnapshot snapshot({bool running = true, bool withQuestions = true, List<StudyAnswer> log = const []}) => AppSnapshot(
   introAccepted: true,
   permissionSummary: PermissionSummary(
     accessibilityEnabled: true,
@@ -18,94 +21,149 @@ AppSnapshot snapshot({bool running = true}) => AppSnapshot(
   purposeItems: const [],
   activityCategories: const [],
   privacyConfiguration: const PrivacyConfiguration(summary: ''),
-  targetApps: const [
-    TargetApp(packageName: 'browser', label: 'Chrome', enabled: true),
-  ],
+  targetApps: const [TargetApp(packageName: 'browser', label: 'Chrome', enabled: true)],
+  journey: const JourneyGoal(examName: '基本情報技術者試験', examDate: '2026-11-24'),
+  questionBooks: withQuestions ? const [QuestionBook(id: 'b1', title: '英単語 基礎', createdAt: 0, updatedAt: 0)] : const [],
+  selectedQuestionBookIds: withQuestions ? const {'b1'} : const {},
+  reviewQuestions: withQuestions
+      ? const [
+          ReviewQuestion(
+            id: 'q1',
+            bookId: 'b1',
+            question: '（計画などを）断念する\n選択肢A abolish\n選択肢B abandon\n選択肢C absorb',
+            answer: 'abandon',
+            createdAt: 0,
+          ),
+        ]
+      : const [],
+  studyLog: log,
 );
 
-class DashboardBridge extends FakeBridge {
-  DashboardBridge() : super(snapshot: snapshot());
-  bool fail = false;
-  int launches = 0;
+class QuizBridge extends FakeBridge {
+  QuizBridge(AppSnapshot s) : super(snapshot: s);
   @override
-  Future<TodayDashboard> loadTodayDashboard() async {
-    if (fail) throw StateError('unavailable');
-    return TodayDashboard(
-      launchCount: launches,
-      purposeCount: launches,
-      noPurposeCount: 0,
-      topPurposes: const [],
-      recent: const [],
+  Future<void> recordReviewAnswer(String id, bool correct) async {
+    await super.recordReviewAnswer(id, correct);
+    this.snapshot = copySnapshot(
+      this.snapshot,
+      reviewQuestions: [
+        for (final q in this.snapshot.reviewQuestions)
+          q.id == id
+              ? ReviewQuestion(
+                  id: q.id,
+                  bookId: q.bookId,
+                  question: q.question,
+                  answer: q.answer,
+                  createdAt: 0,
+                  answerCount: q.answerCount + 1,
+                  correctCount: q.correctCount + (correct ? 1 : 0),
+                  lastCorrect: correct,
+                )
+              : q,
+      ],
+      studyLog: [...this.snapshot.studyLog, StudyAnswer(today.millisecondsSinceEpoch, id, correct)],
     );
   }
 }
 
+Widget app(Widget home) => MaterialApp(theme: buildAppTheme(), home: home);
+
+/// Pixel 相当の 360×760 で確認する。
+void usePhone(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2280);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+}
+
 void main() {
-  testWidgets('stopped service is not shown as enabled and links to settings', (
-    tester,
-  ) async {
+  testWidgets('stopped service is shown before the art and links to settings', (tester) async {
+    usePhone(tester);
     var settingsOpened = false;
-    final bridge = DashboardBridge();
-    await tester.pumpWidget(
-      MaterialApp(
-        home: HomeScreen(
-          bridge: bridge,
-          snapshot: snapshot(running: false),
-          onRefresh: () async {},
-          onOpenSettings: () => settingsOpened = true,
-          onOpenAnalytics: () {},
-        ),
-      ),
-    );
+    final bridge = QuizBridge(snapshot(running: false));
+    await tester.pumpWidget(app(HomeScreen(
+      bridge: bridge,
+      snapshot: snapshot(running: false),
+      onRefresh: () async {},
+      onOpenSettings: () => settingsOpened = true,
+      onOpenBooks: () {},
+      now: () => today,
+    )));
     await tester.pumpAndSettle();
-    expect(find.text('動作の確認が必要です'), findsOneWidget);
-    expect(find.text('Checkpointは有効です'), findsNothing);
-    await tester.tap(find.text('動作の確認が必要です'));
+    expect(find.text('！ 動作の確認が必要です'), findsOneWidget);
+    expect(find.text('✓ 動作中'), findsNothing);
+    await tester.tap(find.text('設定する'));
     expect(settingsOpened, isTrue);
   });
 
-  testWidgets(
-    'first use suggests selected app and returning refreshes records',
-    (tester) async {
-      final bridge = DashboardBridge();
-      Widget screen(AppSnapshot state) => MaterialApp(
-        home: HomeScreen(
-          bridge: bridge,
-          snapshot: state,
-          onRefresh: () async {},
-          onOpenSettings: () {},
-          onOpenAnalytics: () {},
-        ),
-      );
-      await tester.pumpWidget(screen(snapshot()));
-      await tester.pumpAndSettle();
-      expect(find.text('Chromeを開くと、目的の確認が始まります。'), findsOneWidget);
-      bridge.launches = 1;
-      await tester.pumpWidget(screen(snapshot()));
-      await tester.pumpAndSettle();
-      expect(find.text('今日 1回中 1回\n目的を決めて開きました'), findsOneWidget);
-      expect(find.text('今日はまだCheckpointを通っていません'), findsNothing);
-    },
-  );
+  testWidgets('healthy home shows journey, footprints and exam countdown', (tester) async {
+    usePhone(tester);
+    final log = [
+      StudyAnswer(today.millisecondsSinceEpoch, 'q1', true),
+      StudyAnswer(today.millisecondsSinceEpoch, 'q2', false),
+      StudyAnswer(today.subtract(const Duration(days: 1)).millisecondsSinceEpoch, 'q3', true),
+    ];
+    final s = snapshot(log: log);
+    await tester.pumpWidget(app(HomeScreen(
+      bridge: QuizBridge(s),
+      snapshot: s,
+      onRefresh: () async {},
+      onOpenSettings: () {},
+      onOpenBooks: () {},
+      now: () => today,
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('✓ 動作中'), findsOneWidget);
+    expect(find.text('一歩ずつ、\n前へ。'), findsOneWidget);
+    expect(find.text('2 問の足あと', findRichText: true), findsOneWidget);
+    expect(find.text('基本情報技術者試験・試験まであと10日'), findsOneWidget);
+    expect(find.text('英単語 基礎'), findsOneWidget);
+  });
 
-  testWidgets('failed dashboard can be retried', (tester) async {
-    final bridge = DashboardBridge()..fail = true;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: HomeScreen(
-          bridge: bridge,
-          snapshot: snapshot(),
-          onRefresh: () async {},
-          onOpenSettings: () {},
-          onOpenAnalytics: () {},
-        ),
-      ),
-    );
+  testWidgets('depart answers one question and records it', (tester) async {
+    usePhone(tester);
+    final s = snapshot();
+    final bridge = QuizBridge(s);
+    await tester.pumpWidget(app(HomeScreen(
+      bridge: bridge,
+      snapshot: s,
+      onRefresh: () async {},
+      onOpenSettings: () {},
+      onOpenBooks: () {},
+      now: () => today,
+    )));
     await tester.pumpAndSettle();
-    expect(find.text('今日の記録を読み込めませんでした'), findsOneWidget);
-    bridge.fail = false;
-    await tester.tap(find.text('もう一度読み込む'));
+    await tester.tap(find.text('出発する　→'));
     await tester.pumpAndSettle();
-    expect(find.text('今日はまだCheckpointを通っていません'), findsOneWidget);
+    expect(find.text('今日の1問'), findsOneWidget);
+    expect(find.text('（計画などを）断念する'), findsOneWidget);
+    await tester.tap(find.text('abolish'));
+    await tester.pump();
+    await tester.tap(find.text('答える'));
+    await tester.pumpAndSettle();
+    expect(bridge.recordedAnswers, [('q1', false)]);
+    expect(find.text('答え合わせ'), findsOneWidget);
+    expect(find.text('B　abandon'), findsOneWidget);
+    expect(find.text('あなたの答え：abolish'), findsOneWidget);
+    await tester.tap(find.text('今日はここまで'));
+    await tester.pumpAndSettle();
+    expect(find.text('一歩ずつ、\n前へ。'), findsOneWidget);
+  });
+
+  testWidgets('without questions the ticket leads to the books tab', (tester) async {
+    usePhone(tester);
+    var booksOpened = false;
+    final s = snapshot(withQuestions: false);
+    await tester.pumpWidget(app(HomeScreen(
+      bridge: QuizBridge(s),
+      snapshot: s,
+      onRefresh: () async {},
+      onOpenSettings: () {},
+      onOpenBooks: () => booksOpened = true,
+      now: () => today,
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('問題集がまだありません'), findsOneWidget);
+    await tester.tap(find.text('問題集を取り込む'));
+    expect(booksOpened, isTrue);
   });
 }

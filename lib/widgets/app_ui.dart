@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
-const appBackground = Color(0xFFF6F8FC);
-const appPrimary = Color(0xFF0877F9);
-const appNavy = Color(0xFF17213C);
-const appSuccess = Color(0xFF18A875);
-const appWarning = Color(0xFFF59E0B);
+import '../theme/app_theme.dart';
+
+// 互換用の別名（昼の値）。新しい画面は JourneyColors を使う。
+const appBackground = Color(0xFFF4ECDC);
+const appPrimary = Color(0xFFB23A12);
+const appNavy = Color(0xFF1F2A2C);
+const appSuccess = Color(0xFF4A6A3A);
+const appWarning = Color(0xFFB23A12);
 
 class AppSectionCard extends StatelessWidget {
   const AppSectionCard({
@@ -17,13 +20,11 @@ class AppSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    elevation: 1,
-    shadowColor: const Color(0x1417213C),
+    color: JourneyColors.of(context).card,
     surfaceTintColor: Colors.transparent,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(20),
-      side: const BorderSide(color: Color(0xFFE7EAF1)),
+      borderRadius: BorderRadius.circular(journeyRadius),
+      side: BorderSide(color: JourneyColors.of(context).hair),
     ),
     clipBehavior: Clip.antiAlias,
     child: Padding(padding: padding, child: child),
@@ -54,7 +55,7 @@ class EmptyState extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 16),
     child: Row(
       children: [
-        const Icon(Icons.inbox_outlined, color: Color(0xFF8A94A8)),
+        Icon(Icons.inbox_outlined, color: JourneyColors.of(context).muted),
         const SizedBox(width: 10),
         Expanded(
           child: Text(text, style: Theme.of(context).textTheme.bodyMedium),

@@ -164,6 +164,8 @@ class FlutterBridge(
                 "deleteQuestionBook" -> result.success(repository.deleteQuestionBook(call.argument<String>("id").orEmpty()))
                 "setSelectedQuestionBookIds" -> { repository.setSelectedQuestionBookIds(call.argument<List<String>>("ids").orEmpty().toSet()); result.success(null) }
                 "setReviewQuestionCount" -> { repository.setReviewQuestionCount(call.argument<Number>("count")?.toInt() ?: 1); result.success(null) }
+                "recordReviewAnswer" -> { repository.recordReviewAnswer(call.argument<String>("id").orEmpty(), call.argument<Boolean>("correct") ?: false); result.success(null) }
+                "setJourneyGoal" -> { repository.setJourneyGoal(call.argument<String>("examName").orEmpty(), call.argument<String>("examDate").orEmpty()); result.success(null) }
                 else -> result.notImplemented()
             }
         } catch (exception: Exception) {
@@ -222,6 +224,8 @@ class FlutterBridge(
             "selectedQuestionBookIds" to selectedQuestionBookIds.toList(),
             "reviewQuestionCount" to reviewQuestionCount,
             "privacyConfiguration" to privacyConfiguration.toMap(),
+            "journey" to mapOf("examName" to journey.examName, "examDate" to journey.examDate),
+            "studyLog" to studyLog.map { listOf(it.answeredAt, it.questionId, it.correct) },
         )
     }
 
@@ -268,7 +272,7 @@ class FlutterBridge(
     private fun ReviewQuestionModel.toMap(): Map<String, Any?> = mapOf(
         "id" to id, "bookId" to bookId, "question" to question, "answer" to answer,
         "createdAt" to createdAt, "updatedAt" to updatedAt, "isEnabled" to isEnabled,
-        "answerCount" to answerCount, "correctCount" to correctCount,
+        "answerCount" to answerCount, "correctCount" to correctCount, "lastCorrect" to lastCorrect,
     )
 
     private fun QuestionBookModel.toMap(): Map<String, Any?> = mapOf("id" to id, "title" to title, "createdAt" to createdAt, "updatedAt" to updatedAt)
@@ -283,6 +287,7 @@ class FlutterBridge(
         isEnabled = this["isEnabled"] as? Boolean ?: true,
         answerCount = (this["answerCount"] as? Number)?.toInt() ?: 0,
         correctCount = (this["correctCount"] as? Number)?.toInt() ?: 0,
+        lastCorrect = this["lastCorrect"] as? Boolean,
     )
 
     private fun MonthlyDashboard.toMap(): Map<String, Any?> = mapOf(

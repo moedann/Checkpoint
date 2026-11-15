@@ -61,3 +61,13 @@ Kotlin検証は実在するモジュール・テストを確認してGradleタ�
 - Work独立確認：GitHub接続で8bb2c26のWORKFLOW・STATUSを取得。GitHubのコミット比較で27599e5から8bb2c26は祖先関係あり、変更はSTATUS・WORKFLOWのみ。製品コードの差分なし。
 - ソースの受け渡し・適用、実装後差分の保存、最新HEADでのテストは今回の検証範囲外。解析・テスト・APKビルドの再実行なし。
 - 実行報告：https://chatgpt.com/local/01a12e80-b499-7233-922c-dc17127190fa
+
+## UI設計 v0.2 段階A＋B（2026-11-15）
+- 基準：claude/mockups-html-new-ui-3393ab・479cc4b（未コミット差分で検証）。担当：Claude Code（ローカルWindows）。
+- 環境：Flutter 3.44.8、JDK 17（C:/Program Files/Java/jdk-17）、Android SDK（ローカル）。
+- `flutter analyze`：情報レベル16件、警告・エラー0件。16件はすべて既存の review_questions_screen.dart（変更前と同数）。終了コード1のため解析成功とは扱わない。
+- `flutter test`：19件すべて成功（既存14件を新UIに合わせて更新＋旅のロジック4件・ホーム1件追加）。ホームのテストは360×760相当で実行。
+- `flutter build apk --debug`：成功（app-debug.apk）。その後 StudyLog の保存形式を変更したため、最終状態のAPKは再生成していない。
+- `gradlew :app:testDebugUnitTest`：35件すべて成功（既存32件＋StudyLog 3件）。最終状態の Kotlin をコンパイル済み。
+- 途中で見つけて直したもの：StudyLog が org.json を使い JVM 単体テストで失敗→タブ区切りに変更。設定の行が装飾の箱の上にあり押した表示が見えない→Material に変更。ホームの切符が広い画面で画面外に出る→モックと同じく山の絵に重ねる配置に変更。
+- 未実施：実機（Pixel 7a）での表示・昼夜・文字200%・TalkBack、開く前のオーバーレイで答えた結果がホームの道と記録に反映されること、既存データ（回答済みの問題）が「理解できた」0として表示されること。

@@ -1,0 +1,211 @@
+import 'package:flutter/material.dart';
+
+import '../bridge.dart';
+import '../journey.dart';
+import '../theme/app_theme.dart';
+import '../widgets/journey_ui.dart';
+import 'analytics_screen.dart';
+import 'quiz_screen.dart';
+
+/// 旅の記録（UI設計 v0.2 §5.4、D-2）。
+///
+/// 勉強（取り組んだ／理解できた）とチェックポイント（目的を決めて開いた回数）を分けて示す。
+/// 時間切れで「戻る」を選んだ回数・延長した回数は、まだ端末に記録していないため出さない。
+class JourneyRecordScreen extends StatefulWidget {
+  const JourneyRecordScreen({super.key, required this.bridge, required this.snapshot, required this.onRefresh, this.now});
+  final NanishiniBridge bridge;
+  final AppSnapshot snapshot;
+  final Future<void> Function() onRefresh;
+  final DateTime Function()? now;
+  @override
+  State<JourneyRecordScreen> createState() => _JourneyRecordScreenState();
+}
+
+class _JourneyRecordScreenState extends State<JourneyRecordScreen> {
+  late Future<int> made = _loadMade();
+
+  @override
+  void didUpdateWidget(covariant JourneyRecordScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.snapshot != widget.snapshot) made = _loadMade();
+  }
+
+  DateTime get _now => (widget.now ?? DateTime.now)();
+
+  /// 今週、目的を決めて開いた回数（週が月をまたぐ時は2か月分を読む）。
+  Future<int> _loadMade() async {
+    final week = studyThisWeek(const [], _now).days;
+    final months = {for (final d in week) (d.day.year, d.day.month)};
+    var total = 0;
+    for (final (y, m) in months) {
+      final data = await widget.bridge.loadMonthlyDashboard(y, m);
+      for (final d in data.daily) {
+        if (week.any((w) => w.day.year == y && w.day.month == m && w.day.day == d.day)) total += d.purposeCount;
+      }
+    }
+    return total;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    final s = widget.snapshot;
+    final week = studyThisWeek(s.studyLog, _now);
+    final retry = s.reviewQuestions.where((q) => q.isEnabled && q.lastCorrect == false).length;
+    final peak = week.days.fold(0, (v, d) => d.attempted > v ? d.attempted : v);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('旅の記録'),
+        actions: const [Padding(padding: EdgeInsets.only(right: 20), child: Center(child: Caption('今週')))],
+      ),
+      body: RefreshIndicator(
+        onRefresh: widget.onRefresh,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+          children: [
+            const Caption('勉強（開く時の1問・ホームからの1問）'),
+            const SizedBox(height: 4),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _BigNumber(label: '取り組んだ', value: week.attempted, color: c.ink),
+                const SizedBox(width: 24),
+                _BigNumber(label: '理解できた', value: week.understood, color: c.verm),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Semantics(
+              label: [for (final d in week.days) '${weekdayLabel(d.day)} 取り組んだ${d.attempted} 理解できた${d.understood}'].join('、'),
+              child: ExcludeSemantics(
+                child: SizedBox(
+                  height: 76,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      for (final d in week.days)
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                _Bar(height: peak == 0 ? 2 : 2 + 54 * d.attempted / peak, fill: d.attempted == 0 ? 0 : d.understood / d.attempted),
+                                const SizedBox(height: 4),
+                                Caption(weekdayLabel(d.day)),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            _Row(
+              title: 'もう一度解きたい問題',
+              value: '$retry',
+              onTap: retry == 0
+                  ? null
+                  : () async {
+                      await Navigator.push<void>(
+                        context,
+                        MaterialPageRoute(builder: (_) => QuizScreen(bridge: widget.bridge, initial: s, onlyRetry: true)),
+                      );
+                      await widget.onRefresh();
+                    },
+            ),
+            const SizedBox(height: 12),
+            const Caption('チェックポイント'),
+            FutureBuilder<int>(
+              future: made,
+              builder: (context, v) => _Row(
+                title: '作った（目的を決めて開いた）',
+                value: v.hasData ? '${v.data}回' : v.hasError ? '—' : '…',
+              ),
+            ),
+            _Row(
+              title: 'アプリごとの利用',
+              onTap: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute(builder: (_) => AnalyticsScreen(bridge: widget.bridge)),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Caption('時間切れで「戻る」を選んだ回数と延長した回数は、記録の対応後に表示します。'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BigNumber extends StatelessWidget {
+  const _BigNumber({required this.label, required this.value, required this.color});
+  final String label;
+  final int value;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Caption(label),
+      const SizedBox(height: 4),
+      Text.rich(
+        TextSpan(children: [
+          TextSpan(text: '$value', style: mincho(34, color: color, height: 1)),
+          TextSpan(text: ' 問', style: Theme.of(context).textTheme.bodyMedium),
+        ]),
+      ),
+    ],
+  );
+}
+
+class _Bar extends StatelessWidget {
+  const _Bar({required this.height, required this.fill});
+  final double height, fill;
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        child: Stack(
+          alignment: Alignment.bottomCenter,
+          children: [
+            Positioned.fill(child: ColoredBox(color: c.line)),
+            FractionallySizedBox(heightFactor: fill.clamp(0, 1).toDouble(), widthFactor: 1, child: ColoredBox(color: c.verm)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.title, this.value, this.onTap});
+  final String title;
+  final String? value;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.hair))),
+        child: Row(
+          children: [
+            Expanded(child: Text(title)),
+            if (value != null) Text(value!, style: const TextStyle(fontWeight: FontWeight.w700)),
+            if (onTap != null) ...[const SizedBox(width: 8), const Caption('→')],
+          ],
+        ),
+      ),
+    );
+  }
+}

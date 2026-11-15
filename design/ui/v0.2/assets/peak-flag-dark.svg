@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90">
+<defs><filter id="p-lift" x="-10%" y="-20%" width="120%" height="140%"><feDropShadow dx="0" dy="-2" stdDeviation="2" flood-color="rgba(0,0,0,.6)"/></filter></defs>
+      <g filter="url(#p-lift)"><path fill="#22312F" d="M0 90L22 60L44 28L54 42L62 50L84 18L98 46L120 90Z"/>
+        <path fill="rgba(0,0,0,.28)" d="M84 18L98 46L120 90H92L86 52Z"/><path fill="rgba(255,245,225,.06)" d="M84 18L62 50L72 54Z"/><path fill="rgba(0,0,0,.28)" opacity=".6" d="M44 28L54 42L62 50L56 70L48 48Z"/></g>
+      <g filter="url(#p-lift)"><path fill="#182423" d="M0 90L14 74L30 60L44 70L56 76L72 62L86 52L104 72L120 90Z"/></g>
+      <path stroke="#EFE6D4" stroke-width="2" stroke-linecap="round" d="M84 19V2"/><path fill="#F2936B" d="M85 2C90 0 94 6 101 4L98 12C93 14 90 9 85 13Z"/>
+</svg>

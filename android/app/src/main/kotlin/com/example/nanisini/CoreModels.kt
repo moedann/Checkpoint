@@ -32,6 +32,21 @@ data class ReviewQuestionModel(
     val isEnabled: Boolean,
     val answerCount: Int = 0,
     val correctCount: Int = 0,
+    /** 直近の回答が正解か。null は未回答（UI設計 v0.2 §2「理解できた」）。 */
+    val lastCorrect: Boolean? = null,
+)
+
+/** めざす検定と試験日（任意、yyyy-MM-dd）。UI設計 v0.2 §2。 */
+data class JourneyGoalModel(
+    val examName: String,
+    val examDate: String,
+)
+
+/** 1回の回答。画面の文章は含めず、問題IDと正誤と時刻だけを持つ。 */
+data class StudyAnswerEntry(
+    val answeredAt: Long,
+    val questionId: String,
+    val correct: Boolean,
 )
 
 data class QuestionBookModel(
@@ -82,6 +97,8 @@ data class AppStateSnapshot(
     val selectedQuestionBookIds: Set<String>,
     val reviewQuestionCount: Int,
     val privacyConfiguration: PrivacyConfiguration,
+    val journey: JourneyGoalModel = JourneyGoalModel("", ""),
+    val studyLog: List<StudyAnswerEntry> = emptyList(),
 )
 
 data class SystemStateSnapshot(

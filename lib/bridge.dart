@@ -18,6 +18,8 @@ class AppSnapshot {
     this.questionBooks = const [],
     this.selectedQuestionBookIds = const {},
     this.reviewQuestionCount = 1,
+    this.journey = const JourneyGoal(),
+    this.studyLog = const [],
   });
 
   factory AppSnapshot.fromMap(Map<dynamic, dynamic> map) {
@@ -72,6 +74,12 @@ class AppSnapshot {
       questionBooks: (map['questionBooks'] as List<dynamic>? ?? const []).map((e) => QuestionBook.fromMap(e as Map<dynamic, dynamic>)).toList(),
       selectedQuestionBookIds: (map['selectedQuestionBookIds'] as List<dynamic>? ?? const []).map((e) => e.toString()).toSet(),
       reviewQuestionCount: (map['reviewQuestionCount'] as num?)?.toInt() ?? 1,
+      journey: JourneyGoal.fromMap(map['journey'] as Map<dynamic, dynamic>? ?? const {}),
+      studyLog: (map['studyLog'] as List<dynamic>? ?? const [])
+          .whereType<List<dynamic>>()
+          .where((e) => e.length >= 3)
+          .map(StudyAnswer.fromList)
+          .toList(),
     );
   }
 
@@ -91,6 +99,8 @@ class AppSnapshot {
   final List<QuestionBook> questionBooks;
   final Set<String> selectedQuestionBookIds;
   final int reviewQuestionCount;
+  final JourneyGoal journey;
+  final List<StudyAnswer> studyLog;
 
   String categoryNameById(String id) {
     return purposeCategories
@@ -99,6 +109,34 @@ class AppSnapshot {
             .firstOrNull ??
         '未設定';
   }
+}
+
+/// めざす検定と試験日（任意）。UI設計 v0.2 §2。
+class JourneyGoal {
+  const JourneyGoal({this.examName = '', this.examDate = ''});
+  factory JourneyGoal.fromMap(Map<dynamic, dynamic> map) => JourneyGoal(
+    examName: map['examName'] as String? ?? '',
+    examDate: map['examDate'] as String? ?? '',
+  );
+  final String examName;
+
+  /// yyyy-MM-dd。未入力は空文字。
+  final String examDate;
+  bool get hasExam => examName.trim().isNotEmpty;
+  DateTime? get examDay => DateTime.tryParse(examDate);
+}
+
+/// 1回の回答（問題ID・正誤・時刻だけ。画面の文章は含めない）。
+class StudyAnswer {
+  const StudyAnswer(this.answeredAt, this.questionId, this.correct);
+  factory StudyAnswer.fromList(List<dynamic> v) => StudyAnswer(
+    (v[0] as num).toInt(),
+    v[1].toString(),
+    v[2] == true,
+  );
+  final int answeredAt;
+  final String questionId;
+  final bool correct;
 }
 
 class ActiveSessionSummary {
@@ -511,6 +549,7 @@ class ReviewQuestion {
     this.isEnabled = true,
     this.answerCount = 0,
     this.correctCount = 0,
+    this.lastCorrect,
   });
 
   factory ReviewQuestion.fromMap(Map<dynamic, dynamic> map) => ReviewQuestion(
@@ -523,6 +562,7 @@ class ReviewQuestion {
     isEnabled: map['isEnabled'] as bool? ?? true,
     answerCount: (map['answerCount'] as num?)?.toInt() ?? 0,
     correctCount: (map['correctCount'] as num?)?.toInt() ?? 0,
+    lastCorrect: map['lastCorrect'] as bool?,
   );
 
   final String id;
@@ -533,6 +573,13 @@ class ReviewQuestion {
   final int updatedAt;
   final bool isEnabled;
   final int answerCount, correctCount;
+
+  /// 直近の回答が正解か。null は未回答。
+  final bool? lastCorrect;
+
+  /// 取り組んだ＝一度でも答え合わせを見た。理解できた＝直近の回答が正解（§2 の仮の定義）。
+  bool get attempted => answerCount > 0;
+  bool get understood => lastCorrect == true;
   double get accuracy => answerCount == 0 ? 0 : correctCount * 100 / answerCount;
 
   Map<String, Object?> toMap() => {
@@ -545,6 +592,7 @@ class ReviewQuestion {
     'isEnabled': isEnabled,
     'answerCount': answerCount,
     'correctCount': correctCount,
+    'lastCorrect': lastCorrect,
   };
 
   ReviewQuestion copyWith({
@@ -561,6 +609,7 @@ class ReviewQuestion {
     isEnabled: isEnabled ?? this.isEnabled,
     answerCount: answerCount,
     correctCount: correctCount,
+    lastCorrect: lastCorrect,
   );
 }
 
@@ -605,6 +654,8 @@ abstract class NanishiniBridge {
   Future<void> setReviewQuestionCount(int count) => throw UnimplementedError();
   Future<void> setCheckpointEnabled(bool enabled) => throw UnimplementedError();
   Future<void> setReviewCaptchaEnabled(bool enabled) => throw UnimplementedError();
+  Future<void> recordReviewAnswer(String id, bool correct) => throw UnimplementedError();
+  Future<void> setJourneyGoal(JourneyGoal goal) => throw UnimplementedError();
   Future<MonthlyDashboard> loadMonthlyDashboard(int year, int month);
   Future<TodayDashboard> loadTodayDashboard() async {
     final now = DateTime.now();
@@ -743,6 +794,8 @@ class MethodChannelNanishiniBridge extends NanishiniBridge {
   @override Future<void> setReviewQuestionCount(int count) => _channel.invokeMethod<void>('setReviewQuestionCount', {'count': count});
   @override Future<void> setCheckpointEnabled(bool enabled) => _channel.invokeMethod<void>('setCheckpointEnabled', {'enabled': enabled});
   @override Future<void> setReviewCaptchaEnabled(bool enabled) => _channel.invokeMethod<void>('setReviewCaptchaEnabled', {'enabled': enabled});
+  @override Future<void> recordReviewAnswer(String id, bool correct) => _channel.invokeMethod<void>('recordReviewAnswer', {'id': id, 'correct': correct});
+  @override Future<void> setJourneyGoal(JourneyGoal goal) => _channel.invokeMethod<void>('setJourneyGoal', {'examName': goal.examName, 'examDate': goal.examDate});
 
   @override
   Future<MonthlyDashboard> loadMonthlyDashboard(int year, int month) async {

@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../bridge.dart';
+import '../journey.dart';
 import '../review_question_parser.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_ui.dart' show EmptyState;
+import '../widgets/journey_ui.dart';
 
 extension _FirstOrNull<T> on Iterable<T> {
   T? get firstOrNull => isEmpty ? null : first;
@@ -42,95 +46,79 @@ class _ReviewQuestionsScreenState extends State<ReviewQuestionsScreen> {
   Widget build(BuildContext context) {
     final d = data;
     if (d == null) return const Center(child: CircularProgressIndicator());
-    final selectedBooks = d.questionBooks
-        .where((book) => d.selectedQuestionBookIds.contains(book.id))
-        .toList();
-    final activeQuestions = d.reviewQuestions
-        .where((q) => q.isEnabled && d.selectedQuestionBookIds.contains(q.bookId))
-        .toList();
-    final selectedBookNames = selectedBooks.map((book) => book.title).join('、');
+    final progress = JourneyProgress.from(d);
     return Scaffold(
-      appBar: AppBar(title: const Text('問題')),
-      floatingActionButton: FloatingActionButton(
-        tooltip: '追加',
-        onPressed: () => _showAddMenu(d),
-        child: const Icon(Icons.add_rounded),
+      appBar: AppBar(
+        title: const Text('問題集'),
+        actions: [
+          TextButton(onPressed: () => _showAddMenu(d), child: const Text('＋ 追加')),
+          const SizedBox(width: 8),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: load,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
           children: [
-            ListTile(
-                leading: const Icon(Icons.school_outlined),
-                title: const Text('復習CAPTCHA'),
-                subtitle: Text(
-                  selectedBooks.isEmpty
-                      ? '問題冊子が選択されていません'
-                      : '$selectedBookNames\n使用中 ${activeQuestions.length}問・1回 ${d.reviewQuestionCount}問',
-                ),
-                isThreeLine: selectedBooks.isNotEmpty,
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  await Navigator.push<void>(
-                    context,
-                    MaterialPageRoute(
-                      builder:
-                          (_) => ReviewCaptchaSettingsScreen(
-                            bridge: widget.bridge,
-                          ),
-                    ),
-                  );
-                  await load();
-                },
-              ),
-            const Divider(),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(4, 20, 4, 8),
-              child: Text(
-                '問題冊子',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-            ),
-            for (final book in d.questionBooks)
-              _bookTile(
-                book,
-                d.reviewQuestions.where((q) => q.bookId == book.id).toList(),
-                d.selectedQuestionBookIds.contains(book.id),
-              ),
-            const SizedBox(height: 72),
+            if (d.journey.hasExam) Caption('${d.journey.examName}の旅'),
+            const SizedBox(height: 12),
+            if (d.questionBooks.isEmpty)
+              const EmptyState('問題集がまだありません。「＋ 追加」から取り込めます。'),
+            for (final b in progress.books) ...[
+              _bookTicket(b),
+              const SizedBox(height: 12),
+            ],
+            const SizedBox(height: 4),
+            const Caption('数字はステージ。20問ごとに1つ進みます。'),
           ],
         ),
       ),
     );
   }
 
-  Widget _bookTile(QuestionBook book, List<ReviewQuestion> qs, bool selected) {
-    final a = qs.fold(0, (v, q) => v + q.answerCount),
-        c = qs.fold(0, (v, q) => v + q.correctCount);
-    return Card(
-      child: ListTile(
-        title: Row(
-          children: [
-            Expanded(child: Text(book.title)),
-            if (selected) const Chip(label: Text('使用中')),
-          ],
-        ),
-        subtitle: Text('${qs.length}問${a>0?'  ・  正答率 ${rate(c,a)}':''}'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder:
-                  (_) => QuestionBookDetailScreen(
-                    bridge: widget.bridge,
-                    bookId: book.id,
-                  ),
-            ),
-          );
-          await load();
-        },
+  Widget _bookTicket(BookProgress b) {
+    final c = JourneyColors.of(context);
+    final d = data!;
+    return JourneyTicket(
+      dimmed: !b.inUse,
+      stub: Text(b.inUse ? '${b.stage}' : '–', style: mincho(20, color: c.ink)),
+      onTap: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => QuestionBookDetailScreen(bridge: widget.bridge, bookId: b.book.id)),
+        );
+        await load();
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(b.book.title, style: Theme.of(context).textTheme.titleMedium)),
+              Semantics(
+                toggled: b.inUse,
+                label: '使用する',
+                child: TextButton(
+                  style: TextButton.styleFrom(foregroundColor: b.inUse ? c.verm : c.muted, minimumSize: const Size(48, 40)),
+                  onPressed: () async {
+                    final ids = d.selectedQuestionBookIds.toSet();
+                    b.inUse ? ids.remove(b.book.id) : ids.add(b.book.id);
+                    await widget.bridge.setSelectedQuestionBookIds(ids);
+                    await load();
+                  },
+                  child: Text(b.inUse ? '使用中' : '休み中'),
+                ),
+              ),
+            ],
+          ),
+          if (b.attempted > 0) ...[
+            const SizedBox(height: 4),
+            TwoToneBar(total: b.total, attempted: b.attempted, understood: b.understood),
+            const SizedBox(height: 4),
+            Caption('理解できた ${b.understood} ・ 取り組んだ ${b.attempted} ／ ${b.total}問'),
+          ] else
+            Caption('${b.total}問・まだ出題していません'),
+        ],
       ),
     );
   }
@@ -436,7 +424,7 @@ class _BulkState extends State<ReviewQuestionBulkScreen> {
               ListTile(
                 leading: Icon(
                   p.isValid ? Icons.check_circle : Icons.warning,
-                  color: p.isValid ? Colors.green : Colors.orange,
+                  color: p.isValid ? JourneyColors.of(context).moss : JourneyColors.of(context).muted,
                 ),
                 title: Text(p.question),
                 subtitle: Text(p.isValid ? '答：${p.answer}' : '正解がありません'),

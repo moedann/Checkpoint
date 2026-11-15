@@ -1,161 +1,175 @@
 import 'package:flutter/material.dart';
+
 import '../bridge.dart';
 import '../theme/app_theme.dart';
+import '../widgets/journey_art.dart';
+import '../widgets/journey_ui.dart';
+import 'journey_goal_editor.dart';
 
-class IntroScreen extends StatelessWidget {
+/// はじめる（UI設計 v0.2 §5.1、A-1・A-2）。
+///
+/// めざす検定（必須）と試験日（任意）を決め、続いて許可の用途を事実だけで示す。
+/// 画面の文言には山・登るなどの比喩を使わない。
+class IntroScreen extends StatefulWidget {
   const IntroScreen({
     super.key,
     required this.bridge,
     required this.permissions,
     required this.onAccepted,
+    this.journey = const JourneyGoal(),
   });
   final NanishiniBridge bridge;
   final PermissionSummary permissions;
   final Future<void> Function() onAccepted;
+  final JourneyGoal journey;
+
+  @override
+  State<IntroScreen> createState() => _IntroScreenState();
+}
+
+class _IntroScreenState extends State<IntroScreen> {
+  late final name = TextEditingController(text: widget.journey.examName);
+  late String date = widget.journey.examDate;
+
+  @override
+  void dispose() {
+    name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _next() async {
+    final permissions = widget.permissions;
+    final bridge = widget.bridge;
+    try {
+      // 設定画面へ移ると画面が作り直されるため、入力した検定は先に保存する。
+      await bridge.setJourneyGoal(JourneyGoal(examName: name.text.trim(), examDate: date));
+      if (!permissions.accessibilityEnabled) {
+        await bridge.openAccessibilitySettings();
+        return;
+      }
+      if (!permissions.overlayEnabled) {
+        await bridge.openOverlaySettings();
+        return;
+      }
+      if (!permissions.timerNotificationsEnabled) {
+        await bridge.requestNotificationPermission();
+        return;
+      }
+      await bridge.acceptIntro();
+      await widget.onAccepted();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('設定を完了できませんでした。もう一度お試しください。')),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final completed =
-        [
-          permissions.accessibilityEnabled,
-          permissions.overlayEnabled,
-          permissions.timerNotificationsEnabled,
-        ].where((value) => value).length;
-    final button =
-        !permissions.accessibilityEnabled
-            ? 'アプリの起動検知を設定する'
-            : !permissions.overlayEnabled
-            ? '目的確認の表示を設定する'
-            : !permissions.timerNotificationsEnabled
-            ? 'タイマー通知を設定する'
-            : 'Checkpointをはじめる';
+    final c = JourneyColors.of(context);
+    final permissions = widget.permissions;
+    final completed = [
+      permissions.accessibilityEnabled,
+      permissions.overlayEnabled,
+      permissions.timerNotificationsEnabled,
+    ].where((value) => value).length;
+    final hasExam = name.text.trim().isNotEmpty;
+    final button = !permissions.accessibilityEnabled
+        ? '同意して起動検知を設定する'
+        : !permissions.overlayEnabled
+        ? '確認画面の表示を設定する'
+        : !permissions.timerNotificationsEnabled
+        ? 'タイマー通知を設定する'
+        : 'これではじめる';
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: ListView(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
               children: [
-                const SizedBox(height: 20),
-                const Icon(
-                  Icons.check_circle_outline_rounded,
-                  size: 52,
-                  color: checkpointGreen,
+                Row(
+                  children: [
+                    const PeakMark(width: 40),
+                    const SizedBox(width: 10),
+                    Text('チェックポイント', style: mincho(17, color: c.ink)),
+                  ],
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
+                Semantics(header: true, child: Text('何の合格を\nめざしますか？', style: mincho(30, color: c.ink))),
+                const SizedBox(height: 8),
                 Text(
-                  'Checkpoint',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleLarge,
+                  'スマホを開こうとした瞬間を、その勉強の1問にします。開く時は目的と時間を決め、時間が来たら勉強に戻れます。',
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  '調べたら、勉強に戻ろう。',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineMedium,
+                const SizedBox(height: 16),
+                ExamFields(
+                  name: name,
+                  date: date,
+                  onDateChanged: (v) => setState(() => date = v),
+                  onNameChanged: (_) => setState(() {}),
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  '解説動画や調べものの前に、目的と時間を決める。\n時間が来たら、やるはずだった勉強を思い出す。',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
+                const SizedBox(height: 8),
+                const Caption('問題集はあとから「問題集」タブで追加できます。'),
                 const SizedBox(height: 28),
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: checkpointSoftGreen,
-                    borderRadius: BorderRadius.circular(20),
+                Semantics(header: true, child: Text('はじめる準備　$completed / 3', style: mincho(22, color: c.ink))),
+                const SizedBox(height: 8),
+                Text('Androidの「ユーザー補助（アクセシビリティ）」などを使います。', style: Theme.of(context).textTheme.bodyMedium),
+                const SizedBox(height: 12),
+                const JourneyCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [Caption('使うこと'), SizedBox(height: 4), _Bullet('どのアプリが前面に来たか')],
                   ),
+                ),
+                const SizedBox(height: 8),
+                const JourneyCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'たとえば、数学の勉強中なら',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      const _Step('1', '二次関数の解説を見るために開く'),
-                      const _Step('2', '今回は10分と決める'),
-                      const _Step('3', '時間が来たら「数学の宿題」を思い出す'),
+                      Caption('読まないもの'),
+                      SizedBox(height: 4),
+                      _Bullet('画面内の文章・メッセージ'),
+                      _Bullet('パスワード・入力内容'),
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                const Text('自分の問題集から復習問題を出すこともできます。設定でオン・オフを選べます。'),
-                const SizedBox(height: 28),
-                Text(
-                  'はじめる準備  $completed / 3',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
                 const SizedBox(height: 8),
-                const Text(
-                  '以下の権限で、対象アプリの起動を検知し、目的確認の画面とタイマー通知を表示します。Androidの設定からいつでも解除できます。',
-                ),
-                const SizedBox(height: 12),
                 _Permission(
                   title: 'アクセシビリティ',
-                  reason: '対象アプリの起動を検知します。画面内の文章・メッセージ・パスワードは読み取りません。',
+                  reason: '対象アプリの起動を検知します。',
                   enabled: permissions.accessibilityEnabled,
-                  onTap: bridge.openAccessibilitySettings,
+                  onTap: widget.bridge.openAccessibilitySettings,
                 ),
                 _Permission(
                   title: '他のアプリの上に表示',
-                  reason: '目的確認の画面を表示します。',
+                  reason: '開く前の1問と、目的・時間の確認を表示します。',
                   enabled: permissions.overlayEnabled,
-                  onTap: bridge.openOverlaySettings,
+                  onTap: widget.bridge.openOverlaySettings,
                 ),
                 _Permission(
                   title: '通知',
                   reason: '利用中の残り時間を通知で表示します。',
                   enabled: permissions.timerNotificationsEnabled,
-                  onTap:
-                      permissions.timerNotificationsEnabled
-                          ? bridge.openNotificationSettings
-                          : bridge.requestNotificationPermission,
+                  onTap: permissions.timerNotificationsEnabled
+                      ? widget.bridge.openNotificationSettings
+                      : widget.bridge.requestNotificationPermission,
                 ),
-                const SizedBox(height: 16),
-                const Text(
-                  '入力した目的や利用履歴、復習問題は端末内に保存します。外部サーバーには送信しません。',
-                  style: TextStyle(color: checkpointMuted, height: 1.5),
-                ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 8),
+                const Caption('検知した情報、入力した目的、利用履歴、問題は端末内だけで使い、外部に送信しません。Androidの設定からいつでも解除できます。'),
+                const SizedBox(height: 20),
                 FilledButton(
                   key: const ValueKey('accept_intro_button'),
-                  onPressed: () async {
-                    try {
-                      if (!permissions.accessibilityEnabled) {
-                        await bridge.openAccessibilitySettings();
-                        return;
-                      }
-                      if (!permissions.overlayEnabled) {
-                        await bridge.openOverlaySettings();
-                        return;
-                      }
-                      if (!permissions.timerNotificationsEnabled) {
-                        await bridge.requestNotificationPermission();
-                        return;
-                      }
-                      await bridge.acceptIntro();
-                      await onAccepted();
-                    } catch (_) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('設定を完了できませんでした。もう一度お試しください。'),
-                          ),
-                        );
-                      }
-                    }
-                  },
+                  onPressed: hasExam ? _next : null,
                   child: Text(button),
                 ),
-                const SizedBox(height: 12),
-                const Text(
-                  '設定から戻ると、許可の状態を確認します。',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: checkpointMuted),
+                const SizedBox(height: 8),
+                Caption(
+                  hasExam ? '設定から戻ると、許可の状態を確認します。' : 'めざす検定を入力すると先へ進めます。',
+                  align: TextAlign.center,
                 ),
               ],
             ),
@@ -166,22 +180,22 @@ class IntroScreen extends StatelessWidget {
   }
 }
 
-class _Step extends StatelessWidget {
-  const _Step(this.number, this.text);
-  final String number, text;
+class _Bullet extends StatelessWidget {
+  const _Bullet(this.text);
+  final String text;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 9),
+    padding: const EdgeInsets.symmetric(vertical: 2),
     child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CircleAvatar(
-          radius: 16,
-          backgroundColor: Colors.white,
-          foregroundColor: checkpointGreen,
-          child: Text(number),
+        Container(
+          width: 6,
+          height: 6,
+          margin: const EdgeInsets.only(top: 9, right: 8),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: JourneyColors.of(context).muted),
         ),
-        const SizedBox(width: 14),
-        Expanded(child: Text(text)),
+        Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyMedium)),
       ],
     ),
   );
@@ -198,18 +212,19 @@ class _Permission extends StatelessWidget {
   final bool enabled;
   final Future<void> Function() onTap;
   @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    leading: Icon(
-      enabled ? Icons.check_circle_rounded : Icons.circle_outlined,
-      color: enabled ? checkpointGreen : checkpointMuted,
-    ),
-    title: Text(title),
-    subtitle: Text(reason),
-    trailing:
-        enabled
-            ? const Text('許可済み')
-            : TextButton(
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(
+        enabled ? Icons.check_circle_rounded : Icons.circle_outlined,
+        color: enabled ? c.moss : c.line,
+      ),
+      title: Text(title),
+      subtitle: Text(reason, style: Theme.of(context).textTheme.bodySmall),
+      trailing: enabled
+          ? const Caption('✓ 許可済み')
+          : TextButton(
               onPressed: () async {
                 try {
                   await onTap();
@@ -223,5 +238,6 @@ class _Permission extends StatelessWidget {
               },
               child: const Text('設定'),
             ),
-  );
+    );
+  }
 }
