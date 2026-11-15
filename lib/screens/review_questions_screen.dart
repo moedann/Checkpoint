@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../bridge.dart';
 import '../journey.dart';
+import '../question_engine/question_engine.dart';
+import '../question_engine/repository.dart';
+import '../question_player/pack_import_screen.dart';
 import '../question_player/pack_practice_screen.dart';
 import '../review_question_parser.dart';
 import '../theme/app_theme.dart';
@@ -24,6 +27,8 @@ class ReviewQuestionsScreen extends StatefulWidget {
 
 class _ReviewQuestionsScreenState extends State<ReviewQuestionsScreen> {
   AppSnapshot? data;
+  /// 取り込んだ問題集（TASK-005）。読めない環境（テストなど）では null のまま。
+  ListedPacks? packs;
   @override
   void initState() {
     super.initState();
@@ -33,6 +38,83 @@ class _ReviewQuestionsScreenState extends State<ReviewQuestionsScreen> {
   Future<void> load() async {
     final value = await widget.bridge.loadSnapshot();
     if (mounted) setState(() => data = value);
+    await loadPacks();
+  }
+
+  Future<void> loadPacks() async {
+    try {
+      final listed = await (await openPackRepository(widget.bridge)).list();
+      if (mounted) setState(() => packs = listed);
+    } catch (_) {
+      // 取り込みの置き場が使えない時は一覧を出さない
+    }
+  }
+
+  Future<void> importPack() async {
+    final saved = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => PackImportScreen(
+          repository: () => openPackRepository(widget.bridge),
+          pickFile: widget.bridge.pickQuestionPackFile,
+        ),
+      ),
+    );
+    if (saved != null) await loadPacks();
+  }
+
+  Future<void> deletePack(QuestionPack pack) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('問題集を削除しますか？'),
+        content: Text('「${pack.title}」をこの端末から削除します。元に戻せません。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('やめる')),
+          TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('削除する')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await (await openPackRepository(widget.bridge)).delete(pack.packId);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('削除できませんでした')));
+    }
+    await loadPacks();
+  }
+
+  Widget _importedPacks(BuildContext context) {
+    final listed = packs;
+    if (listed == null || (listed.packs.isEmpty && listed.unreadable == 0)) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 20),
+        Text('取り込んだ問題集', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        for (final p in listed.packs) ...[
+          JourneyCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              key: ValueKey('pack_${p.packId}'),
+              title: Text(p.title),
+              subtitle: Text('${p.questions.length}問・${p.data['authorName']}'),
+              trailing: IconButton(
+                tooltip: '削除',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => deletePack(p),
+              ),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => PackPracticeScreen(load: () async => p)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (listed.unreadable > 0) Caption('読めなかったファイルが${listed.unreadable}件あります。'),
+        const Caption('取り込んだ問題集の結果は、まだ旅の道には数えません。'),
+      ],
+    );
   }
 
   Future<void> addBook() async {
@@ -84,6 +166,7 @@ class _ReviewQuestionsScreenState extends State<ReviewQuestionsScreen> {
                 ),
               ),
             ),
+            _importedPacks(context),
           ],
         ),
       ),
@@ -142,6 +225,7 @@ class _ReviewQuestionsScreenState extends State<ReviewQuestionsScreen> {
       ListTile(leading:const Icon(Icons.create_new_folder_outlined),title:const Text('新しい冊子'),onTap:(){Navigator.pop(sheet);addBook();}),
       ListTile(leading:const Icon(Icons.playlist_add_rounded),title:const Text('問題を一括登録'),enabled:d.questionBooks.isNotEmpty,onTap:(){Navigator.pop(sheet);Navigator.push(context,MaterialPageRoute(builder:(_)=>ReviewQuestionBulkScreen(bridge:widget.bridge,books:d.questionBooks)));}),
       ListTile(leading:const Icon(Icons.auto_awesome_outlined),title:const Text('AIで問題を作る'),onTap:(){Navigator.pop(sheet);Navigator.push(context,MaterialPageRoute(builder:(_)=>AiQuestionPromptScreen(bridge:widget.bridge)));}),
+      ListTile(key:const ValueKey('add_import_pack'),leading:const Icon(Icons.file_open_outlined),title:const Text('問題集ファイルを取り込む'),subtitle:const Text('選ぶ・入力・表など6つの答え方（.cpq.json）'),onTap:(){Navigator.pop(sheet);importPack();}),
     ]))));
     await load();
   }

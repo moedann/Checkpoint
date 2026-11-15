@@ -18,6 +18,7 @@ class FlutterBridge(
     private val repository: NativeSettingsRepository,
 ) : MethodChannel.MethodCallHandler {
     private val historyRepository = UsageHistoryRepository.create(activity.applicationContext)
+    val packFilePicker = QuestionPackFilePicker(activity)
     // App enumeration and icon PNG conversion are expensive. Reuse the result
     // instead of rebuilding and retransferring it on every activity resume.
     private val installedTargetAppsCache: List<Map<String, Any?>> by lazy(LazyThreadSafetyMode.NONE) {
@@ -167,6 +168,8 @@ class FlutterBridge(
                 "setReviewQuestionCount" -> { repository.setReviewQuestionCount(call.argument<Number>("count")?.toInt() ?: 1); result.success(null) }
                 "recordReviewAnswer" -> { repository.recordReviewAnswer(call.argument<String>("id").orEmpty(), call.argument<Boolean>("correct") ?: false); result.success(null) }
                 "setReviewFrequency" -> { ReviewFrequency.parse(call.argument<String>("frequency"))?.let(repository::setReviewFrequency); result.success(null) }
+                "pickQuestionPackFile" -> packFilePicker.pick(call.argument<Number>("maxBytes")?.toInt() ?: 0, result)
+                "questionPackDirectory" -> result.success(java.io.File(activity.filesDir, "question_packs").absolutePath)
                 "setJourneyGoal" -> { repository.setJourneyGoal(call.argument<String>("examName").orEmpty(), call.argument<String>("examDate").orEmpty()); result.success(null) }
                 else -> result.notImplemented()
             }

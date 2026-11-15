@@ -66,6 +66,42 @@ class QuestionPackRepository {
     }
   }
 
+  /// Saved packs, ordered by title. Files that no longer validate are skipped
+  /// (reported in [ListedPacks.unreadable]) so one bad file never hides the rest.
+  Future<ListedPacks> list() => _serialized(() async {
+    final packs = <QuestionPack>[];
+    var unreadable = 0;
+    if (await directory.exists()) {
+      await for (final entity in directory.list(recursive: true, followLinks: false)) {
+        if (entity is! File || !entity.path.endsWith('.cpq.json')) continue;
+        if (entity.uri.pathSegments.last.startsWith('.')) continue;
+        try {
+          final pack = codec.decode(await _readBounded(entity));
+          if (_file(pack.packId).path == entity.path) {
+            packs.add(pack);
+          } else {
+            unreadable++;
+          }
+        } catch (_) {
+          unreadable++;
+        }
+      }
+    }
+    packs.sort((a, b) => a.title.compareTo(b.title));
+    return ListedPacks(packs, unreadable);
+  });
+
+  /// Removes a saved pack. Returns false when it was not stored.
+  Future<bool> delete(String packId) => _serialized(() async {
+    final file = _file(packId);
+    if (await FileSystemEntity.type(file.path, followLinks: false) == FileSystemEntityType.link) {
+      throw StateError('Symlink target rejected');
+    }
+    if (!await file.exists()) return false;
+    await file.delete();
+    return true;
+  });
+
   /// Preview never saves; UI must explicitly call save after user confirmation.
   Future<QuestionPack> preview(File source) async =>
       codec.decode(await _readBounded(source));
@@ -127,4 +163,10 @@ class QuestionPackRepository {
       if (identical(_queues[key], tail)) _queues.remove(key);
     }
   }
+}
+
+class ListedPacks {
+  ListedPacks(Iterable<QuestionPack> packs, this.unreadable) : packs = List.unmodifiable(packs);
+  final List<QuestionPack> packs;
+  final int unreadable;
 }

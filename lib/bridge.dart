@@ -689,6 +689,12 @@ abstract class NanishiniBridge {
   Future<void> setReviewCaptchaEnabled(bool enabled) => throw UnimplementedError();
   Future<void> recordReviewAnswer(String id, bool correct) => throw UnimplementedError();
   Future<void> setJourneyGoal(JourneyGoal goal) => throw UnimplementedError();
+
+  /// 問題集ファイルを選ぶ（TASK-005）。やめた時は null。上限を超えたら PlatformException(too_large)。
+  Future<PickedPackFile?> pickQuestionPackFile(int maxBytes) => throw UnimplementedError();
+
+  /// 取り込んだ問題集を置くアプリ専用のフォルダ。
+  Future<String> questionPackDirectory() => throw UnimplementedError();
   Future<void> setReviewFrequency(ReviewFrequency frequency) => throw UnimplementedError();
   Future<MonthlyDashboard> loadMonthlyDashboard(int year, int month);
   Future<TodayDashboard> loadTodayDashboard() async {
@@ -831,6 +837,12 @@ class MethodChannelNanishiniBridge extends NanishiniBridge {
   @override Future<void> recordReviewAnswer(String id, bool correct) => _channel.invokeMethod<void>('recordReviewAnswer', {'id': id, 'correct': correct});
   @override Future<void> setReviewFrequency(ReviewFrequency frequency) => _channel.invokeMethod<void>('setReviewFrequency', {'frequency': frequency.wire});
   @override Future<void> setJourneyGoal(JourneyGoal goal) => _channel.invokeMethod<void>('setJourneyGoal', {'examName': goal.examName, 'examDate': goal.examDate});
+  @override Future<PickedPackFile?> pickQuestionPackFile(int maxBytes) async {
+    final m = await _channel.invokeMapMethod<String, dynamic>('pickQuestionPackFile', {'maxBytes': maxBytes});
+    if (m == null) return null;
+    return PickedPackFile(name: m['name'] as String?, bytes: m['bytes'] as Uint8List);
+  }
+  @override Future<String> questionPackDirectory() async => (await _channel.invokeMethod<String>('questionPackDirectory'))!;
 
   @override
   Future<MonthlyDashboard> loadMonthlyDashboard(int year, int month) async {
@@ -898,4 +910,10 @@ extension on ActivityCategory {
 
 extension<T> on Iterable<T> {
   T? get firstOrNull => isEmpty ? null : first;
+}
+
+class PickedPackFile {
+  const PickedPackFile({required this.name, required this.bytes});
+  final String? name;
+  final Uint8List bytes;
 }
