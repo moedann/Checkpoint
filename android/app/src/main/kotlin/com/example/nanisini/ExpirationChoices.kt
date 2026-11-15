@@ -10,3 +10,14 @@ object ExpirationChoices {
         return if (p.isEmpty()) "元の作業に戻る" else "${p}に戻る"
     }
 }
+
+/** 切替の確認（C-4、CP-05〜07）の文言。画面から分けてテストする。 */
+object SwitchChoices {
+    /** 残りは分に切り上げて「約N分」。1分を切ったら「1分未満」。 */
+    fun remainingLabel(remainingMillis: Long): String {
+        if (remainingMillis < 60_000L) return "1分未満"
+        return "約${(remainingMillis + 59_999L) / 60_000L}分"
+    }
+
+    fun headline(appLabel: String): String = "${appLabel.ifBlank { "アプリ" }} を開きました"
+}

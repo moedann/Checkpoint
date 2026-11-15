@@ -34,6 +34,8 @@ class AppDetectionAccessibilityService : AccessibilityService() {
     private var runningCheckSystemUiGraceUntil = 0L
     /** 開く前の1問を出し終えた下書きセッション。画面を出し直しても同じ回にもう一度出さない。 */
     private val questionHandledDrafts = hashSetOf<String>()
+    /** 切替の確認（C-4）で［別の目的で使う］を選んだ下書き。もう確認を出さない。 */
+    private val switchHandledDrafts = hashSetOf<String>()
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -260,6 +262,10 @@ class AppDetectionAccessibilityService : AccessibilityService() {
     private fun showStart(draftSessionId: String) {
         val session = sessionManager.snapshot().values.firstOrNull { it.sessionId == draftSessionId } ?: return
         overlayController.hideExpirationOverlay(); overlayController.hideExtensionOverlay()
+        // 別のアプリで利用中のセッションがある時は、問題より先に切替の確認を出す（C-4、CP-05）
+        if (draftSessionId !in switchHandledDrafts) {
+            sessionManager.continuationCandidate(session.packageName)?.let { showSwitch(session, it, draftSessionId); return }
+        }
         val now = System.currentTimeMillis()
         val question = if (draftSessionId !in questionHandledDrafts &&
             repository.getReviewFrequency().shouldAsk(repository.getLastQuestionAskedAt(), now)
@@ -268,7 +274,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
         repository.markQuestionAsked(now)
         questionHandledDrafts += draftSessionId
         fun leaveWithoutOpening() {
-            questionHandledDrafts -= draftSessionId
+            forgetDraft(draftSessionId)
             sessionManager.closeSession(session.packageName)?.let { timerNotifications.cancel(it.sessionId) }
             performGlobalAction(GLOBAL_ACTION_HOME)
             showPlan(coordinator.modalResolved(draftSessionId))
@@ -284,22 +290,70 @@ class AppDetectionAccessibilityService : AccessibilityService() {
         if (!shown) { questionHandledDrafts -= draftSessionId; showPurposeStart(session, draftSessionId) }
     }
 
+    private fun forgetDraft(draftSessionId: String) {
+        questionHandledDrafts -= draftSessionId
+        switchHandledDrafts -= draftSessionId
+    }
+
+    /**
+     * 切替の確認（C-4、CP-05〜07）。
+     * - 続きとして使う：セッションを開いたアプリへ移す。目的・戻る場所・残り時間を引き継ぎ、問題は出さない（CP-06）。
+     * - 別の目的で使う：前のセッションを終えてから、ふつうの開く前の流れ（1問→目的と時間）へ（CP-07）。
+     * - 今は開かない：HOME へ。前のセッションは止まったまま残る。
+     */
+    private fun showSwitch(draft: ActiveSession, running: ActiveSession, draftSessionId: String) {
+        val appInfo = appInfoResolver.resolve(draft.packageName)
+        val place = running.nextActionDetail?.takeIf { it.isNotBlank() } ?: running.currentActivityDetail?.takeIf { it.isNotBlank() }
+            ?: running.currentActivityCategoryName
+        val shown = overlayController.showSwitchOverlay(
+            appInfo, running, place, sessionManager.remainingMillis(running),
+            onContinue = {
+                val label = appInfo.label.ifBlank { draft.applicationLabel }
+                val moved = sessionManager.continueIn(running.sessionId, draft.packageName, label)
+                if (moved == null) {
+                    // 確認の間に前のセッションが終わっていた：ふつうの流れへ
+                    switchHandledDrafts += draftSessionId; showStart(draftSessionId); return@showSwitchOverlay
+                }
+                historyCoordinator.moveRecord(running.packageName, draft.packageName)
+                forgetDraft(draftSessionId)
+                showPlan(coordinator.modalResolved(draftSessionId))
+            },
+            onNewPurpose = {
+                sessionManager.completeSession(running.packageName)?.let { closed ->
+                    timerNotifications.cancel(closed.sessionId)
+                    if (historyCoordinator.hasRecord(running.packageName)) historyCoordinator.sessionFinished(closed, sessionManager.elapsedMillis(closed))
+                }
+                coordinator.removeSession(running.sessionId)
+                syncTimerNotifications()
+                switchHandledDrafts += draftSessionId
+                showStart(draftSessionId)
+            },
+            onSkip = {
+                forgetDraft(draftSessionId)
+                sessionManager.closeSession(draft.packageName)?.let { timerNotifications.cancel(it.sessionId) }
+                performGlobalAction(GLOBAL_ACTION_HOME)
+                showPlan(coordinator.modalResolved(draftSessionId))
+            },
+        )
+        if (!shown) { switchHandledDrafts += draftSessionId; showStart(draftSessionId) }
+    }
+
     private fun showPurposeStart(session: ActiveSession, draftSessionId: String) {
         val shown = overlayController.showStartOverlay(session, appInfoResolver.resolve(session.packageName), repository.getPurposeCategories(), repository.getPurposeItems(), repository.getActivityCategories(), repository.getRecentActivityDetails(), sessionManager.currentReturnPoint(), examName = repository.getJourneyGoal().examName, onStart = { draft ->
             if (startProcessing) return@showStartOverlay
             startProcessing = true
             try {
                 repository.recordActivityDetail(draft.currentActivityDetail.orEmpty())
-                questionHandledDrafts -= draftSessionId
+                forgetDraft(draftSessionId)
                 startSessionFromDraft(draft, draftSessionId)
             } finally { startProcessing = false }
         }, onCancel = {
-            questionHandledDrafts -= draftSessionId
+            forgetDraft(draftSessionId)
             sessionManager.closeSession(session.packageName)?.let { timerNotifications.cancel(it.sessionId) }
             performGlobalAction(GLOBAL_ACTION_HOME)
             showPlan(coordinator.modalResolved(draftSessionId))
         })
-        if (!shown) { questionHandledDrafts -= draftSessionId; sessionManager.closeSession(session.packageName); showPlan(coordinator.modalResolved(draftSessionId)) }
+        if (!shown) { forgetDraft(draftSessionId); sessionManager.closeSession(session.packageName); showPlan(coordinator.modalResolved(draftSessionId)) }
     }
 
     private fun nextReviewQuestion(): ReviewQuestionModel? =

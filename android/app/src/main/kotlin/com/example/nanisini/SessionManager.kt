@@ -13,6 +13,8 @@ class SessionManager(private val clock: ElapsedClock) {
     private val sessions = linkedMapOf<String, ActiveSession>()
     private var returnPoint: ReturnPoint? = null
     private var currentForegroundPackage: String? = null
+    /** 最後に前面で使ったセッション。切替の確認（C-4）で「続き」の候補にする。 */
+    private var lastUsedSessionId: String? = null
 
     fun snapshot(): Map<String, ActiveSession> = sessions.toMap()
     fun sessionFor(packageName: String): ActiveSession? = sessions[packageName]
@@ -67,6 +69,7 @@ class SessionManager(private val clock: ElapsedClock) {
             foregroundStartedElapsedRealtime = now.takeIf { currentForegroundPackage == draft.packageName },
         ).also {
             sessions[it.packageName] = it
+            if (foreground) lastUsedSessionId = it.sessionId
             returnPoint = ReturnPoint(draft.currentActivityCategoryId, draft.currentActivityCategoryName, draft.currentActivityDetail.orEmpty())
         }
     }
@@ -79,7 +82,7 @@ class SessionManager(private val clock: ElapsedClock) {
         return current.copy(
             isForeground = true, foregroundStartedElapsedRealtime = now,
             timerDeadlineElapsedRealtime = now + remaining,
-        ).also { sessions[packageName] = it }
+        ).also { sessions[packageName] = it; lastUsedSessionId = it.sessionId }
     }
 
     fun stopForegroundUsage(packageName: String? = currentForegroundPackage): ActiveSession? {
@@ -153,6 +156,29 @@ class SessionManager(private val clock: ElapsedClock) {
     fun closeSession(packageName: String): ActiveSession? = if (sessionFor(packageName) != null) abandonSession(packageName) else null
     fun clearReturnPoint() { returnPoint = null }
 
+    /**
+     * 切替の確認（C-4）で「続き」にできるセッション。別のアプリで利用中（時間切れでない）のものに限る。
+     * 最後に前面で使ったものを優先し、なければ最後に始めたもの。
+     */
+    fun continuationCandidate(packageName: String): ActiveSession? {
+        val running = sessions.values.filter { it.packageName != packageName && it.timerState == TimerState.RUNNING }
+        return running.firstOrNull { it.sessionId == lastUsedSessionId } ?: running.maxByOrNull { it.timerStartedElapsedRealtime }
+    }
+
+    /**
+     * 続きとして使う（CP-06）：セッションを開いたアプリへ移す。ID・目的・戻る場所・使った時間はそのまま。
+     * 開いたアプリの下書きは消す。移したアプリが前面なら時間を進め始める。
+     */
+    @Synchronized
+    fun continueIn(sessionId: String, packageName: String, applicationLabel: String): ActiveSession? {
+        val source = sessionById(sessionId)?.takeIf { it.timerState == TimerState.RUNNING && it.packageName != packageName } ?: return null
+        val stopped = stopForegroundUsage(source.packageName) ?: source
+        sessions.remove(source.packageName)
+        sessions.remove(packageName)
+        sessions[packageName] = stopped.copy(packageName = packageName, applicationLabel = applicationLabel)
+        return if (currentForegroundPackage == packageName) startForegroundUsage(packageName) else sessions[packageName]
+    }
+
     /** 保存用（D-008）。前面で使っている分は今までの時間を足して書き出す。 */
     @Synchronized
     fun exportSessions(): List<ActiveSession> {
@@ -177,8 +203,9 @@ class SessionManager(private val clock: ElapsedClock) {
         restored.forEach { sessions[it.packageName] = it }
         returnPoint = savedReturnPoint
         currentForegroundPackage = null
+        lastUsedSessionId = null
     }
-    fun reset() { sessions.clear(); currentForegroundPackage = null; returnPoint = null }
+    fun reset() { sessions.clear(); currentForegroundPackage = null; returnPoint = null; lastUsedSessionId = null }
 
     /** 残り＝決めた時間−前面にあった時間（D-005）。 */
     fun remainingMillis(session: ActiveSession): Long =

@@ -143,4 +143,59 @@ class SessionManagerTest {
         manager.reset()
         assertNull(manager.activeSession()); assertNull(manager.currentReturnPoint())
     }
+
+    // C-4：切替の確認
+    @Test fun runningSessionInAnotherAppIsContinuationCandidate() {
+        val clock = TestClock(0); val manager = SessionManager(clock)
+        manager.onForegroundAppChanged("youtube", "YouTube"); val original = manager.startSession(draft(duration = 600_000))
+        clock.advance(100_000)
+        manager.onForegroundAppChanged("chrome", "Chrome")
+        assertEquals(original.sessionId, manager.continuationCandidate("chrome")?.sessionId)
+        assertNull("同じアプリへ戻る時は確認しない", manager.continuationCandidate("youtube"))
+    }
+
+    @Test fun expiredSessionIsNotContinuationCandidate() {
+        val clock = TestClock(0); val manager = SessionManager(clock)
+        manager.onForegroundAppChanged("youtube", "YouTube"); manager.startSession(draft(duration = 60_000))
+        clock.advance(60_000); manager.expireDueSessions()
+        manager.onForegroundAppChanged("chrome", "Chrome")
+        assertNull(manager.continuationCandidate("chrome"))
+    }
+
+    @Test fun lastUsedSessionIsPreferredCandidate() {
+        val clock = TestClock(0); val manager = SessionManager(clock)
+        manager.onForegroundAppChanged("youtube", "YouTube"); val youtube = manager.startSession(draft("youtube", 600_000))
+        clock.advance(1_000)
+        manager.onForegroundAppChanged("x", "X"); manager.startSession(draft("x", 600_000))
+        clock.advance(1_000)
+        manager.onForegroundAppChanged("youtube", "YouTube")
+        clock.advance(1_000)
+        manager.onForegroundAppChanged("chrome", "Chrome")
+        assertEquals(youtube.sessionId, manager.continuationCandidate("chrome")?.sessionId)
+    }
+
+    @Test fun continuingMovesSessionAndKeepsTimeAndPurpose() {
+        val clock = TestClock(0); val manager = SessionManager(clock)
+        manager.onForegroundAppChanged("youtube", "YouTube"); val original = manager.startSession(draft(duration = 600_000))
+        clock.advance(240_000)
+        manager.onForegroundAppChanged("chrome", "Chrome")
+        clock.advance(30_000) // 確認画面の間（前面のアプリは下書き）
+        val moved = requireNotNull(manager.continueIn(original.sessionId, "chrome", "Chrome"))
+        assertEquals(original.sessionId, moved.sessionId)
+        assertEquals("chrome", moved.packageName)
+        assertEquals("二次関数の解説を見る", moved.purposeText)
+        assertNull(manager.sessionFor("youtube"))
+        assertEquals(1, manager.snapshot().size)
+        assertEquals(360_000, manager.remainingMillis(moved))
+        clock.advance(60_000)
+        assertEquals("Chrome で使った時間を合計する", 300_000, manager.remainingMillis(moved))
+        assertEquals("数学の宿題", manager.currentReturnPoint()?.detail)
+    }
+
+    @Test fun continuingIsRejectedForSameAppOrNonRunningSession() {
+        val manager = SessionManager(TestClock(0))
+        manager.onForegroundAppChanged("youtube", "YouTube"); val original = manager.startSession(draft())
+        assertNull(manager.continueIn(original.sessionId, "youtube", "YouTube"))
+        assertNull(manager.continueIn("missing", "chrome", "Chrome"))
+    }
 }

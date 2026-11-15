@@ -828,6 +828,40 @@ class OverlayController(
         return addWindow(root, fullscreenLayoutParams()).also { if (it) returnPointOverlay = root }
     }
 
+    /**
+     * 切替の確認（UI設計 v0.1 §4.2・v0.2 C-4）：セッション中に別の対象アプリを開いた時の下部シート。
+     * ［続きとして使う］［別の目的で使う］［今は開かない］。続きの時は問題を出さない。
+     */
+    fun showSwitchOverlay(
+        appInfo: AppDisplayInfo,
+        session: ActiveSession,
+        returnPlace: String?,
+        remainingMillis: Long,
+        onContinue: () -> Unit,
+        onNewPurpose: () -> Unit,
+        onSkip: () -> Unit,
+    ): Boolean {
+        dismissAll()
+        val root = buildFullScreenRoot().apply { setBackgroundColor(Color.argb(150, 0, 0, 0)) }
+        val sheet = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(24))
+            background = roundedBackground(palette.paper, Color.TRANSPARENT, dp(14))
+        }
+        sheet.addView(titleTextView(SwitchChoices.headline(appInfo.label)))
+        sheet.addView(infoCard("いまの目的", session.purposeText.orEmpty()), matchWrapParams(top = 12))
+        sheet.addView(infoCard("チェックポイント", returnPlace.orEmpty()), matchWrapParams(top = 6))
+        sheet.addView(infoCard("残り", SwitchChoices.remainingLabel(remainingMillis)), matchWrapParams(top = 6))
+        fun leave(action: () -> Unit) { dismissStartOverlay(); action() }
+        sheet.addView(makePrimaryButton("続きとして使う").apply { setOnClickListener { leave(onContinue) } }, matchWrapParams(top = 16))
+        sheet.addView(makeSecondaryButton("別の目的で使う").apply { setOnClickListener { leave(onNewPurpose) } }, matchWrapParams(top = 8))
+        sheet.addView(makeSecondaryButton("今は開かない").apply { setOnClickListener { leave(onSkip) } }, matchWrapParams(top = 8))
+        root.addView(sheet, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
+            marginStart = dp(8); marginEnd = dp(8); bottomMargin = dp(8)
+        })
+        return addWindow(root, fullscreenLayoutParams()).also { if (it) startOverlay = root }
+    }
+
     private fun showEncouragement(root: FrameLayout, nextAction: String, onStart: () -> Unit) {
         root.removeAllViews()
         val content = centeredCard("次の行動へ", "切り替える準備ができました").apply {
