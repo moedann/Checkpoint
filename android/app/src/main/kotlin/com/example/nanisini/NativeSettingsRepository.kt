@@ -41,6 +41,7 @@ class NativeSettingsRepository(context: Context) {
             privacyConfiguration = PrivacyConfiguration(privacySummaryText),
             journey = getJourneyGoal(),
             studyLog = getStudyLog(),
+            returnedAt = getReturnLog(),
         )
     }
 
@@ -271,7 +272,11 @@ class NativeSettingsRepository(context: Context) {
                         isEnabled = item.optBoolean("isEnabled", true),
                         answerCount = item.optInt("answerCount", 0),
                         correctCount = item.optInt("correctCount", 0),
-                        lastCorrect = if (item.has("lastCorrect")) item.optBoolean("lastCorrect") else null,
+                        lastCorrect = StudyLog.inferLastCorrect(
+                            if (item.has("lastCorrect")) item.optBoolean("lastCorrect") else null,
+                            item.optInt("answerCount", 0),
+                            item.optInt("correctCount", 0),
+                        ),
                     ),
                 )
             }
@@ -341,6 +346,14 @@ class NativeSettingsRepository(context: Context) {
         val log = StudyLog.append(getStudyLog(), StudyAnswerEntry(now, id, correct))
         prefs.edit().putString(KEY_STUDY_LOG, StudyLog.encode(log)).apply()
     }
+
+    fun recordReturnChosen(now: Long = System.currentTimeMillis()) {
+        prefs.edit().putString(KEY_RETURN_LOG, TimestampLog.encode(TimestampLog.append(getReturnLog(), now))).apply()
+    }
+
+    fun getReturnLog(): List<Long> = TimestampLog.decode(prefs.getString(KEY_RETURN_LOG, null))
+
+    fun clearReturnLog() { prefs.edit().remove(KEY_RETURN_LOG).apply() }
 
     fun getStudyLog(): List<StudyAnswerEntry> = StudyLog.decode(prefs.getString(KEY_STUDY_LOG, null))
 
@@ -533,6 +546,7 @@ class NativeSettingsRepository(context: Context) {
         private const val KEY_CHECKPOINT_ENABLED = "checkpoint_enabled"
         private const val KEY_REVIEW_CAPTCHA_ENABLED = "review_captcha_enabled"
         private const val KEY_STUDY_LOG = "study_answer_log"
+        private const val KEY_RETURN_LOG = "checkpoint_return_log"
         private const val KEY_JOURNEY_EXAM_NAME = "journey_exam_name"
         private const val KEY_JOURNEY_EXAM_DATE = "journey_exam_date"
         const val DEFAULT_BOOK_ID = "default-question-book"

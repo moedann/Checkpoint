@@ -252,7 +252,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
     private fun showStart(draftSessionId: String) {
         val session = sessionManager.snapshot().values.firstOrNull { it.sessionId == draftSessionId } ?: return
         overlayController.hideExpirationOverlay(); overlayController.hideExtensionOverlay()
-        val shown = overlayController.showStartOverlay(session, appInfoResolver.resolve(session.packageName), repository.getPurposeCategories(), repository.getPurposeItems(), repository.getActivityCategories(), repository.getRecentActivityDetails(), sessionManager.currentReturnPoint(), onStart = { draft ->
+        val shown = overlayController.showStartOverlay(session, appInfoResolver.resolve(session.packageName), repository.getPurposeCategories(), repository.getPurposeItems(), repository.getActivityCategories(), repository.getRecentActivityDetails(), sessionManager.currentReturnPoint(), examName = repository.getJourneyGoal().examName, onStart = { draft ->
             if (startProcessing) return@showStartOverlay
             startProcessing = true
             try {
@@ -350,6 +350,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             showPlan(coordinator.modalResolved(sessionId)); scheduler.schedule()
         }
         val shown = overlayController.showExpirationOverlay(session, appInfoResolver.resolve(session.packageName), onReturn = {
+            repository.recordReturnChosen()
             closeAndReturnHome()
         }, onExtend = {
             sessionManager.setExtensionInput(session.packageName)
@@ -425,6 +426,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             "applicationLabel" to session.applicationLabel,
             "purposeText" to session.purposeText.orEmpty(),
             "remainingMillis" to sessionManager.remainingMillis(session),
+            "returnPoint" to session.nextActionDetail.orEmpty(),
         )
     }
 

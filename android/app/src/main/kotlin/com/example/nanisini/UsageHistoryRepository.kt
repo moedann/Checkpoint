@@ -7,7 +7,7 @@ import java.util.UUID
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
-data class DailyUsage(val day: Int, val usageSeconds: Long, val launchCount: Int, val purposeCount: Int = 0)
+data class DailyUsage(val day: Int, val usageSeconds: Long, val launchCount: Int, val purposeCount: Int = 0, val extensionCount: Int = 0)
 data class AppUsage(val packageName: String, val applicationLabel: String, val usageSeconds: Long, val launchCount: Int)
 data class Breakdown(val id: String, val label: String, val usageSeconds: Long, val launchCount: Int)
 data class RecentUsage(
@@ -124,7 +124,7 @@ class UsageHistoryRepository(
                 val rows = sessions.filter { Instant.ofEpochMilli(it.startedAt).atZone(zoneId).dayOfMonth == day }
                 DailyUsage(day, rows.sumOf { it.actualUsageSeconds }, rows.size, rows.count {
                     it.purposeItemId != "purpose-any-1" && it.purposeText != "特に目的はない"
-                })
+                }, rows.sumOf { it.extensionCount })
             },
             topByUsage = apps.sortedByDescending { it.usageSeconds }.take(5),
             topByLaunches = apps.sortedByDescending { it.launchCount }.take(5),

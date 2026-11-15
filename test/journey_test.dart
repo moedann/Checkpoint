@@ -90,4 +90,10 @@ void main() {
     expect(isAnswerCorrect('  Abandon ', 'abandon'), isTrue);
     expect(isAnswerCorrect('abolish', 'abandon'), isFalse);
   });
+
+  test('returned count is limited to this week', () {
+    final now = DateTime(2026, 11, 14, 12);
+    int at(int day) => DateTime(2026, 11, day, 9).millisecondsSinceEpoch;
+    expect(returnedThisWeek([at(8), at(9), at(13), at(16)], now), 2);
+  });
 }

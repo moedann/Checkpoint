@@ -92,7 +92,7 @@ class _LoadingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
     const PeakMark(width: 72), const SizedBox(height: 14),
-    Text('チェックポイント', style: mincho(24, color: JourneyColors.of(context).ink)), const SizedBox(height: 18),
+    Text('チェックポイント', style: headline(24, color: JourneyColors.of(context).ink)), const SizedBox(height: 18),
     const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
   ])));
 }

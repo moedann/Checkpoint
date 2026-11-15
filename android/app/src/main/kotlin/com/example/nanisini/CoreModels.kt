@@ -99,6 +99,8 @@ data class AppStateSnapshot(
     val privacyConfiguration: PrivacyConfiguration,
     val journey: JourneyGoalModel = JourneyGoalModel("", ""),
     val studyLog: List<StudyAnswerEntry> = emptyList(),
+    /** 時間切れで［戻る］を選んだ時刻（旅の記録の「戻ると選んだ」）。 */
+    val returnedAt: List<Long> = emptyList(),
 )
 
 data class SystemStateSnapshot(

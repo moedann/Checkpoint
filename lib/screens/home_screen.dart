@@ -90,20 +90,20 @@ class _HomeState extends State<HomeScreen> {
         children: [
           Row(
             children: [
-              Expanded(child: Text('チェックポイント', style: mincho(17, color: c.ink))),
+              Expanded(child: Text('チェックポイント', style: headline(17, color: c.ink))),
               if (status.healthy) Text('✓ 動作中', style: text.bodySmall),
             ],
           ),
           const SizedBox(height: 16),
           if (status.healthy) ...[
-            Semantics(header: true, child: Text('一歩ずつ、\n前へ。', style: mincho(38, color: c.ink, height: 1.2))),
+            Semantics(header: true, child: Text('一歩ずつ、\n前へ。', style: headline(38, color: c.ink, height: 1.2))),
             const SizedBox(height: 12),
             Caption(japaneseDate(now)),
             Text.rich(
               TextSpan(
                 style: text.bodyMedium,
                 children: [
-                  TextSpan(text: '${today.attempted}', style: mincho(22, color: c.verm)),
+                  TextSpan(text: '${today.attempted}', style: headline(22, color: c.verm)),
                   const TextSpan(text: ' 問の足あと'),
                 ],
               ),
@@ -294,7 +294,7 @@ class _TodayTicket extends StatelessWidget {
           const Caption('今日の1問'),
           Text(
             hasQuestions ? (book?.book.title ?? '問題集') : '問題集がまだありません',
-            style: mincho(22, color: c.ink, height: 1.35),
+            style: headline(22, color: c.ink, height: 1.35),
           ),
           if (hasQuestions && book != null) Caption('第${book!.stage}ステージ'),
           if (!hasQuestions) const Caption('ファイル・貼り付け・AIで作る'),
@@ -334,14 +334,22 @@ class _ActiveSession extends StatelessWidget {
   Widget build(BuildContext context) {
     final total = (session.remainingMillis / 1000).ceil().clamp(0, 99999);
     final clock = '${(total ~/ 60).toString().padLeft(2, '0')}:${(total % 60).toString().padLeft(2, '0')}';
+    final text = Theme.of(context).textTheme;
     return JourneyCard(
       sand: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Caption('${session.applicationLabel}・いまの目的'),
-          Text(session.purposeText.isEmpty ? '目的未設定' : session.purposeText, style: Theme.of(context).textTheme.titleMedium),
-          Text('残り $clock', style: Theme.of(context).textTheme.bodyMedium),
+          Text(session.purposeText.isEmpty ? '目的未設定' : session.purposeText, style: text.titleMedium),
+          Text('残り $clock', style: text.bodyMedium),
+          // チェックポイント（戻る場所）は利用中だけ、開く時に置いたものを事実として示す。
+          // 検定と同じとは限らないので、検定名で補わない。ここでは変えない。
+          if (session.returnPoint.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            const Caption('いまのチェックポイント（戻る場所）'),
+            Text(session.returnPoint, style: text.titleMedium),
+          ],
         ],
       ),
     );

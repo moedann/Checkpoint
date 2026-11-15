@@ -96,15 +96,12 @@ class JourneyColors extends ThemeExtension<JourneyColors> {
       t < .5 || other is! JourneyColors ? this : other;
 }
 
-/// 見出し・問題文・強調する数字に使う明朝（§3.2）。
+/// 見出し・問題文・強調する数字の書体（§3.2）。
 ///
-/// Zen Old Mincho の同梱は未実施（ライセンス・容量の確認待ち）。それまでは端末の明朝で代用する。
-const minchoFamily = 'serif';
-const minchoFallback = ['Noto Serif CJK JP', 'Noto Serif JP', 'serif'];
-
-TextStyle mincho(double size, {Color? color, double height = 1.3}) => TextStyle(
-  fontFamily: minchoFamily,
-  fontFamilyFallback: minchoFallback,
+/// どの端末でも同じに見えるよう、同梱済みの Zen Kaku Gothic New の太字に統一する
+/// （端末の明朝は機種によって違う・無いため。2026-11-15 ユーザー指示「フォントを統一」）。
+TextStyle headline(double size, {Color? color, double height = 1.3}) => TextStyle(
+  fontFamily: 'ZenKakuGothicNew',
   fontWeight: FontWeight.w700,
   fontSize: size,
   height: height,
@@ -147,7 +144,7 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
     onSecondaryContainer: c.ink,
   );
   final radius = BorderRadius.circular(journeyRadius);
-  final title = mincho(22, color: c.ink, height: 1.35);
+  final title = headline(22, color: c.ink, height: 1.35);
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
@@ -166,8 +163,8 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
       titleTextStyle: title,
     ),
     textTheme: TextTheme(
-      headlineMedium: mincho(30, color: c.ink),
-      headlineSmall: mincho(26, color: c.ink),
+      headlineMedium: headline(30, color: c.ink),
+      headlineSmall: headline(26, color: c.ink),
       titleLarge: title,
       titleMedium: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: c.ink),
       bodyLarge: TextStyle(fontSize: 16, height: 1.5, color: c.ink),

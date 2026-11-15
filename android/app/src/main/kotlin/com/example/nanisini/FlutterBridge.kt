@@ -56,6 +56,7 @@ class FlutterBridge(
                     }
                 }
                 "deleteUsageHistory" -> historyRepository.deleteHistory {
+                    repository.clearReturnLog()
                     activity.runOnUiThread { result.success(null) }
                 }
                 "deleteAllData" -> historyRepository.deleteHistory {
@@ -225,6 +226,7 @@ class FlutterBridge(
             "reviewQuestionCount" to reviewQuestionCount,
             "privacyConfiguration" to privacyConfiguration.toMap(),
             "journey" to mapOf("examName" to journey.examName, "examDate" to journey.examDate),
+            "returnedAt" to returnedAt,
             "studyLog" to studyLog.map { listOf(it.answeredAt, it.questionId, it.correct) },
         )
     }
@@ -297,7 +299,7 @@ class FlutterBridge(
         "launchCount" to launchCount,
         "previousUsageSeconds" to previousUsageSeconds,
         "previousLaunchCount" to previousLaunchCount,
-        "daily" to daily.map { mapOf("day" to it.day, "usageSeconds" to it.usageSeconds, "launchCount" to it.launchCount, "purposeCount" to it.purposeCount) },
+        "daily" to daily.map { mapOf("day" to it.day, "usageSeconds" to it.usageSeconds, "launchCount" to it.launchCount, "purposeCount" to it.purposeCount, "extensionCount" to it.extensionCount) },
         "topByUsage" to topByUsage.map { it.toMap() },
         "topByLaunches" to topByLaunches.map { it.toMap() },
         "purposeCategories" to purposeCategories.map { it.toMap() },

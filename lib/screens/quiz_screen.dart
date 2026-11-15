@@ -160,7 +160,7 @@ class _QuizScreenState extends State<QuizScreen> {
         const SizedBox(height: 16),
         JourneyCard(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
-          child: Text(hasChoices ? sq.stem : question.question, style: mincho(22, color: c.ink, height: 1.35)),
+          child: Text(hasChoices ? sq.stem : question.question, style: headline(22, color: c.ink, height: 1.35)),
         ),
         const SizedBox(height: 4),
         for (var i = 0; i < options.length; i++) ...[
@@ -240,7 +240,7 @@ class _QuizScreenState extends State<QuizScreen> {
           ),
         ),
         const SizedBox(height: 20),
-        Text('このあとは？', style: mincho(22, color: c.ink)),
+        Text('このあとは？', style: headline(22, color: c.ink)),
       ],
       footer: [
         FilledButton(onPressed: nextQuestion, child: const Text('次の1問')),
@@ -269,7 +269,7 @@ class _QuizScreenState extends State<QuizScreen> {
           child: Text(
             finished ? 'この問題集の\n終わりに着きました' : '第${b.stage}ステージに\n着きました',
             textAlign: TextAlign.center,
-            style: mincho(30, color: c.ink),
+            style: headline(30, color: c.ink),
           ),
         ),
         const SizedBox(height: 8),

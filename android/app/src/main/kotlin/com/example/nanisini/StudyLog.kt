@@ -31,4 +31,19 @@ object StudyLog {
             .takeLast(MAX_ENTRIES)
 
     private fun clean(id: String) = id.replace('\t', ' ').replace('\n', ' ')
+
+    /**
+     * 直近の正誤を持たない既存データ（v0.2 より前の回答）の扱い。
+     * 回答した全回が正解なら理解できたとみなし、1回でも間違えていれば次に答えるまで未判定にする。
+     */
+    fun inferLastCorrect(stored: Boolean?, answerCount: Int, correctCount: Int): Boolean? =
+        stored ?: if (answerCount > 0 && correctCount >= answerCount) true else null
+}
+
+/** 時刻だけの記録（「戻ると選んだ」）。1行に1つの時刻(ms)。期間・件数の上限は StudyLog と同じ。 */
+object TimestampLog {
+    fun decode(raw: String?): List<Long> = raw.orEmpty().lineSequence().mapNotNull { it.trim().toLongOrNull() }.toList()
+    fun encode(values: List<Long>): String = values.joinToString("\n")
+    fun append(values: List<Long>, now: Long): List<Long> =
+        (values + now).filter { now - it <= StudyLog.RETENTION_MILLIS }.takeLast(StudyLog.MAX_ENTRIES)
 }

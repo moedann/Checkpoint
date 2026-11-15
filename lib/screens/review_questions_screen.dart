@@ -81,7 +81,7 @@ class _ReviewQuestionsScreenState extends State<ReviewQuestionsScreen> {
     final d = data!;
     return JourneyTicket(
       dimmed: !b.inUse,
-      stub: Text(b.inUse ? '${b.stage}' : '–', style: mincho(20, color: c.ink)),
+      stub: Text(b.inUse ? '${b.stage}' : '–', style: headline(20, color: c.ink)),
       onTap: () async {
         await Navigator.push(
           context,

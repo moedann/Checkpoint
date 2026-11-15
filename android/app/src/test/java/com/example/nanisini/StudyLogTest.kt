@@ -28,4 +28,21 @@ class StudyLogTest {
         assertEquals(StudyLog.MAX_ENTRIES, capped.size)
         assertEquals("last", capped.last().questionId)
     }
+
+    @Test
+    fun existingAnswersAreUnderstoodOnlyWhenAllWereCorrect() {
+        assertEquals(true, StudyLog.inferLastCorrect(null, 3, 3))
+        assertEquals(null, StudyLog.inferLastCorrect(null, 3, 2))
+        assertEquals(null, StudyLog.inferLastCorrect(null, 0, 0))
+        assertEquals(false, StudyLog.inferLastCorrect(false, 3, 3))
+    }
+
+    @Test
+    fun returnLogRoundTripAndRetention() {
+        val now = StudyLog.RETENTION_MILLIS + 100
+        val values = TimestampLog.append(listOf(1L, 200L), now)
+        assertEquals(listOf(200L, now), values)
+        assertEquals(values, TimestampLog.decode(TimestampLog.encode(values)))
+        assertEquals(emptyList<Long>(), TimestampLog.decode("x\n"))
+    }
 }

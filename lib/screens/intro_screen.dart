@@ -95,11 +95,11 @@ class _IntroScreenState extends State<IntroScreen> {
                   children: [
                     const PeakMark(width: 40),
                     const SizedBox(width: 10),
-                    Text('チェックポイント', style: mincho(17, color: c.ink)),
+                    Text('チェックポイント', style: headline(17, color: c.ink)),
                   ],
                 ),
                 const SizedBox(height: 16),
-                Semantics(header: true, child: Text('何の合格を\nめざしますか？', style: mincho(30, color: c.ink))),
+                Semantics(header: true, child: Text('何の合格を\nめざしますか？', style: headline(30, color: c.ink))),
                 const SizedBox(height: 8),
                 Text(
                   'スマホを開こうとした瞬間を、その勉強の1問にします。開く時は目的と時間を決め、時間が来たら勉強に戻れます。',
@@ -115,7 +115,7 @@ class _IntroScreenState extends State<IntroScreen> {
                 const SizedBox(height: 8),
                 const Caption('問題集はあとから「問題集」タブで追加できます。'),
                 const SizedBox(height: 28),
-                Semantics(header: true, child: Text('はじめる準備　$completed / 3', style: mincho(22, color: c.ink))),
+                Semantics(header: true, child: Text('はじめる準備　$completed / 3', style: headline(22, color: c.ink))),
                 const SizedBox(height: 8),
                 Text('Androidの「ユーザー補助（アクセシビリティ）」などを使います。', style: Theme.of(context).textTheme.bodyMedium),
                 const SizedBox(height: 12),

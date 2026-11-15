@@ -119,6 +119,7 @@ AppSnapshot copySnapshot(
   Set<String>? selectedQuestionBookIds,
   List<ReviewQuestion>? reviewQuestions,
   List<StudyAnswer>? studyLog,
+  ActiveSessionSummary? activeSession,
 }) => AppSnapshot(
   introAccepted: introAccepted ?? s.introAccepted,
   checkpointEnabled: s.checkpointEnabled,
@@ -136,6 +137,8 @@ AppSnapshot copySnapshot(
   reviewQuestionCount: s.reviewQuestionCount,
   journey: journey ?? s.journey,
   studyLog: studyLog ?? s.studyLog,
+  returnedAt: s.returnedAt,
+  activeSession: activeSession ?? s.activeSession,
 );
 
 void main() {
@@ -337,5 +340,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('旅の記録'), findsOneWidget);
     expect(find.text('もう一度解きたい問題'), findsOneWidget);
+    for (final row in ['作った', '戻ると選んだ', '延長した']) {
+      expect(find.text(row), findsOneWidget);
+    }
   });
 }

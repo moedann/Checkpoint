@@ -124,6 +124,16 @@ WeekStudy studyThisWeek(List<StudyAnswer> log, DateTime now) {
   return WeekStudy(days, last.length, last.values.where((v) => v).length);
 }
 
+/// 今週（月曜はじまり）に時間切れで［戻る］を選んだ回数。
+int returnedThisWeek(List<int> returnedAt, DateTime now) {
+  final monday = _day(now).subtract(Duration(days: now.weekday - 1));
+  final end = monday.add(const Duration(days: 7));
+  return returnedAt.where((ms) {
+    final t = DateTime.fromMillisecondsSinceEpoch(ms);
+    return !t.isBefore(monday) && t.isBefore(end);
+  }).length;
+}
+
 /// 試験日までの日数。試験日が無い・過ぎた時は null。
 int? daysUntilExam(JourneyGoal goal, DateTime now) {
   final day = goal.examDay;

@@ -166,4 +166,27 @@ void main() {
     await tester.tap(find.text('問題集を取り込む'));
     expect(booksOpened, isTrue);
   });
+
+  testWidgets('current checkpoint is shown only while a session runs', (tester) async {
+    usePhone(tester);
+    Widget screen(AppSnapshot s) => app(HomeScreen(
+      bridge: QuizBridge(s),
+      snapshot: s,
+      onRefresh: () async {},
+      onOpenSettings: () {},
+      onOpenBooks: () {},
+      now: () => today,
+    ));
+    await tester.pumpWidget(screen(snapshot()));
+    await tester.pumpAndSettle();
+    expect(find.text('いまのチェックポイント（戻る場所）'), findsNothing);
+
+    final running = copySnapshot(snapshot(), activeSession: const ActiveSessionSummary('YouTube', '解説を見る', 360000, '読書'));
+    await tester.pumpWidget(screen(running));
+    await tester.pumpAndSettle();
+    expect(find.text('いまのチェックポイント（戻る場所）'), findsOneWidget);
+    expect(find.text('読書'), findsOneWidget);
+    // 検定名で補わない
+    expect(find.text('基本情報技術者試験の勉強'), findsNothing);
+  });
 }

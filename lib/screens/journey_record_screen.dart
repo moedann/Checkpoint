@@ -22,28 +22,31 @@ class JourneyRecordScreen extends StatefulWidget {
 }
 
 class _JourneyRecordScreenState extends State<JourneyRecordScreen> {
-  late Future<int> made = _loadMade();
+  late Future<({int made, int extended})> checkpointWeek = _loadWeek();
 
   @override
   void didUpdateWidget(covariant JourneyRecordScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.snapshot != widget.snapshot) made = _loadMade();
+    if (oldWidget.snapshot != widget.snapshot) checkpointWeek = _loadWeek();
   }
 
   DateTime get _now => (widget.now ?? DateTime.now)();
 
-  /// 今週、目的を決めて開いた回数（週が月をまたぐ時は2か月分を読む）。
-  Future<int> _loadMade() async {
-    final week = studyThisWeek(const [], _now).days;
-    final months = {for (final d in week) (d.day.year, d.day.month)};
-    var total = 0;
+  /// 今週、目的を決めて開いた回数と延長した回数（週が月をまたぐ時は2か月分を読む）。
+  Future<({int made, int extended})> _loadWeek() async {
+    final days = studyThisWeek(const [], _now).days;
+    final months = {for (final d in days) (d.day.year, d.day.month)};
+    var made = 0, extended = 0;
     for (final (y, m) in months) {
       final data = await widget.bridge.loadMonthlyDashboard(y, m);
       for (final d in data.daily) {
-        if (week.any((w) => w.day.year == y && w.day.month == m && w.day.day == d.day)) total += d.purposeCount;
+        if (days.any((w) => w.day.year == y && w.day.month == m && w.day.day == d.day)) {
+          made += d.purposeCount;
+          extended += d.extensionCount;
+        }
       }
     }
-    return total;
+    return (made: made, extended: extended);
   }
 
   @override
@@ -117,12 +120,19 @@ class _JourneyRecordScreenState extends State<JourneyRecordScreen> {
             ),
             const SizedBox(height: 12),
             const Caption('チェックポイント'),
-            FutureBuilder<int>(
-              future: made,
-              builder: (context, v) => _Row(
-                title: '作った（目的を決めて開いた）',
-                value: v.hasData ? '${v.data}回' : v.hasError ? '—' : '…',
-              ),
+            FutureBuilder<({int made, int extended})>(
+              future: checkpointWeek,
+              builder: (context, v) {
+                String show(int Function(({int made, int extended})) pick) =>
+                    v.hasData ? '${pick(v.data!)}回' : v.hasError ? '—' : '…';
+                return Column(
+                  children: [
+                    _Row(title: '作った', value: show((w) => w.made)),
+                    _Row(title: '戻ると選んだ', value: '${returnedThisWeek(s.returnedAt, _now)}回'),
+                    _Row(title: '延長した', value: show((w) => w.extended)),
+                  ],
+                );
+              },
             ),
             _Row(
               title: 'アプリごとの利用',
@@ -132,7 +142,7 @@ class _JourneyRecordScreenState extends State<JourneyRecordScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            const Caption('時間切れで「戻る」を選んだ回数と延長した回数は、記録の対応後に表示します。'),
+            const Caption('作った＝目的を決めて開いた回数。戻ると選んだ＝時間切れで［戻る］を選んだ回数（2026年11月15日以降の分）。'),
           ],
         ),
       ),
@@ -153,7 +163,7 @@ class _BigNumber extends StatelessWidget {
       const SizedBox(height: 4),
       Text.rich(
         TextSpan(children: [
-          TextSpan(text: '$value', style: mincho(34, color: color, height: 1)),
+          TextSpan(text: '$value', style: headline(34, color: color, height: 1)),
           TextSpan(text: ' 問', style: Theme.of(context).textTheme.bodyMedium),
         ]),
       ),

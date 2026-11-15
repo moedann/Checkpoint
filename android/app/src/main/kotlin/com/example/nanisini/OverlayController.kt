@@ -64,10 +64,11 @@ class OverlayController(
         activityCategories: List<ActivityCategoryModel>,
         recentActivityDetails: List<String>,
         existingReturnPoint: ReturnPoint?,
+        examName: String = "",
         onStart: (SessionDraft) -> Unit,
         onCancel: () -> Unit,
     ): Boolean {
-        return showQuickStartOverlay(session, appInfo, purposeCategories, purposeItems, existingReturnPoint, onStart, onCancel)
+        return showQuickStartOverlay(session, appInfo, purposeCategories, purposeItems, existingReturnPoint, examName, onStart, onCancel)
         @Suppress("UNREACHABLE_CODE")
         dismissAll()
         val root = buildFullScreenRoot()
@@ -270,6 +271,7 @@ class OverlayController(
         categories: List<PurposeCategoryModel>,
         purposeItems: List<PurposeItemModel>,
         existingReturnPoint: ReturnPoint?,
+        examName: String = "",
         onStart: (SessionDraft) -> Unit,
         onCancel: () -> Unit,
     ): Boolean {
@@ -314,7 +316,7 @@ class OverlayController(
             replace {
                 header("終わったらどこに戻る？", "$purposeText ・ ${durationMinutes}分")
                 page.addView(subtitleTextView("スマホを開く前の行動や、本来やろうとしていたことを選びます"), matchWrapParams(bottom = 14))
-                val presets = listOf("アプリ開発", "勉強", "読書")
+                val presets = ReturnPointPresets.of(examName)
                 presets.forEach { value ->
                     page.addView(choiceButton(if (returnPoint == value) "✓ $value" else value) {
                         returnPoint = value

@@ -20,6 +20,7 @@ class AppSnapshot {
     this.reviewQuestionCount = 1,
     this.journey = const JourneyGoal(),
     this.studyLog = const [],
+    this.returnedAt = const [],
   });
 
   factory AppSnapshot.fromMap(Map<dynamic, dynamic> map) {
@@ -80,6 +81,7 @@ class AppSnapshot {
           .where((e) => e.length >= 3)
           .map(StudyAnswer.fromList)
           .toList(),
+      returnedAt: (map['returnedAt'] as List<dynamic>? ?? const []).whereType<num>().map((e) => e.toInt()).toList(),
     );
   }
 
@@ -101,6 +103,9 @@ class AppSnapshot {
   final int reviewQuestionCount;
   final JourneyGoal journey;
   final List<StudyAnswer> studyLog;
+
+  /// 時間切れで［戻る］を選んだ時刻（ms）。記録を始めた 2026-11-15 以降の分だけ。
+  final List<int> returnedAt;
 
   String categoryNameById(String id) {
     return purposeCategories
@@ -140,9 +145,18 @@ class StudyAnswer {
 }
 
 class ActiveSessionSummary {
-  const ActiveSessionSummary(this.applicationLabel,this.purposeText,this.remainingMillis);
-  factory ActiveSessionSummary.fromMap(Map<dynamic,dynamic> map)=>ActiveSessionSummary(map['applicationLabel'] as String? ?? '',map['purposeText'] as String? ?? '',(map['remainingMillis'] as num?)?.toInt()??0);
-  final String applicationLabel,purposeText;final int remainingMillis;
+  const ActiveSessionSummary(this.applicationLabel, this.purposeText, this.remainingMillis, [this.returnPoint = '']);
+  factory ActiveSessionSummary.fromMap(Map<dynamic, dynamic> map) => ActiveSessionSummary(
+    map['applicationLabel'] as String? ?? '',
+    map['purposeText'] as String? ?? '',
+    (map['remainingMillis'] as num?)?.toInt() ?? 0,
+    map['returnPoint'] as String? ?? '',
+  );
+  final String applicationLabel, purposeText;
+  final int remainingMillis;
+
+  /// 開く時に本人が置いたチェックポイント（戻る場所）。検定とは限らない。
+  final String returnPoint;
 }
 
 class TargetApp {
@@ -347,17 +361,21 @@ class MonthlyDashboard {
 }
 
 class DailyUsage {
-  const DailyUsage(this.day, this.usageSeconds, this.launchCount, [this.purposeCount = 0]);
+  const DailyUsage(this.day, this.usageSeconds, this.launchCount, [this.purposeCount = 0, this.extensionCount = 0]);
   factory DailyUsage.fromMap(Map<dynamic, dynamic> map) => DailyUsage(
     (map['day'] as num?)?.toInt() ?? 0,
     (map['usageSeconds'] as num?)?.toInt() ?? 0,
     (map['launchCount'] as num?)?.toInt() ?? 0,
     (map['purposeCount'] as num?)?.toInt() ?? 0,
+    (map['extensionCount'] as num?)?.toInt() ?? 0,
   );
   final int day;
   final int usageSeconds;
   final int launchCount;
   final int purposeCount;
+
+  /// その日に始めた利用で延長した回数
+  final int extensionCount;
 }
 
 class AppUsage {
