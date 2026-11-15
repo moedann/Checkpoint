@@ -107,7 +107,7 @@ class AppSnapshot {
   final JourneyGoal journey;
   final List<StudyAnswer> studyLog;
 
-  /// 時間切れで［戻る］を選んだ時刻（ms）。記録を始めた 2026-11-15 以降の分だけ。
+  /// 時間切れで［達成した］［脱線した］を選んだ時刻（ms）。記録を始めた 2026-11-15 以降の分だけ。
   final List<int> returnedAt;
 
   String categoryNameById(String id) {

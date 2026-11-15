@@ -316,40 +316,78 @@ class AppDetectionAccessibilityService : AccessibilityService() {
         val session = sessionManager.sessionById(sessionId) ?: run { showPlan(coordinator.modalResolved(sessionId)); return }
         // 時間切れの時は問題を出さない（D-014後半、UI設計 v0.2 C-5）。
         overlayController.hideStartOverlay(); overlayController.hideRunningCheckOverlay(); overlayController.hideExtensionOverlay()
-        fun closeAndReturnHome() {
-            overlayController.dismissAll()
-            val closed = sessionManager.completeSession(session.packageName)
+        /** 達成・脱線：セッションを終え、チェックポイントに戻る画面へ（D-011・D-013）。 */
+        fun finishAndShowReturnPoint(achieved: Boolean) {
+            overlayController.hideExpirationOverlay()
+            val closed = if (achieved) sessionManager.completeSession(session.packageName) else sessionManager.abandonSession(session.packageName)
             timerNotifications.cancel(sessionId); syncTimerNotifications()
             closed?.let { historyCoordinator.sessionFinished(it, sessionManager.elapsedMillis(it)) }
-            coordinator.removeSession(sessionId)
-            performGlobalAction(GLOBAL_ACTION_HOME)
-            showPlan(coordinator.modalResolved(sessionId)); scheduler.schedule()
-        }
-        val shown = overlayController.showExpirationOverlay(session, appInfoResolver.resolve(session.packageName), onReturn = {
             repository.recordReturnChosen()
-            closeAndReturnHome()
-        }, onExtend = {
-            sessionManager.setExtensionInput(session.packageName)
-            overlayController.hideExpirationOverlay()
-            showPlan(coordinator.extensionRequested(sessionId))
-        })
+            coordinator.removeSession(sessionId)
+            returnOverlaySession = closed ?: session.copy(
+                purposeSessionState = if (achieved) PurposeSessionState.COMPLETED else PurposeSessionState.ABANDONED,
+            )
+            showPlan(coordinator.returnPointRequested(sessionId))
+        }
+        val shown = overlayController.showExpirationOverlay(
+            session,
+            appInfoResolver.resolve(session.packageName),
+            onAchieved = { finishAndShowReturnPoint(achieved = true) },
+            onExtend = { minutes ->
+                // まだ必要：同じ目的のまま延長する。問題は出さない（D-011・D-014後半）。
+                overlayController.hideExpirationOverlay()
+                val draft = SessionDraft(
+                    packageName = session.packageName,
+                    applicationLabel = session.applicationLabel,
+                    purposeCategoryId = session.purposeCategoryId,
+                    purposeItemId = session.purposeItemId,
+                    purposeText = session.purposeText,
+                    durationMillis = minutes * 60_000L,
+                    currentActivityCategoryId = session.currentActivityCategoryId,
+                    currentActivityCategoryName = session.currentActivityCategoryName,
+                    currentActivityDetail = session.currentActivityDetail,
+                    nextActionDetail = session.nextActionDetail,
+                )
+                historyCoordinator.extensionStarted(sessionManager.elapsedMillis(session), draft)
+                sessionManager.extendSession(draft)
+                timerNotifications.cancelExpiration(sessionId)
+                coordinator.removeSession(sessionId)
+                showPlan(coordinator.modalResolved(sessionId)); scheduler.schedule()
+            },
+            onDerailed = { finishAndShowReturnPoint(achieved = false) },
+        )
         if (shown) sessionManager.markExpiredPresented(sessionId) else { sessionManager.markExpiredPending(sessionId); coordinator.presentationFailed() }
     }
 
     private fun showReturnPoint(sessionId: String) {
-        val finished = returnOverlaySession ?: return
-        val shown = overlayController.showReturnPointOverlay(
-            ReturnPoint(finished.currentActivityCategoryId, finished.currentActivityCategoryName, finished.currentActivityDetail.orEmpty()),
-            finished.purposeSessionState == PurposeSessionState.COMPLETED,
-        ) {
+        val finished = returnOverlaySession ?: run { showPlan(coordinator.modalResolved(sessionId)); return }
+        fun done(openApp: Boolean) {
             returnOverlaySession = null
             sessionManager.clearReturnPoint()
             overlayController.dismissAll()
             coordinator.removeSession(sessionId)
             performGlobalAction(GLOBAL_ACTION_HOME)
+            if (openApp) {
+                // 戻って1問解く：このアプリのホームを開く（v0.2 §4.4）
+                packageManager.getLaunchIntentForPackage(packageName)?.let {
+                    it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    runCatching { startActivity(it) }
+                }
+            }
             showPlan(coordinator.modalResolved(sessionId))
         }
-        if (!shown) coordinator.presentationFailed()
+        val shown = overlayController.showReturnPointOverlay(
+            ReturnPoint(finished.currentActivityCategoryId, finished.currentActivityCategoryName, finished.nextActionDetail ?: finished.currentActivityDetail.orEmpty()),
+            finished.purposeSessionState == PurposeSessionState.COMPLETED,
+            onClose = { done(openApp = false) },
+            onSolve = { done(openApp = true) },
+        )
+        if (!shown) {
+            // 出せなかった時は戻る場所の提示を諦めて HOME へ（従来の「戻る」と同じ結果）
+            returnOverlaySession = null
+            coordinator.presentationFailed()
+            performGlobalAction(GLOBAL_ACTION_HOME)
+        }
     }
 
     private fun showExtension(sessionId: String) {

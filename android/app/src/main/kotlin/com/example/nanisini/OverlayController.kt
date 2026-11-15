@@ -34,10 +34,14 @@ class OverlayController(
     private val onBackConsumed: () -> Unit = {},
 ) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-    private val green = Color.parseColor("#0B6CFF")
-    private val ink = Color.parseColor("#111827")
-    private val muted = Color.parseColor("#6B7280")
-    private val card = Color.parseColor("#F8F9FB")
+    // 確認画面の色は Flutter と共通（D-016・D-023）。端末のダーク設定に追従する。
+    private val palette = OverlayPalette.of(
+        (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES,
+    )
+    private val green = palette.verm
+    private val ink = palette.ink
+    private val muted = palette.muted
+    private val card = palette.sand
     private val statusBarHeight = context.resources.getDimensionPixelSize(
         context.resources.getIdentifier("status_bar_height", "dimen", "android").takeIf { it > 0 } ?: 0,
     )
@@ -111,7 +115,7 @@ class OverlayController(
                 gravity = Gravity.CENTER
                 textSize = 16f
                 setTextColor(ink)
-                typeface = Typeface.DEFAULT_BOLD
+                typeface = zenBold
             }, matchWrapParams(top = 8))
         }
 
@@ -232,7 +236,7 @@ class OverlayController(
                     filters = arrayOf(InputFilter.LengthFilter(100))
                     gravity = Gravity.TOP
                     setPadding(dp(14), dp(12), dp(14), dp(12))
-                    background = roundedBackground(Color.WHITE, Color.parseColor("#D1D5DB"), dp(16))
+                    background = roundedBackground(palette.card, palette.line, dp(14))
                 }
                 page.addView(detail)
                 page.addView(subtitleTextView("必須・最大100文字"), matchWrapParams(top = 4))
@@ -305,7 +309,7 @@ class OverlayController(
         }.apply {
             hint = hintText; setText(value); minLines = 3; maxLines = 5
             filters = arrayOf(InputFilter.LengthFilter(100)); gravity = Gravity.TOP
-            background = roundedBackground(Color.WHITE, Color.parseColor("#D1D5DB"), dp(14))
+            background = roundedBackground(palette.card, palette.line, dp(14))
             setPadding(dp(14), dp(12), dp(14), dp(12))
         }
         lateinit var showGenres: () -> Unit
@@ -527,7 +531,7 @@ class OverlayController(
                     val custom = EditText(context).apply {
                         hint = "目的を入力"
                         filters = arrayOf(InputFilter.LengthFilter(60))
-                        background = roundedBackground(Color.WHITE, Color.parseColor("#D1D5DB"), dp(16))
+                        background = roundedBackground(palette.card, palette.line, dp(14))
                         setPadding(dp(14), dp(10), dp(14), dp(10))
                     }
                     page.addView(custom, matchWrapParams(bottom = 8))
@@ -560,7 +564,7 @@ class OverlayController(
                     inputType = InputType.TYPE_CLASS_NUMBER
                     filters = arrayOf(InputFilter.LengthFilter(3))
                     if (durationMinutes !in listOf(0, 3, 5, 10, 15, 30)) setText(durationMinutes.toString())
-                    background = roundedBackground(Color.WHITE, Color.parseColor("#D1D5DB"), dp(16))
+                    background = roundedBackground(palette.card, palette.line, dp(14))
                     setPadding(dp(14), dp(10), dp(14), dp(10))
                 }
                 page.addView(custom, matchWrapParams(bottom = 8))
@@ -606,7 +610,7 @@ class OverlayController(
         fun proceed() { dismissStartOverlay(); onContinue() }
         fun showResult(correct: Boolean) {
             page.removeAllViews()
-            page.addView(TextView(context).apply { text=if(correct) "✓" else "!"; textSize=28f; setTextColor(if(correct) green else Color.parseColor("#B66A12")) })
+            page.addView(TextView(context).apply { text=if(correct) "✓" else "!"; textSize=28f; setTextColor(if(correct) palette.moss else muted) })
             page.addView(titleTextView(if (correct) "正解" else "もう一度確認"), matchWrapParams(top=6))
             if (!correct) page.addView(infoCard("正解", question?.answer.orEmpty()), matchWrapParams(top = 14))
             page.addView(infoCard("目的", "「$purposeText」"), matchWrapParams(top = 14))
@@ -643,7 +647,7 @@ class OverlayController(
                 val answer = EditText(context).apply {
                     hint = "回答を入力"
                     maxLines = 3
-                    background = roundedBackground(Color.WHITE, Color.parseColor("#D1D5DB"), dp(16))
+                    background = roundedBackground(palette.card, palette.line, dp(14))
                     setPadding(dp(14), dp(12), dp(14), dp(12))
                 }
                 page.addView(answer, matchWrapParams(top = 18))
@@ -714,7 +718,7 @@ class OverlayController(
             val input = EditText(context).apply {
                 hint = "答えを入力"
                 maxLines = 3
-                background = roundedBackground(Color.WHITE, Color.parseColor("#D1D5DB"), dp(16))
+                background = roundedBackground(palette.card, palette.line, dp(14))
                 setPadding(dp(14), dp(12), dp(14), dp(12))
             }
             page.addView(input, matchWrapParams(top = 14))
@@ -727,36 +731,36 @@ class OverlayController(
         return addWindow(root, fullscreenLayoutParams()).also { if (it) startOverlay = root }
     }
 
+    /**
+     * 時間切れ（UI設計 v0.2 C-5、D-011）：達成した／まだ必要（+3／+5／+10分）／脱線した。
+     * 延長はこの画面で決め、目的は変えない。時間切れの時に問題は出さない。
+     */
     fun showExpirationOverlay(
         session: ActiveSession,
         appInfo: AppDisplayInfo,
-        onReturn: () -> Unit,
-        onExtend: () -> Unit,
+        onAchieved: () -> Unit,
+        onExtend: (minutes: Int) -> Unit,
+        onDerailed: () -> Unit,
     ): Boolean {
         dismissExpirationOverlay()
         val root = buildFullScreenRoot()
-        val nextAction = session.nextActionDetail.orEmpty().ifBlank { "元の行動に戻る" }
-        val content = centeredCard("${minutesText(session.durationMillis)}経ちました", "最初の目的「${session.purposeText.orEmpty()}」")
-        content.addView(TextView(context).apply {
-            text = nextAction
-            textSize = 30f
-            setTextColor(ink)
-            typeface = zenBold
-            gravity = Gravity.START
-            setLineSpacing(dp(3).toFloat(), 1f)
-            contentDescription = "次にやること、$nextAction"
-        }, matchWrapParams(bottom = 20))
+        val content = centeredCard("${minutesText(session.durationMillis)}たちました", appInfo.label)
+        content.addView(infoCard("開いた目的", "「${session.purposeText.orEmpty()}」"), matchWrapParams(bottom = 6))
+        content.addView(titleTextView("この目的は？"), matchWrapParams(top = 14))
+        content.addView(makePrimaryButton("達成した").apply { setOnClickListener { onAchieved() } }, matchWrapParams(top = 14))
+        content.addView(subtitleTextView("まだ必要なら、延長する時間を選びます"), matchWrapParams(top = 14))
         content.addView(LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(ImageView(context).apply { setImageDrawable(appInfo.icon); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(10) })
-            addView(appNameText(appInfo.label), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        }, matchWrapParams(bottom = 12))
-        content.addView(infoCard("今回すること", session.purposeText.orEmpty()))
-        content.addView(subtitleTextView("今どうしますか？"), matchWrapParams(top = 14))
-        content.addView(makePrimaryButton("戻る").apply {
-            setOnClickListener { showEncouragement(root, nextAction, onReturn) }
-        }, matchWrapParams(top = 18))
-        content.addView(makeSecondaryButton("延長する").apply { setOnClickListener { onExtend() } }, matchWrapParams(top = 8))
+            orientation = LinearLayout.HORIZONTAL
+            ExpirationChoices.extensionMinutes.forEachIndexed { index, minutes ->
+                addView(makeSecondaryButton("+${minutes}分").apply {
+                    contentDescription = "まだ必要、${minutes}分延長"
+                    setOnClickListener { onExtend(minutes) }
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if (index > 0) marginStart = dp(8) })
+            }
+        }, matchWrapParams(top = 6))
+        content.addView(makeSecondaryButton("脱線した").apply { setOnClickListener { onDerailed() } }, matchWrapParams(top = 14))
+        val returnPoint = session.nextActionDetail.orEmpty()
+        if (returnPoint.isNotBlank()) content.addView(subtitleTextView("チェックポイント：$returnPoint").apply { gravity = Gravity.CENTER }, matchWrapParams(top = 16))
         root.addView(content, centeredOverlayParams())
         val shown = addWindow(root, fullscreenLayoutParams())
         if (shown) { expirationOverlay = root; root.alpha = 0f; root.animate().alpha(1f).setDuration(220).start() }
@@ -799,14 +803,27 @@ class OverlayController(
         return shown
     }
 
-    fun showReturnPointOverlay(returnPoint: ReturnPoint?, completed: Boolean, onReturn: () -> Unit): Boolean {
+    /**
+     * チェックポイントに戻る（UI設計 v0.2 C-6、D-013）。開く時に置いた戻る場所を最大の文字で示す。
+     * ［アプリを閉じる］は HOME へ移動。［戻って1問解く］はこのアプリのホームを開く。
+     */
+    fun showReturnPointOverlay(returnPoint: ReturnPoint?, completed: Boolean, onClose: () -> Unit, onSolve: () -> Unit): Boolean {
         dismissReturnPointOverlay()
         val root = buildFullScreenRoot()
-        val title = if (completed) "目的を達成しました" else "最初の目的から外れていました"
-        val content = centeredCard(title, "戻る場所を確認しましょう")
-        val value = listOfNotNull(returnPoint?.category?.takeIf { it.isNotBlank() }, returnPoint?.detail?.takeIf { it.isNotBlank() }).joinToString("\n").ifBlank { "未設定" }
-        content.addView(infoCard("戻る場所", value))
-        content.addView(makePrimaryButton("戻る").apply { setOnClickListener { dismissReturnPointOverlay(); onReturn() } }, matchWrapParams(top = 18))
+        val content = centeredCard(if (completed) "目的を達成しました" else "目的から離れていました", "チェックポイント").apply {
+            for (index in 0 until childCount) (getChildAt(index) as? TextView)?.gravity = Gravity.CENTER
+        }
+        val place = returnPoint?.detail?.takeIf { it.isNotBlank() } ?: returnPoint?.category?.takeIf { it.isNotBlank() }
+        content.addView(TextView(context).apply {
+            text = ExpirationChoices.returnHeadline(place)
+            textSize = 30f
+            setTextColor(ink)
+            typeface = zenBold
+            gravity = Gravity.CENTER
+            setLineSpacing(dp(4).toFloat(), 1f)
+        }, matchWrapParams(top = 4, bottom = 20))
+        content.addView(makePrimaryButton("アプリを閉じる").apply { setOnClickListener { dismissReturnPointOverlay(); onClose() } }, matchWrapParams(top = 8))
+        content.addView(makeSecondaryButton("戻って1問解く").apply { setOnClickListener { dismissReturnPointOverlay(); onSolve() } }, matchWrapParams(top = 8))
         root.addView(content, centeredOverlayParams())
         return addWindow(root, fullscreenLayoutParams()).also { if (it) returnPointOverlay = root }
     }
@@ -865,7 +882,7 @@ class OverlayController(
             hint = "自由設定（1〜180分）"
             inputType = InputType.TYPE_CLASS_NUMBER
             filters = arrayOf(InputFilter.LengthFilter(3))
-            background = roundedBackground(Color.WHITE, Color.parseColor("#D1D5DB"), dp(16))
+            background = roundedBackground(palette.card, palette.line, dp(14))
             setPadding(dp(14), dp(10), dp(14), dp(10))
         }
         content.addView(custom, matchWrapParams(top = 8))
@@ -1034,14 +1051,14 @@ class OverlayController(
 
     private fun centeredCard(title: String, subtitle: String) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(20))
-        background = roundedBackground(Color.WHITE, Color.parseColor("#E5E7EB"), dp(20)); elevation = dp(4).toFloat()
+        background = roundedBackground(palette.paper, palette.hair, dp(20)); elevation = 0f
         addView(titleTextView(title)); addView(subtitleTextView(subtitle), matchWrapParams(top = 6, bottom = 16))
     }
     private fun choiceButton(label: String, action: () -> Unit) = makeSecondaryButton(label).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL; setOnClickListener { action() } }
     private fun radioButton(label: String) = RadioButton(context).apply { text = label; textSize = 15f; setTextColor(ink); minHeight = dp(48); buttonTintList = android.content.res.ColorStateList.valueOf(green) }
-    private fun appNameText(label: String) = TextView(context).apply { text = label; textSize = 14f; setTextColor(muted); typeface = Typeface.DEFAULT_BOLD }
-    private fun sectionLabel(label: String) = TextView(context).apply { text = label; textSize = 13f; setTextColor(muted); typeface = Typeface.DEFAULT_BOLD }
-    private fun errorText() = TextView(context).apply { textSize = 13f; setTextColor(Color.parseColor("#B91C1C")); visibility = View.GONE }
+    private fun appNameText(label: String) = TextView(context).apply { text = label; textSize = 14f; setTextColor(muted); typeface = zenBold }
+    private fun sectionLabel(label: String) = TextView(context).apply { text = label; textSize = 13f; setTextColor(muted); typeface = zenBold }
+    private fun errorText() = TextView(context).apply { textSize = 13f; setTextColor(palette.verm); visibility = View.GONE }
     private fun TextView.showError(message: String) { text = message; visibility = View.VISIBLE }
     private fun buttonRow(left: String, onLeft: () -> Unit, right: String, onRight: () -> Unit) = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -1052,12 +1069,12 @@ class OverlayController(
     private fun labelTextView(label: String, value: String) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL; setPadding(0, dp(8), 0, dp(8))
         addView(TextView(context).apply { text = label; textSize = 12f; setTextColor(muted) })
-        addView(TextView(context).apply { text = value.ifBlank { "未入力" }; textSize = 15f; setTextColor(ink); typeface = Typeface.DEFAULT_BOLD })
+        addView(TextView(context).apply { text = value.ifBlank { "未入力" }; textSize = 15f; setTextColor(ink); typeface = zenBold })
     }
-    private fun titleTextView(value: String) = TextView(context).apply { text = value; textSize = 23f; setTextColor(ink); typeface = Typeface.DEFAULT_BOLD }
+    private fun titleTextView(value: String) = TextView(context).apply { text = value; textSize = 23f; setTextColor(ink); typeface = zenBold }
     private fun subtitleTextView(value: String) = TextView(context).apply { text = value; textSize = 14f; setTextColor(muted) }
-    private fun makePrimaryButton(label: String) = Button(context).apply { text = label; minHeight = dp(52); setTextColor(Color.WHITE); background = roundedBackground(green, green, dp(18)); isAllCaps = false }
-    private fun makeSecondaryButton(label: String) = Button(context).apply { text = label; minHeight = dp(52); setTextColor(ink); background = roundedBackground(Color.WHITE, Color.parseColor("#D1D5DB"), dp(18)); isAllCaps = false }
+    private fun makePrimaryButton(label: String) = Button(context).apply { text = label; minHeight = dp(52); setTextColor(palette.onVerm); typeface = zenBold; background = roundedBackground(green, green, dp(14)); isAllCaps = false }
+    private fun makeSecondaryButton(label: String) = Button(context).apply { text = label; minHeight = dp(52); setTextColor(ink); background = roundedBackground(palette.card, palette.line, dp(14)); isAllCaps = false }
 
     private data class DurationPicker(
         val view: View,
@@ -1090,7 +1107,7 @@ class OverlayController(
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
             filters = arrayOf(InputFilter.LengthFilter(3))
             visibility = View.GONE
-            background = roundedBackground(Color.WHITE, Color.parseColor("#D1D5DB"), dp(16))
+            background = roundedBackground(palette.card, palette.line, dp(14))
             setPadding(dp(16), 0, dp(16), 0)
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
@@ -1156,7 +1173,7 @@ class OverlayController(
         }
     }
     private fun buildFullScreenRoot() = BackBlockingFrameLayout(context).apply {
-        setBackgroundColor(Color.WHITE); isFocusable = true; isFocusableInTouchMode = true
+        setBackgroundColor(palette.paper); isFocusable = true; isFocusableInTouchMode = true
         post { requestFocus() }
     }
 

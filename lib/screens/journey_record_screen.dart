@@ -142,7 +142,7 @@ class _JourneyRecordScreenState extends State<JourneyRecordScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            const Caption('作った＝目的を決めて開いた回数。戻ると選んだ＝時間切れで［戻る］を選んだ回数（2026年11月15日以降の分）。'),
+            const Caption('作った＝目的を決めて開いた回数。戻ると選んだ＝時間切れで［達成した］か［脱線した］を選び、チェックポイントへ戻った回数（2026年11月15日以降の分）。'),
           ],
         ),
       ),
