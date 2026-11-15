@@ -85,6 +85,17 @@ Dart 3.7.2でも同じ31件をpackage:testの一時ハーネスで先行実行�
 
 注意：取り組み・採点成功と答え合わせ確認、他アプリ利用解放、学習効果を分ける。今回の結果から6方式の実機操作や188資格への対応を検証済みとは扱わない。
 
+## UI設計 v0.1（2026-11-14／Claude Code）
+- 対象：claude/session-a07de9、基準479cc4b。文書とHTMLの追加のみ。
+- 実行：コントラスト比をWCAG 2.xの式でスクリプト計算（結果は design/ui/v0.1/UI_DESIGN.md §6.1）。mockups.html をブラウザで表示し、8画面がライト表示で崩れないことを目視確認。ダーク切替の表示は未確認。
+- 未実施：Flutter解析・テスト、Kotlinテスト、APKビルド、Pixel 7a実機（製品コード変更なしのため）。
+- 行番号の根拠は479cc4b時点。実装着手時に再確認する。
+
+## UI設計 v0.2（2026-11-14／Claude Code）
+- 対象：claude/session-a07de9、基準479cc4b。文書・HTML・SVGの追加のみ。
+- 実行：`design/ui/v0.2/mockups.html` をEdgeのヘッドレス描画で画像化し、15画面の昼表示と、C・Dの夜表示に崩れがないことを目視。A・Bの夜表示は未確認。配色のコントラスト比を計算（v0.2 §3.1。一部の夜の組み合わせは未計算と明記）。
+- 未実施：Flutter解析・テスト、Kotlinテスト、APKビルド、Pixel 7a実機（製品コード変更なしのため）。
+
 ## UI設計 v0.2 段階A＋B（2026-11-15）
 - 基準：claude/mockups-html-new-ui-3393ab・479cc4b（未コミット差分で検証）。担当：Claude Code（ローカルWindows）。
 - 環境：Flutter 3.44.8、JDK 17（C:/Program Files/Java/jdk-17）、Android SDK（ローカル）。
