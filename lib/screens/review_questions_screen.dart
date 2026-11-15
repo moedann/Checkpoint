@@ -45,6 +45,10 @@ class _ReviewQuestionsScreenState extends State<ReviewQuestionsScreen> {
     try {
       final listed = await (await openPackRepository(widget.bridge)).list();
       if (mounted) setState(() => packs = listed);
+      // 旅の道・開く前の出題のため、Kotlin の索引をファイルとそろえる（D-048）
+      await widget.bridge.syncQuestionPacks(packIndexOf(listed.packs));
+      final value = await widget.bridge.loadSnapshot();
+      if (mounted) setState(() => data = value);
     } catch (_) {
       // 取り込みの置き場が使えない時は一覧を出さない
     }
@@ -98,21 +102,32 @@ class _ReviewQuestionsScreenState extends State<ReviewQuestionsScreen> {
             child: ListTile(
               key: ValueKey('pack_${p.packId}'),
               title: Text(p.title),
-              subtitle: Text('${p.questions.length}問・${p.data['authorName']}'),
+              subtitle: Text(() {
+                final b = data == null ? null : JourneyProgress.from(data!).bookOf(packBookId(p.packId));
+                return b == null
+                    ? '${p.questions.length}問・${p.data['authorName']}'
+                    : '理解できた ${b.understood} ・ 取り組んだ ${b.attempted} ／ ${b.total}問';
+              }()),
               trailing: IconButton(
                 tooltip: '削除',
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () => deletePack(p),
               ),
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => PackPracticeScreen(load: () async => p)),
-              ),
+                MaterialPageRoute<void>(
+                  builder: (_) => PackPracticeScreen(
+                    load: () async => p,
+                    onAnswered: (q, answer, result) =>
+                        widget.bridge.recordReviewAnswer(packQuestionId(p.packId, q.id), countsAsUnderstood(answer, result)),
+                  ),
+                ),
+              ).then((_) => load()),
             ),
           ),
           const SizedBox(height: 8),
         ],
         if (listed.unreadable > 0) Caption('読めなかったファイルが${listed.unreadable}件あります。'),
-        const Caption('取り込んだ問題集の結果は、まだ旅の道には数えません。'),
+        const Caption('取り込んだ問題集も旅の道に数えます。正解か、自己採点で「できた」なら理解できたです。'),
       ],
     );
   }
@@ -147,7 +162,7 @@ class _ReviewQuestionsScreenState extends State<ReviewQuestionsScreen> {
             const SizedBox(height: 12),
             if (d.questionBooks.isEmpty)
               const EmptyState('問題集がまだありません。「＋ 追加」から取り込めます。'),
-            for (final b in progress.books) ...[
+            for (final b in progress.books.where((b) => !isPackId(b.book.id))) ...[
               _bookTicket(b),
               const SizedBox(height: 12),
             ],
@@ -270,12 +285,12 @@ class _ReviewCaptchaSettingsState extends State<ReviewCaptchaSettingsScreen> {
                     '使用する問題冊子',
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
-                  if (d.questionBooks.isEmpty)
+                  if (d.journeyBooks.isEmpty)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 16),
                       child: Text('問題冊子がありません。先に問題冊子を追加してください。'),
                     ),
-                  for (final b in d.questionBooks)
+                  for (final b in d.journeyBooks)
                     CheckboxListTile(
                       title: Text(b.title),
                       value: d.selectedQuestionBookIds.contains(b.id),

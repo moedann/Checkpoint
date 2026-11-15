@@ -13,12 +13,29 @@ const samplePackAsset = 'assets/question_packs/sample.cpq.json';
 Future<QuestionPack> loadSamplePack({AssetBundle? bundle}) async =>
     const QuestionPackCodec().decode(await (bundle ?? rootBundle).loadString(samplePackAsset));
 
+/// 理解できたに数えるか（D-048）：正解、または自己採点で「できた」。一部正解は数えない。
+bool countsAsUnderstood(QuestionAnswer answer, GradeResult result) =>
+    result.grade == Grade.correct ||
+    (result.grade == Grade.selfReviewed && answer is SelfReviewAnswer && answer.rating == SelfRating.correct);
+
+/// Kotlin へ渡す索引（問題集ID・題名・問題のID と問題文）。
+List<Map<String, Object?>> packIndexOf(List<QuestionPack> packs) => [
+  for (final p in packs)
+    {
+      'packId': p.packId,
+      'title': p.title,
+      'questions': [for (final q in p.questions) {'id': q.id, 'prompt': q.prompt}],
+    },
+];
+
 /// 問題集を最初から順に解く練習画面（TASK-004）。
 ///
-/// 回答の記録・道の進み（理解できた）にはまだ数えない。記録とゲート統合は TASK-006。
+/// [onAnswered] があれば答え合わせのたびに呼ぶ（取り込んだ問題集は旅の道に数える、D-048）。
+/// 同梱の見本は記録しない。
 class PackPracticeScreen extends StatefulWidget {
-  const PackPracticeScreen({super.key, required this.load});
+  const PackPracticeScreen({super.key, required this.load, this.onAnswered});
   final Future<QuestionPack> Function() load;
+  final Future<void> Function(Question question, QuestionAnswer answer, GradeResult result)? onAnswered;
 
   @override
   State<PackPracticeScreen> createState() => _PackPracticeScreenState();
@@ -70,10 +87,13 @@ class _PackPracticeScreenState extends State<PackPracticeScreen> {
                     key: ValueKey('player_${question.id}'),
                     question: question,
                     reviewLabel: index + 1 < p.questions.length ? '次の問題へ' : '結果を見る',
-                    onReviewed: (_, result) => setState(() {
-                      grades.add(result.grade);
-                      index++;
-                    }),
+                    onReviewed: (answer, result) {
+                      widget.onAnswered?.call(question, answer, result).catchError((Object _) {});
+                      setState(() {
+                        grades.add(result.grade);
+                        index++;
+                      });
+                    },
                   ),
                 ),
               ],
@@ -106,7 +126,7 @@ class _PackPracticeScreenState extends State<PackPracticeScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        const Caption('この練習の結果は、まだ旅の道（理解できた数）には数えません。'),
+        if (widget.onAnswered == null) const Caption('見本の結果は旅の道（理解できた数）には数えません。'),
         const SizedBox(height: 20),
         FilledButton(onPressed: () => Navigator.pop(context), child: const Text('閉じる')),
       ],

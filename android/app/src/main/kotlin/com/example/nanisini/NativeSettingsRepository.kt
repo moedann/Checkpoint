@@ -43,6 +43,8 @@ class NativeSettingsRepository(context: Context) {
             journey = getJourneyGoal(),
             studyLog = getStudyLog(),
             returnedAt = getReturnLog(),
+            packBooks = PackIndex.books(getPacks()),
+            packQuestions = getPackQuestions(),
         )
     }
 
@@ -356,6 +358,7 @@ class NativeSettingsRepository(context: Context) {
     }
 
     fun recordReviewAnswer(id: String, correct: Boolean) {
+        if (PackIndex.isPackId(id)) { recordPackAnswer(id, correct); return }
         val items = getReviewQuestions().toMutableList()
         val index = items.indexOfFirst { it.id == id }
         if (index < 0) return
@@ -365,6 +368,39 @@ class NativeSettingsRepository(context: Context) {
         writeReviewQuestions(items)
         val log = StudyLog.append(getStudyLog(), StudyAnswerEntry(now, id, correct))
         prefs.edit().putString(KEY_STUDY_LOG, StudyLog.encode(log)).apply()
+    }
+
+    // ---- 取り込んだ問題集（TASK-006、D-048） ----
+
+    fun getPacks(): List<PackIndex.Pack> = PackIndex.decodePacks(prefs.getString(KEY_PACK_INDEX, null))
+    private fun getPackResults(): Map<String, Boolean> = PackIndex.decodeResults(prefs.getString(KEY_PACK_RESULTS, null))
+    fun getPackQuestions(): List<ReviewQuestionModel> = PackIndex.questions(getPacks(), getPackResults())
+
+    /**
+     * Flutter 側の問題集ファイルと索引をそろえる。新しく増えた問題集は「使用する」に入れる。
+     * もうない問題の結果は捨てる。
+     */
+    fun syncPacks(packs: List<PackIndex.Pack>) {
+        val before = getPacks().map { it.packId }.toSet()
+        val explicitSelection = prefs.getStringSet(KEY_SELECTED_BOOK_IDS, null) != null
+        val selected = getSelectedQuestionBookIds()
+        prefs.edit()
+            .putString(KEY_PACK_INDEX, PackIndex.encodePacks(packs))
+            .putString(KEY_PACK_RESULTS, PackIndex.encodeResults(PackIndex.pruneResults(getPackResults(), packs)))
+            .apply()
+        if (explicitSelection) {
+            val added = packs.filter { it.packId !in before }.map { PackIndex.bookId(it.packId) }
+            setSelectedQuestionBookIds(selected + added)
+        }
+    }
+
+    private fun recordPackAnswer(id: String, understood: Boolean) {
+        if (getPackQuestions().none { it.id == id }) return
+        val now = System.currentTimeMillis()
+        prefs.edit()
+            .putString(KEY_PACK_RESULTS, PackIndex.encodeResults(getPackResults() + (id to understood)))
+            .putString(KEY_STUDY_LOG, StudyLog.encode(StudyLog.append(getStudyLog(), StudyAnswerEntry(now, id, understood))))
+            .apply()
     }
 
     fun recordReturnChosen(now: Long = System.currentTimeMillis()) {
@@ -403,11 +439,13 @@ class NativeSettingsRepository(context: Context) {
     fun addQuestionBook(title: String): QuestionBookModel? { val clean = title.trim(); if (clean.isBlank()) return null; val now = System.currentTimeMillis(); return QuestionBookModel(UUID.randomUUID().toString(), clean, now, now).also { writeQuestionBooks(getQuestionBooks() + it) } }
     fun updateQuestionBook(id: String, title: String): Boolean { val clean = title.trim(); val books = getQuestionBooks().toMutableList(); val i = books.indexOfFirst { it.id == id }; if (i < 0 || clean.isBlank()) return false; books[i] = books[i].copy(title = clean, updatedAt = System.currentTimeMillis()); writeQuestionBooks(books); return true }
     fun deleteQuestionBook(id: String): Boolean { val books = getQuestionBooks().toMutableList(); if (!books.removeAll { it.id == id }) return false; writeQuestionBooks(books); writeReviewQuestions(getReviewQuestions().filterNot { it.bookId == id }); setSelectedQuestionBookIds(getSelectedQuestionBookIds() - id); return true }
-    fun getSelectedQuestionBookIds(): Set<String> = prefs.getStringSet(KEY_SELECTED_BOOK_IDS, null)?.toSet() ?: getQuestionBooks().map { it.id }.toSet()
-    fun setSelectedQuestionBookIds(ids: Set<String>) { prefs.edit().putStringSet(KEY_SELECTED_BOOK_IDS, ids.intersect(getQuestionBooks().map { it.id }.toSet())).apply() }
+    private fun allBookIds(): Set<String> = getQuestionBooks().map { it.id }.toSet() + getPacks().map { PackIndex.bookId(it.packId) }
+    fun getSelectedQuestionBookIds(): Set<String> = prefs.getStringSet(KEY_SELECTED_BOOK_IDS, null)?.toSet()?.intersect(allBookIds()) ?: allBookIds()
+    fun setSelectedQuestionBookIds(ids: Set<String>) { prefs.edit().putStringSet(KEY_SELECTED_BOOK_IDS, ids.intersect(allBookIds())).apply() }
     fun getReviewQuestionCount(): Int = prefs.getInt(KEY_REVIEW_COUNT, 1).takeIf { it in setOf(1,2,3,5) } ?: 1
     fun setReviewQuestionCount(count: Int) { if (count in setOf(1,2,3,5)) prefs.edit().putInt(KEY_REVIEW_COUNT, count).apply() }
-    fun getEligibleReviewQuestions(): List<ReviewQuestionModel> { val ids = getSelectedQuestionBookIds(); return getReviewQuestions().filter { it.isEnabled && it.bookId in ids } }
+    /** 開く前に出せる問題。取り込んだ問題集の問題も入る（ID が PackIndex 形式のものは Flutter の画面で解く）。 */
+    fun getEligibleReviewQuestions(): List<ReviewQuestionModel> { val ids = getSelectedQuestionBookIds(); return (getReviewQuestions() + getPackQuestions()).filter { it.isEnabled && it.bookId in ids } }
 
     private fun seedQuestionBooksIfNeeded() {
         val now = System.currentTimeMillis()
@@ -566,6 +604,8 @@ class NativeSettingsRepository(context: Context) {
         private const val KEY_INITIAL_QUESTIONS_V2 = "initial_questions_v2"
         private const val KEY_QUESTION_BOOKS = "question_books"
         private const val KEY_SELECTED_BOOK_IDS = "selected_question_book_ids"
+        private const val KEY_PACK_INDEX = "question_pack_index_v1"
+        private const val KEY_PACK_RESULTS = "question_pack_results_v1"
         private const val KEY_REVIEW_COUNT = "review_question_count"
         private const val KEY_CHECKPOINT_ENABLED = "checkpoint_enabled"
         private const val KEY_REVIEW_CAPTCHA_ENABLED = "review_captcha_enabled"

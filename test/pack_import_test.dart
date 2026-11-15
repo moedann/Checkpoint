@@ -108,11 +108,13 @@ void main() {
     }
 
     /// ファイルの読み書きは実時間で進める。
+    /// 重い時でも間に合うよう、実時間と画面の更新を交互に何度か進める。
     Future<void> io(WidgetTester tester, Future<void> Function() action) async {
-      await tester.runAsync(() async {
-        await action();
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-      });
+      await tester.runAsync(action);
+      for (var i = 0; i < 15; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
       await tester.pumpAndSettle();
     }
 

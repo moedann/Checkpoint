@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../bridge.dart';
 import '../journey.dart';
+import '../question_engine/question_engine.dart';
+import '../question_player/pack_import_screen.dart' show openPackRepository;
+import '../question_player/pack_practice_screen.dart' show countsAsUnderstood;
+import '../question_player/question_player.dart';
 import '../theme/app_theme.dart';
 import '../widgets/journey_art.dart';
 import '../widgets/journey_ui.dart';
@@ -43,7 +47,7 @@ class _QuizScreenState extends State<QuizScreen> {
 
   ReviewQuestion? _pick(String? previousId) {
     if (!widget.onlyRetry) return pickNextQuestion(s, previousId: previousId);
-    final retry = s.reviewQuestions
+    final retry = s.journeyQuestions
         .where((x) => x.isEnabled && x.lastCorrect == false && x.id != previousId)
         .toList()
       ..shuffle();
@@ -56,7 +60,30 @@ class _QuizScreenState extends State<QuizScreen> {
   Future<void> answer() async {
     final question = q!;
     final given = hasChoices ? [structured.a, structured.b, structured.c][choice!] : input.text;
-    final ok = isAnswerCorrect(given, question.answer);
+    await _record(question, isAnswerCorrect(given, question.answer));
+    if (mounted) setState(() => phase = _Phase.result);
+  }
+
+  /// 取り込んだ問題集の問題（6方式、D-048）。答え合わせはプレイヤーが出すので、記録したら次へ（節目なら節目）。
+  Future<void> _packReviewed(ReviewQuestion question, QuestionAnswer a, GradeResult r) async {
+    await _record(question, countsAsUnderstood(a, r));
+    if (!mounted) return;
+    if (reached != null) {
+      setState(() => phase = _Phase.milestone);
+    } else {
+      nextQuestion();
+    }
+  }
+
+  final _packQuestions = <String, Future<Question?>>{};
+  Future<Question?> _packQuestion(ReviewQuestion question) => _packQuestions.putIfAbsent(question.id, () async {
+    final ids = parsePackQuestionId(question.id);
+    if (ids == null) return null;
+    final pack = await (await openPackRepository(widget.bridge)).load(ids.$1);
+    return pack?.questions.where((x) => x.id == ids.$2).firstOrNull;
+  });
+
+  Future<void> _record(ReviewQuestion question, bool ok) async {
     final before = JourneyProgress.from(s).bookOf(question.bookId);
     setState(() => saving = true);
     try {
@@ -72,7 +99,6 @@ class _QuizScreenState extends State<QuizScreen> {
     setState(() {
       saving = false;
       correct = ok;
-      phase = _Phase.result;
       reached = before != null && after != null && after.understood ~/ questionsPerStage > before.understood ~/ questionsPerStage
           ? after
           : null;
@@ -108,6 +134,7 @@ class _QuizScreenState extends State<QuizScreen> {
       );
     }
     final body = switch (phase) {
+      _Phase.asking when isPackId(question.id) => _packAsking(context, question),
       _Phase.asking => _asking(context, question),
       _Phase.result => _result(context, question),
       _Phase.milestone => _milestone(context),
@@ -192,6 +219,55 @@ class _QuizScreenState extends State<QuizScreen> {
           style: TextButton.styleFrom(foregroundColor: c.muted),
           onPressed: () => Navigator.pop(context),
           child: const Text('今日はここまで'),
+        ),
+      ],
+    );
+  }
+
+  Widget _packAsking(BuildContext context, ReviewQuestion question) {
+    final c = JourneyColors.of(context);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 8, 0),
+          child: Row(
+            children: [
+              Expanded(child: _header(context, '今日の1問', question)),
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: c.muted),
+                onPressed: () => Navigator.pop(context),
+                child: const Text('今日はここまで'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: FutureBuilder<Question?>(
+            future: _packQuestion(question),
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+              final pq = snap.data;
+              if (pq == null) {
+                return Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text('この問題を読み込めませんでした。問題集が削除されたかもしれません。'),
+                      const SizedBox(height: 12),
+                      FilledButton(onPressed: nextQuestion, child: const Text('次の1問')),
+                    ],
+                  ),
+                );
+              }
+              return QuestionPlayer(
+                key: ValueKey('quiz_pack_${question.id}'),
+                question: pq,
+                reviewLabel: '次の1問',
+                onReviewed: (a, r) => _packReviewed(question, a, r),
+              );
+            },
+          ),
         ),
       ],
     );

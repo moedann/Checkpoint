@@ -22,6 +22,8 @@ class AppSnapshot {
     this.journey = const JourneyGoal(),
     this.studyLog = const [],
     this.returnedAt = const [],
+    this.packBooks = const [],
+    this.packQuestions = const [],
   });
 
   factory AppSnapshot.fromMap(Map<dynamic, dynamic> map) {
@@ -84,6 +86,8 @@ class AppSnapshot {
           .map(StudyAnswer.fromList)
           .toList(),
       returnedAt: (map['returnedAt'] as List<dynamic>? ?? const []).whereType<num>().map((e) => e.toInt()).toList(),
+      packBooks: (map['packBooks'] as List<dynamic>? ?? const []).map((e) => QuestionBook.fromMap(e as Map<dynamic, dynamic>)).toList(),
+      packQuestions: (map['packQuestions'] as List<dynamic>? ?? const []).map((e) => ReviewQuestion.fromMap(e as Map<dynamic, dynamic>)).toList(),
     );
   }
 
@@ -109,6 +113,14 @@ class AppSnapshot {
 
   /// 時間切れで［達成した］［脱線した］を選んだ時刻（ms）。記録を始めた 2026-11-15 以降の分だけ。
   final List<int> returnedAt;
+
+  /// 取り込んだ問題集を冊子・問題の形にしたもの（TASK-006、D-048）。旧形式の管理画面には出さない。
+  final List<QuestionBook> packBooks;
+  final List<ReviewQuestion> packQuestions;
+
+  /// 旅の道・出題・使用する冊子の選択で使う、旧形式と取り込んだ問題集を合わせた一覧。
+  List<QuestionBook> get journeyBooks => [...questionBooks, ...packBooks];
+  List<ReviewQuestion> get journeyQuestions => [...reviewQuestions, ...packQuestions];
 
   String categoryNameById(String id) {
     return purposeCategories
@@ -611,7 +623,8 @@ class ReviewQuestion {
   final bool? lastCorrect;
 
   /// 取り組んだ＝一度でも答え合わせを見た。理解できた＝直近の回答が正解（§2 の仮の定義）。
-  bool get attempted => answerCount > 0;
+  /// 取り組んだ：答えたことがある。取り込んだ問題集は回数を持たないので直近の結果でも判定する（D-048）。
+  bool get attempted => answerCount > 0 || lastCorrect != null;
   bool get understood => lastCorrect == true;
   double get accuracy => answerCount == 0 ? 0 : correctCount * 100 / answerCount;
 
@@ -692,6 +705,15 @@ abstract class NanishiniBridge {
 
   /// 問題集ファイルを選ぶ（TASK-005）。やめた時は null。上限を超えたら PlatformException(too_large)。
   Future<PickedPackFile?> pickQuestionPackFile(int maxBytes) => throw UnimplementedError();
+
+  /// 開く前の1問（全画面）の要求。questionId と appLabel。なければ null（D-049）。
+  Future<GateRequest?> getGateRequest() => throw UnimplementedError();
+
+  /// 開く前の1問の結果：use（アプリを使う）／study（勉強を続ける）／skip（今は開かない）。
+  Future<void> finishGate(String action) => throw UnimplementedError();
+
+  /// 取り込んだ問題集の索引を Kotlin とそろえる（旅の道・開く前の出題のため）。
+  Future<void> syncQuestionPacks(List<Map<String, Object?>> packs) => throw UnimplementedError();
 
   /// 取り込んだ問題集を置くアプリ専用のフォルダ。
   Future<String> questionPackDirectory() => throw UnimplementedError();
@@ -842,6 +864,13 @@ class MethodChannelNanishiniBridge extends NanishiniBridge {
     if (m == null) return null;
     return PickedPackFile(name: m['name'] as String?, bytes: m['bytes'] as Uint8List);
   }
+  @override Future<GateRequest?> getGateRequest() async {
+    final m = await _channel.invokeMapMethod<String, dynamic>('getGateRequest');
+    if (m == null) return null;
+    return GateRequest(questionId: m['questionId'] as String, appLabel: m['appLabel'] as String? ?? 'アプリ');
+  }
+  @override Future<void> finishGate(String action) => _channel.invokeMethod<void>('finishGate', {'action': action});
+  @override Future<void> syncQuestionPacks(List<Map<String, Object?>> packs) => _channel.invokeMethod<void>('syncQuestionPacks', {'packs': packs});
   @override Future<String> questionPackDirectory() async => (await _channel.invokeMethod<String>('questionPackDirectory'))!;
 
   @override
@@ -916,4 +945,20 @@ class PickedPackFile {
   const PickedPackFile({required this.name, required this.bytes});
   final String? name;
   final Uint8List bytes;
+}
+
+/// Kotlin の PackIndex と同じID（区切りは U+001F）。
+const _packSep = '\u001F';
+String packBookId(String packId) => 'pack$_packSep$packId';
+String packQuestionId(String packId, String questionId) => 'pack$_packSep$packId$_packSep$questionId';
+bool isPackId(String id) => id.startsWith('pack$_packSep');
+(String, String)? parsePackQuestionId(String id) {
+  if (!isPackId(id)) return null;
+  final parts = id.split(_packSep);
+  return parts.length == 3 ? (parts[1], parts[2]) : null;
+}
+
+class GateRequest {
+  const GateRequest({required this.questionId, required this.appLabel});
+  final String questionId, appLabel;
 }

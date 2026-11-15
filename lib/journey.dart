@@ -33,9 +33,9 @@ class JourneyProgress {
 
   factory JourneyProgress.from(AppSnapshot s) {
     final books = [
-      for (final book in s.questionBooks)
+      for (final book in s.journeyBooks)
         () {
-          final qs = s.reviewQuestions.where((q) => q.bookId == book.id && q.isEnabled);
+          final qs = s.journeyQuestions.where((q) => q.bookId == book.id && q.isEnabled);
           return BookProgress(
             book: book,
             total: qs.length,
@@ -69,7 +69,7 @@ class JourneyProgress {
 /// 開く前・ホームの1問で次に出す問題。使用中の問題集から、まだ理解できていない問題を優先する。
 ReviewQuestion? pickNextQuestion(AppSnapshot s, {String? previousId, Random? random}) {
   final rng = random ?? Random();
-  final enabled = s.reviewQuestions
+  final enabled = s.journeyQuestions
       .where((q) => q.isEnabled && s.selectedQuestionBookIds.contains(q.bookId))
       .toList();
   if (enabled.isEmpty) return null;

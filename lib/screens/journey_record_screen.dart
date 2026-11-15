@@ -54,7 +54,7 @@ class _JourneyRecordScreenState extends State<JourneyRecordScreen> {
     final c = JourneyColors.of(context);
     final s = widget.snapshot;
     final week = studyThisWeek(s.studyLog, _now);
-    final retry = s.reviewQuestions.where((q) => q.isEnabled && q.lastCorrect == false).length;
+    final retry = s.journeyQuestions.where((q) => q.isEnabled && q.lastCorrect == false).length;
     final peak = week.days.fold(0, (v, d) => d.attempted > v ? d.attempted : v);
     return Scaffold(
       appBar: AppBar(

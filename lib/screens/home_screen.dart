@@ -41,7 +41,7 @@ class _HomeState extends State<HomeScreen> {
     if (oldWidget.snapshot != widget.snapshot) {
       final current = next;
       final stillValid = current != null &&
-          widget.snapshot.reviewQuestions.any((q) => q.id == current.id && q.isEnabled) &&
+          widget.snapshot.journeyQuestions.any((q) => q.id == current.id && q.isEnabled) &&
           widget.snapshot.selectedQuestionBookIds.contains(current.bookId);
       if (!stillValid) next = pickNextQuestion(widget.snapshot);
     }

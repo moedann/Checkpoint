@@ -82,10 +82,10 @@ object SessionPersistence {
 
     private fun row(vararg values: String?): String = values.joinToString("\t") { escape(it) }
 
-    private fun escape(v: String?): String =
+    internal fun escape(v: String?): String =
         if (v == null) "\\0" else v.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r")
 
-    private fun unescape(v: String): String? {
+    internal fun unescape(v: String): String? {
         if (v == "\\0") return null
         val out = StringBuilder()
         var i = 0

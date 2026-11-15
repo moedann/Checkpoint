@@ -34,6 +34,9 @@ class AppDetectionAccessibilityService : AccessibilityService() {
     private var runningCheckSystemUiGraceUntil = 0L
     /** 開く前の1問を出し終えた下書きセッション。画面を出し直しても同じ回にもう一度出さない。 */
     private val questionHandledDrafts = hashSetOf<String>()
+    /** 開く前の1問を全画面（GateActivity）で解いている間の要求（TASK-006、D-049）。 */
+    private data class GateRequest(val draftSessionId: String, val packageName: String, val questionId: String, val appLabel: String)
+    private var pendingGate: GateRequest? = null
     /** 切替の確認（C-4）で［別の目的で使う］を選んだ下書き。もう確認を出さない。 */
     private val switchHandledDrafts = hashSetOf<String>()
 
@@ -273,6 +276,11 @@ class AppDetectionAccessibilityService : AccessibilityService() {
         if (question == null) { showPurposeStart(session, draftSessionId); return }
         repository.markQuestionAsked(now)
         questionHandledDrafts += draftSessionId
+        if (PackIndex.isPackId(question.id)) {
+            // 取り込んだ問題集の問題は Flutter の全画面で解く。開けなければ目的と時間へ
+            if (!openGate(session, question, draftSessionId)) showPurposeStart(session, draftSessionId)
+            return
+        }
         fun leaveWithoutOpening() {
             forgetDraft(draftSessionId)
             sessionManager.closeSession(session.packageName)?.let { timerNotifications.cancel(it.sessionId) }
@@ -288,6 +296,41 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             onSkip = { leaveWithoutOpening() },
         )
         if (!shown) { questionHandledDrafts -= draftSessionId; showPurposeStart(session, draftSessionId) }
+    }
+
+    private fun openGate(session: ActiveSession, question: ReviewQuestionModel, draftSessionId: String): Boolean {
+        pendingGate = GateRequest(draftSessionId, session.packageName, question.id, appInfoResolver.resolve(session.packageName).label)
+        overlayController.hideStartOverlay()
+        val started = runCatching { startActivity(GateActivity.intent(this)) }.isSuccess
+        if (!started) pendingGate = null
+        return started
+    }
+
+    /** GateActivity（Flutter）が読む要求。 */
+    fun gateRequest(): Map<String, Any?>? = pendingGate?.let { mapOf("questionId" to it.questionId, "appLabel" to it.appLabel) }
+
+    /**
+     * 全画面の1問が終わった時（D-049）。
+     * - use／選ばずに閉じた：対象アプリへ戻り、目的と時間の画面を出す（前面が対象アプリの時だけ）。
+     * - study／skip：下書きを閉じて HOME（D-040 と同じ）。
+     */
+    fun onGateFinished(action: String) {
+        val gate = pendingGate ?: return
+        pendingGate = null
+        when (action) {
+            "study", "skip" -> {
+                forgetDraft(gate.draftSessionId)
+                sessionManager.closeSession(gate.packageName)?.let { timerNotifications.cancel(it.sessionId) }
+                performGlobalAction(GLOBAL_ACTION_HOME)
+                showPlan(coordinator.modalResolved(gate.draftSessionId))
+            }
+            else -> handler.postDelayed({
+                val draft = sessionManager.sessionFor(gate.packageName)
+                if (draft?.sessionId == gate.draftSessionId && draft.timerState == TimerState.INPUT_REQUIRED &&
+                    sessionManager.foregroundPackage() == gate.packageName && !overlayController.isStartOverlayShowing()
+                ) showPlan(coordinator.startRequested(gate.draftSessionId))
+            }, 400L)
+        }
     }
 
     private fun forgetDraft(draftSessionId: String) {

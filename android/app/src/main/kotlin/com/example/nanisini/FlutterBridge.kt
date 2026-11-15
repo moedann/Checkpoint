@@ -169,6 +169,24 @@ class FlutterBridge(
                 "recordReviewAnswer" -> { repository.recordReviewAnswer(call.argument<String>("id").orEmpty(), call.argument<Boolean>("correct") ?: false); result.success(null) }
                 "setReviewFrequency" -> { ReviewFrequency.parse(call.argument<String>("frequency"))?.let(repository::setReviewFrequency); result.success(null) }
                 "pickQuestionPackFile" -> packFilePicker.pick(call.argument<Number>("maxBytes")?.toInt() ?: 0, result)
+                "syncQuestionPacks" -> {
+                    val packs = call.argument<List<Map<String, Any?>>>("packs").orEmpty().map { p ->
+                        PackIndex.Pack(
+                            p["packId"] as String, p["title"] as? String ?: "",
+                            (p["questions"] as? List<*>).orEmpty().map { q ->
+                                val m = q as Map<*, *>
+                                PackIndex.Question(m["id"] as String, m["prompt"] as? String ?: "")
+                            },
+                        )
+                    }
+                    repository.syncPacks(packs); result.success(null)
+                }
+                "getGateRequest" -> result.success(AppDetectionAccessibilityService.current()?.gateRequest())
+                "finishGate" -> {
+                    val action = call.argument<String>("action").orEmpty()
+                    result.success(null)
+                    activity.runOnUiThread { (activity as? GateActivity)?.finishWith(action) }
+                }
                 "questionPackDirectory" -> result.success(java.io.File(activity.filesDir, "question_packs").absolutePath)
                 "setJourneyGoal" -> { repository.setJourneyGoal(call.argument<String>("examName").orEmpty(), call.argument<String>("examDate").orEmpty()); result.success(null) }
                 else -> result.notImplemented()
@@ -227,6 +245,8 @@ class FlutterBridge(
             "activityCategories" to activityCategories.map { it.toMap() },
             "questionBooks" to questionBooks.map { it.toMap() },
             "reviewQuestions" to reviewQuestions.map { it.toMap() },
+            "packBooks" to packBooks.map { it.toMap() },
+            "packQuestions" to packQuestions.map { it.toMap() },
             "selectedQuestionBookIds" to selectedQuestionBookIds.toList(),
             "reviewQuestionCount" to reviewQuestionCount,
             "privacyConfiguration" to privacyConfiguration.toMap(),
