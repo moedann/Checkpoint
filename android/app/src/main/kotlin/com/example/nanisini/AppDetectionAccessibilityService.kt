@@ -60,6 +60,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
         }
         timerNotifications = TimerNotificationController(applicationContext)
         sessionManager = SessionManager(SystemElapsedClock)
+        restoreSessions()
         historyCoordinator = SessionHistoryCoordinator(UsageHistoryRepository.create(applicationContext))
         audioFocusController = ModalAudioFocusController(applicationContext)
         debouncer = ForegroundAppDebouncer()
@@ -110,6 +111,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
         if (::sessionManager.isInitialized && ::historyCoordinator.isInitialized) {
             sessionManager.pauseForegroundSession()?.let { historyCoordinator.checkpoint(it, sessionManager.elapsedMillis(it)) }
             sessionManager.snapshot().values.forEach { if (historyCoordinator.hasRecord(it.packageName)) historyCoordinator.checkpoint(it, sessionManager.elapsedMillis(it)) }
+            persistSessions()
         }
         if (::debouncer.isInitialized) debouncer.clear()
         if (::overlayController.isInitialized) overlayController.dismissAll()
@@ -239,6 +241,8 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             audioFocusController.acquire()
             sessionManager.suspendForegroundUsage()?.let { if (historyCoordinator.hasRecord(it.packageName)) historyCoordinator.checkpoint(it, sessionManager.elapsedMillis(it)) }
         }
+        // 前面時間方式（D-005）では、止める・再開するたびに最も近い締め切りが変わる
+        if (::scheduler.isInitialized) scheduler.schedule()
         syncTimerNotifications()
         when (plan.modal) {
             ModalOverlay.NONE -> { overlayController.hideStartOverlay(); overlayController.hideExpirationOverlay(); overlayController.hideExtensionOverlay(); overlayController.hideReturnPointOverlay() }
@@ -421,7 +425,28 @@ class AppDetectionAccessibilityService : AccessibilityService() {
         if (!shown) { sessionManager.markExpiredPending(sessionId); coordinator.presentationFailed() }
     }
 
-    private fun syncTimerNotifications() = timerNotifications.sync(sessionManager.snapshot().values)
+    private fun syncTimerNotifications() {
+        timerNotifications.sync(sessionManager.snapshot().values)
+        persistSessions()
+    }
+
+    private fun bootWallClock(): Long = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()
+
+    /** 利用中のセッションと戻る場所を保存する（D-008）。状態が変わるたびに呼ばれる。 */
+    private fun persistSessions() {
+        if (!::sessionManager.isInitialized || !::repository.isInitialized) return
+        runCatching {
+            repository.saveSessionState(SessionPersistence.encode(
+                SessionPersistence.State(bootWallClock(), sessionManager.exportSessions(), sessionManager.currentReturnPoint()),
+            ))
+        }
+    }
+
+    /** サービスの作り直し後に戻す。再起動をまたいだ時はセッションを戻さず、戻る場所だけ戻す（D-008）。 */
+    private fun restoreSessions() {
+        val state = SessionPersistence.decode(repository.getSessionState()) ?: return
+        sessionManager.restore(SessionPersistence.sessionsToRestore(state, bootWallClock()), state.returnPoint)
+    }
 
     fun activeSessionSummary(): Map<String, Any?>? {
         if (!::sessionManager.isInitialized) return null

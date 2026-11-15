@@ -371,6 +371,10 @@ class NativeSettingsRepository(context: Context) {
         prefs.edit().putString(KEY_RETURN_LOG, TimestampLog.encode(TimestampLog.append(getReturnLog(), now))).apply()
     }
 
+    fun saveSessionState(raw: String) { prefs.edit().putString(KEY_SESSION_STATE, raw).apply() }
+
+    fun getSessionState(): String? = prefs.getString(KEY_SESSION_STATE, null)
+
     fun getReturnLog(): List<Long> = TimestampLog.decode(prefs.getString(KEY_RETURN_LOG, null))
 
     fun clearReturnLog() { prefs.edit().remove(KEY_RETURN_LOG).apply() }
@@ -568,6 +572,7 @@ class NativeSettingsRepository(context: Context) {
         private const val KEY_STUDY_LOG = "study_answer_log"
         private const val KEY_RETURN_LOG = "checkpoint_return_log"
         private const val KEY_REVIEW_FREQUENCY = "review_frequency"
+        private const val KEY_SESSION_STATE = "session_state_v1"
         private const val KEY_LAST_QUESTION_ASKED_AT = "last_question_asked_at"
         private const val KEY_JOURNEY_EXAM_NAME = "journey_exam_name"
         private const val KEY_JOURNEY_EXAM_DATE = "journey_exam_date"

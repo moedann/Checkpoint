@@ -42,31 +42,61 @@ class SessionManagerTest {
         assertFalse(returned.shouldShowStartOverlay)
     }
 
-    @Test fun countdownContinuesWhileTargetAppIsClosed() {
+    // D-005：時間は対象アプリが前面にある間だけ進む
+    @Test fun countdownStopsWhileTargetAppIsClosed() {
         val clock = TestClock(0); val manager = SessionManager(clock)
         manager.onForegroundAppChanged("youtube", "YouTube"); val session = manager.startSession(draft(duration = 600_000))
         clock.advance(300_000); manager.pauseForegroundSession()
-        clock.advance(120_000)
+        clock.advance(3_600_000)
         assertTrue(manager.expireDueSessions().isEmpty())
-        clock.advance(180_000)
+        assertNull(manager.nearestRunningDeadline())
+        manager.onForegroundAppChanged("youtube", "YouTube")
+        assertEquals(clock.now() + 300_000, manager.nearestRunningDeadline())
+        clock.advance(299_999)
+        assertTrue(manager.expireDueSessions().isEmpty())
+        clock.advance(1)
         assertEquals(session.sessionId, manager.expireDueSessions().single().sessionId)
         assertTrue(manager.expireDueSessions().isEmpty())
     }
 
-    @Test fun notificationDeadlineContinuesOffForeground() {
+    @Test fun remainingIsFrozenOffForeground() {
         val clock = TestClock(1_000); val manager = SessionManager(clock)
         manager.onForegroundAppChanged("youtube", "YouTube")
         manager.startSession(draft(duration = 60_000))
         clock.advance(12_000)
         val paused = manager.pauseForegroundSession()!!
         assertFalse(paused.isForeground)
-        assertEquals(61_000, paused.timerDeadlineElapsedRealtime)
+        assertEquals(SessionManager.PAUSED_DEADLINE, paused.timerDeadlineElapsedRealtime)
         assertEquals(48_000, manager.remainingMillis(paused))
         clock.advance(30_000)
-        assertEquals(18_000, manager.remainingMillis(paused))
+        assertEquals(48_000, manager.remainingMillis(paused))
+        assertEquals(48_000, TimerNotificationController.remainingForNotification(manager.sessionFor("youtube")!!, clock.now()))
         val resumed = manager.onForegroundAppChanged("youtube", "YouTube").activeSession!!
         assertTrue(resumed.isForeground)
-        assertEquals(61_000, resumed.timerDeadlineElapsedRealtime)
+        assertEquals(clock.now() + 48_000, resumed.timerDeadlineElapsedRealtime)
+    }
+
+    // D-007：確認画面の表示中は時間を進めない
+    @Test fun confirmationScreenPausesTimer() {
+        val clock = TestClock(0); val manager = SessionManager(clock)
+        manager.onForegroundAppChanged("youtube", "YouTube"); manager.startSession(draft(duration = 60_000))
+        clock.advance(10_000)
+        manager.suspendForegroundUsage()
+        clock.advance(120_000)
+        assertTrue(manager.expireDueSessions().isEmpty())
+        manager.resumeForegroundUsage()
+        assertEquals(50_000, manager.remainingMillis(manager.sessionFor("youtube")!!))
+    }
+
+    @Test fun extensionAddsToRemainingForegroundTime() {
+        val clock = TestClock(0); val manager = SessionManager(clock)
+        manager.onForegroundAppChanged("youtube", "YouTube"); manager.startSession(draft(duration = 60_000))
+        clock.advance(60_000)
+        val expired = manager.expireDueSessions().single()
+        clock.advance(5_000) // 時間切れ画面を見ている間
+        val extended = manager.extendSession(SessionDraft(packageName = "youtube", purposeText = expired.purposeText, durationMillis = 180_000))!!
+        assertEquals(clock.now() + 180_000, extended.timerDeadlineElapsedRealtime)
+        assertEquals(180_000, manager.remainingMillis(extended))
     }
 
     @Test fun extensionKeepsPurposeAndReturnPointForSameApp() {
