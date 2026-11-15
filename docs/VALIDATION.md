@@ -117,3 +117,10 @@ Dart 3.7.2でも同じ31件をpackage:testの一時ハーネスで先行実行�
 - `gradlew :app:testDebugUnitTest`：39件すべて成功（ReturnPointPresets 2件を追加）。単独実行。
 - `flutter build apk --debug`：成功。最終状態のコードでビルド。
 - 実機未確認：開く前の画面に「（検定名）の勉強」が先頭に出て選択済みにならないこと、利用中にホームへ戻ると戻る場所が表示されること、時間切れの［戻る］が記録に数えられること。
+
+## 統合と段階C（2026-11-15）
+- 統合後（TASK-003・販売計画のマージ後）：`flutter test` 52件成功、`flutter analyze` は既存の情報16件のみ。
+- 段階C後：`flutter test` 53件すべて成功（設定で頻度を選ぶ1件を追加）。`flutter analyze` は既存の情報16件のみ。
+- `gradlew :app:testDebugUnitTest`：42件すべて成功（ReviewFrequency 3件を追加）。単独実行。
+- `flutter build apk --debug`：成功。最終状態のコードでビルド。
+- 実機未確認（AGENTS.md の必須確認）：開く前の1問→［使う］で目的・時間へ進むこと、［勉強を続ける］［今は開かない］でHOMEへ戻りセッションが残らないこと、30分以内の2回目は問題が出ないこと、問題表示中のアプリ切替・HOME・ロック・再開、時間切れ・延長で問題が出ないこと、サービス再生成。

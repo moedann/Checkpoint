@@ -166,6 +166,7 @@ class FlutterBridge(
                 "setSelectedQuestionBookIds" -> { repository.setSelectedQuestionBookIds(call.argument<List<String>>("ids").orEmpty().toSet()); result.success(null) }
                 "setReviewQuestionCount" -> { repository.setReviewQuestionCount(call.argument<Number>("count")?.toInt() ?: 1); result.success(null) }
                 "recordReviewAnswer" -> { repository.recordReviewAnswer(call.argument<String>("id").orEmpty(), call.argument<Boolean>("correct") ?: false); result.success(null) }
+                "setReviewFrequency" -> { ReviewFrequency.parse(call.argument<String>("frequency"))?.let(repository::setReviewFrequency); result.success(null) }
                 "setJourneyGoal" -> { repository.setJourneyGoal(call.argument<String>("examName").orEmpty(), call.argument<String>("examDate").orEmpty()); result.success(null) }
                 else -> result.notImplemented()
             }
@@ -214,6 +215,7 @@ class FlutterBridge(
             "introAccepted" to introAccepted,
             "checkpointEnabled" to checkpointEnabled,
             "reviewCaptchaEnabled" to reviewCaptchaEnabled,
+            "reviewFrequency" to reviewFrequency,
             "versionName" to versionName,
             "permissionSummary" to permissionSummary.toMap(),
             "pauseSummary" to pauseSummary.toMap(),

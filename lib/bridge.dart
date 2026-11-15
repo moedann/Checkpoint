@@ -5,6 +5,7 @@ class AppSnapshot {
     required this.introAccepted,
     this.checkpointEnabled = true,
     this.reviewCaptchaEnabled = true,
+    this.reviewFrequency = ReviewFrequency.every30Min,
     this.versionName = '1.0.0',
     this.activeSession,
     required this.permissionSummary,
@@ -28,6 +29,7 @@ class AppSnapshot {
       introAccepted: map['introAccepted'] as bool? ?? false,
       checkpointEnabled: map['checkpointEnabled'] as bool? ?? true,
       reviewCaptchaEnabled: map['reviewCaptchaEnabled'] as bool? ?? true,
+      reviewFrequency: ReviewFrequency.parse(map['reviewFrequency'] as String?),
       versionName: map['versionName'] as String? ?? '1.0.0',
       activeSession: map['activeSession'] is Map ? ActiveSessionSummary.fromMap(map['activeSession'] as Map<dynamic,dynamic>) : null,
       permissionSummary: PermissionSummary.fromMap(
@@ -88,6 +90,7 @@ class AppSnapshot {
   final bool introAccepted;
   final bool checkpointEnabled;
   final bool reviewCaptchaEnabled;
+  final ReviewFrequency reviewFrequency;
   final String versionName;
   final ActiveSessionSummary? activeSession;
   final PermissionSummary permissionSummary;
@@ -114,6 +117,18 @@ class AppSnapshot {
             .firstOrNull ??
         '未設定';
   }
+}
+
+/// 開く前の1問の頻度（D-021）。Kotlin の ReviewFrequency と同じ名前で受け渡す。
+enum ReviewFrequency {
+  every('EVERY', '毎回'),
+  every30Min('EVERY_30_MIN', '30分に1回まで'),
+  never('NEVER', '出さない');
+
+  const ReviewFrequency(this.wire, this.label);
+  final String wire, label;
+  static ReviewFrequency parse(String? v) =>
+      values.where((f) => f.wire == v).firstOrNull ?? ReviewFrequency.every30Min;
 }
 
 /// めざす検定と試験日（任意）。UI設計 v0.2 §2。
@@ -674,6 +689,7 @@ abstract class NanishiniBridge {
   Future<void> setReviewCaptchaEnabled(bool enabled) => throw UnimplementedError();
   Future<void> recordReviewAnswer(String id, bool correct) => throw UnimplementedError();
   Future<void> setJourneyGoal(JourneyGoal goal) => throw UnimplementedError();
+  Future<void> setReviewFrequency(ReviewFrequency frequency) => throw UnimplementedError();
   Future<MonthlyDashboard> loadMonthlyDashboard(int year, int month);
   Future<TodayDashboard> loadTodayDashboard() async {
     final now = DateTime.now();
@@ -813,6 +829,7 @@ class MethodChannelNanishiniBridge extends NanishiniBridge {
   @override Future<void> setCheckpointEnabled(bool enabled) => _channel.invokeMethod<void>('setCheckpointEnabled', {'enabled': enabled});
   @override Future<void> setReviewCaptchaEnabled(bool enabled) => _channel.invokeMethod<void>('setReviewCaptchaEnabled', {'enabled': enabled});
   @override Future<void> recordReviewAnswer(String id, bool correct) => _channel.invokeMethod<void>('recordReviewAnswer', {'id': id, 'correct': correct});
+  @override Future<void> setReviewFrequency(ReviewFrequency frequency) => _channel.invokeMethod<void>('setReviewFrequency', {'frequency': frequency.wire});
   @override Future<void> setJourneyGoal(JourneyGoal goal) => _channel.invokeMethod<void>('setJourneyGoal', {'examName': goal.examName, 'examDate': goal.examDate});
 
   @override

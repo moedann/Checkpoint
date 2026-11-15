@@ -28,6 +28,7 @@ class NativeSettingsRepository(context: Context) {
             introAccepted = introAccepted,
             checkpointEnabled = isCheckpointEnabled(),
             reviewCaptchaEnabled = isReviewCaptchaEnabled(),
+            reviewFrequency = getReviewFrequency().name,
             versionName = prefs.getString(KEY_VERSION_NAME, "1.0.0") ?: "1.0.0",
             permissionSummary = permissionSummary,
             pauseSummary = pauseSummary,
@@ -54,7 +55,26 @@ class NativeSettingsRepository(context: Context) {
     fun isCheckpointEnabled(): Boolean = prefs.getBoolean(KEY_CHECKPOINT_ENABLED, true)
     fun setCheckpointEnabled(enabled: Boolean) { prefs.edit().putBoolean(KEY_CHECKPOINT_ENABLED, enabled).apply() }
     fun isReviewCaptchaEnabled(): Boolean = prefs.getBoolean(KEY_REVIEW_CAPTCHA_ENABLED, true)
-    fun setReviewCaptchaEnabled(enabled: Boolean) { prefs.edit().putBoolean(KEY_REVIEW_CAPTCHA_ENABLED, enabled).apply() }
+    fun setReviewCaptchaEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_REVIEW_CAPTCHA_ENABLED, enabled)
+            .putString(KEY_REVIEW_FREQUENCY, if (enabled) getReviewFrequency().takeUnless { it == ReviewFrequency.NEVER }?.name ?: ReviewFrequency.EVERY_30_MIN.name else ReviewFrequency.NEVER.name)
+            .apply()
+    }
+
+    /** 開く前の1問の頻度。未設定なら、復習オフの人は出さない、それ以外は30分に1回まで（D-021）。 */
+    fun getReviewFrequency(): ReviewFrequency =
+        ReviewFrequency.parse(prefs.getString(KEY_REVIEW_FREQUENCY, null))
+            ?: if (isReviewCaptchaEnabled()) ReviewFrequency.EVERY_30_MIN else ReviewFrequency.NEVER
+
+    fun setReviewFrequency(frequency: ReviewFrequency) {
+        prefs.edit().putString(KEY_REVIEW_FREQUENCY, frequency.name)
+            .putBoolean(KEY_REVIEW_CAPTCHA_ENABLED, frequency != ReviewFrequency.NEVER)
+            .apply()
+    }
+
+    fun getLastQuestionAskedAt(): Long? = if (prefs.contains(KEY_LAST_QUESTION_ASKED_AT)) prefs.getLong(KEY_LAST_QUESTION_ASKED_AT, 0L) else null
+
+    fun markQuestionAsked(now: Long = System.currentTimeMillis()) { prefs.edit().putLong(KEY_LAST_QUESTION_ASKED_AT, now).apply() }
 
     fun clearAllSettings() {
         prefs.edit().clear().apply()
@@ -547,6 +567,8 @@ class NativeSettingsRepository(context: Context) {
         private const val KEY_REVIEW_CAPTCHA_ENABLED = "review_captcha_enabled"
         private const val KEY_STUDY_LOG = "study_answer_log"
         private const val KEY_RETURN_LOG = "checkpoint_return_log"
+        private const val KEY_REVIEW_FREQUENCY = "review_frequency"
+        private const val KEY_LAST_QUESTION_ASKED_AT = "last_question_asked_at"
         private const val KEY_JOURNEY_EXAM_NAME = "journey_exam_name"
         private const val KEY_JOURNEY_EXAM_DATE = "journey_exam_date"
         const val DEFAULT_BOOK_ID = "default-question-book"

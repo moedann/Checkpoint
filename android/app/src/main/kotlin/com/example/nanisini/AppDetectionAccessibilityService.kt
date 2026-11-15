@@ -32,8 +32,8 @@ class AppDetectionAccessibilityService : AccessibilityService() {
     private var overlayBackSystemUiGraceUntil = 0L
     private var lastReviewQuestionId: String? = null
     private var runningCheckSystemUiGraceUntil = 0L
-    private val sessionReviewQuestions = linkedMapOf<String, List<ReviewQuestionModel>>()
-    private val replayedReviewSessions = hashSetOf<String>()
+    /** 開く前の1問を出し終えた下書きセッション。画面を出し直しても同じ回にもう一度出さない。 */
+    private val questionHandledDrafts = hashSetOf<String>()
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -249,22 +249,53 @@ class AppDetectionAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * 開く前：まず1問（頻度と使える問題がある時だけ）→答え合わせ→［使う］なら目的と時間（D-018・D-021）。
+     * 同じ下書きセッションで画面を出し直す時は、もう問題を出さない。
+     */
     private fun showStart(draftSessionId: String) {
         val session = sessionManager.snapshot().values.firstOrNull { it.sessionId == draftSessionId } ?: return
         overlayController.hideExpirationOverlay(); overlayController.hideExtensionOverlay()
+        val now = System.currentTimeMillis()
+        val question = if (draftSessionId !in questionHandledDrafts &&
+            repository.getReviewFrequency().shouldAsk(repository.getLastQuestionAskedAt(), now)
+        ) nextReviewQuestion() else null
+        if (question == null) { showPurposeStart(session, draftSessionId); return }
+        repository.markQuestionAsked(now)
+        questionHandledDrafts += draftSessionId
+        fun leaveWithoutOpening() {
+            questionHandledDrafts -= draftSessionId
+            sessionManager.closeSession(session.packageName)?.let { timerNotifications.cancel(it.sessionId) }
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            showPlan(coordinator.modalResolved(draftSessionId))
+        }
+        val shown = overlayController.showQuestionFirstOverlay(
+            appInfoResolver.resolve(session.packageName),
+            question,
+            repository::recordReviewAnswer,
+            onStudy = { leaveWithoutOpening() },
+            onUse = { showPurposeStart(session, draftSessionId) },
+            onSkip = { leaveWithoutOpening() },
+        )
+        if (!shown) { questionHandledDrafts -= draftSessionId; showPurposeStart(session, draftSessionId) }
+    }
+
+    private fun showPurposeStart(session: ActiveSession, draftSessionId: String) {
         val shown = overlayController.showStartOverlay(session, appInfoResolver.resolve(session.packageName), repository.getPurposeCategories(), repository.getPurposeItems(), repository.getActivityCategories(), repository.getRecentActivityDetails(), sessionManager.currentReturnPoint(), examName = repository.getJourneyGoal().examName, onStart = { draft ->
             if (startProcessing) return@showStartOverlay
             startProcessing = true
             try {
                 repository.recordActivityDetail(draft.currentActivityDetail.orEmpty())
-                showCaptchaForStart(draft, draftSessionId)
+                questionHandledDrafts -= draftSessionId
+                startSessionFromDraft(draft, draftSessionId)
             } finally { startProcessing = false }
         }, onCancel = {
+            questionHandledDrafts -= draftSessionId
             sessionManager.closeSession(session.packageName)?.let { timerNotifications.cancel(it.sessionId) }
             performGlobalAction(GLOBAL_ACTION_HOME)
             showPlan(coordinator.modalResolved(draftSessionId))
         })
-        if (!shown) { sessionManager.closeSession(session.packageName); showPlan(coordinator.modalResolved(draftSessionId)) }
+        if (!shown) { questionHandledDrafts -= draftSessionId; sessionManager.closeSession(session.packageName); showPlan(coordinator.modalResolved(draftSessionId)) }
     }
 
     private fun nextReviewQuestion(): ReviewQuestionModel? =
@@ -272,71 +303,18 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             lastReviewQuestionId = it.id
         }
 
-    private fun showCaptchaForStart(draft: SessionDraft, draftSessionId: String) {
-        val selectedQuestions = selectReviewQuestionsForCheckpoint()
-        showQuestionSequence(draft.packageName, draft.purposeText.orEmpty(), questions = selectedQuestions, onComplete = {
-            val active = sessionManager.startSession(draft)
-            if (selectedQuestions.isEmpty()) sessionReviewQuestions.remove(active.sessionId)
-            else sessionReviewQuestions[active.sessionId] = selectedQuestions
-            replayedReviewSessions.remove(active.sessionId)
-            timerNotifications.cancelExpiration(active.sessionId)
-            if (!historyCoordinator.hasRecord(active.packageName)) historyCoordinator.sessionStarted(active)
-            showPlan(coordinator.modalResolved(draftSessionId))
-            scheduler.schedule()
-        }, onFailure = {
-            sessionManager.closeSession(draft.packageName)
-            coordinator.presentationFailed()
-            performGlobalAction(GLOBAL_ACTION_HOME)
-        })
-    }
-
-    private fun selectReviewQuestionsForCheckpoint(): List<ReviewQuestionModel> =
-        if (repository.isReviewCaptchaEnabled()) {
-            reviewQuestionSelector.selectMany(repository.getEligibleReviewQuestions(), repository.getReviewQuestionCount())
-        } else {
-            emptyList()
-        }
-
-    private fun showQuestionSequence(
-        packageName: String,
-        purposeText: String,
-        questions: List<ReviewQuestionModel>? = null,
-        onComplete: () -> Unit,
-        onFailure: () -> Unit,
-    ) {
-        if (!repository.isReviewCaptchaEnabled()) { onComplete(); return }
-        val selectedQuestions = questions ?: selectReviewQuestionsForCheckpoint()
-        fun show(index: Int) {
-            if (index >= selectedQuestions.size) { onComplete(); return }
-            val shown = overlayController.showReviewCaptchaOverlay(appInfoResolver.resolve(packageName), purposeText, selectedQuestions[index], repository::recordReviewAnswer) { show(index + 1) }
-            if (!shown) onFailure()
-        }
-        if (selectedQuestions.isEmpty()) {
-            val shown = overlayController.showReviewCaptchaOverlay(appInfoResolver.resolve(packageName), purposeText, null, repository::recordReviewAnswer, onComplete)
-            if (!shown) onFailure()
-        } else show(0)
+    /** 目的と時間が決まったらセッションを始める。問題は開く前（showStart）だけで出す。 */
+    private fun startSessionFromDraft(draft: SessionDraft, draftSessionId: String) {
+        val active = sessionManager.startSession(draft)
+        timerNotifications.cancelExpiration(active.sessionId)
+        if (!historyCoordinator.hasRecord(active.packageName)) historyCoordinator.sessionStarted(active)
+        showPlan(coordinator.modalResolved(draftSessionId))
+        scheduler.schedule()
     }
 
     private fun showExpired(sessionId: String) {
         val session = sessionManager.sessionById(sessionId) ?: run { showPlan(coordinator.modalResolved(sessionId)); return }
-        val originalQuestions = sessionReviewQuestions[sessionId].orEmpty()
-        if (originalQuestions.isNotEmpty() && sessionId !in replayedReviewSessions) {
-            overlayController.hideRunningCheckOverlay()
-            showQuestionSequence(
-                packageName = session.packageName,
-                purposeText = session.purposeText.orEmpty(),
-                questions = originalQuestions,
-                onComplete = {
-                    replayedReviewSessions += sessionId
-                    showExpired(sessionId)
-                },
-                onFailure = {
-                    sessionManager.markExpiredPending(sessionId)
-                    coordinator.presentationFailed()
-                },
-            )
-            return
-        }
+        // 時間切れの時は問題を出さない（D-014後半、UI設計 v0.2 C-5）。
         overlayController.hideStartOverlay(); overlayController.hideRunningCheckOverlay(); overlayController.hideExtensionOverlay()
         fun closeAndReturnHome() {
             overlayController.dismissAll()
@@ -344,8 +322,6 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             timerNotifications.cancel(sessionId); syncTimerNotifications()
             closed?.let { historyCoordinator.sessionFinished(it, sessionManager.elapsedMillis(it)) }
             coordinator.removeSession(sessionId)
-            sessionReviewQuestions.remove(sessionId)
-            replayedReviewSessions.remove(sessionId)
             performGlobalAction(GLOBAL_ACTION_HOME)
             showPlan(coordinator.modalResolved(sessionId)); scheduler.schedule()
         }
@@ -385,28 +361,18 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             repository.getPurposeCategories(),
             repository.getPurposeItems(),
             onExtend = { draft ->
-                val extensionQuestions = selectReviewQuestionsForCheckpoint()
-                showQuestionSequence(session.packageName, session.purposeText.orEmpty(), questions = extensionQuestions, onComplete = {
-                    historyCoordinator.extensionStarted(sessionManager.elapsedMillis(session), draft)
-                    sessionManager.extendSession(draft)
-                    if (extensionQuestions.isEmpty()) sessionReviewQuestions.remove(sessionId)
-                    else sessionReviewQuestions[sessionId] = extensionQuestions
-                    replayedReviewSessions.remove(sessionId)
-                    timerNotifications.cancelExpiration(sessionId)
-                    coordinator.removeSession(sessionId)
-                    showPlan(coordinator.modalResolved(sessionId)); scheduler.schedule()
-                }, onFailure = {
-                    sessionManager.markExpiredPending(sessionId)
-                    coordinator.presentationFailed()
-                })
+                // 延長は時間切れの続きなので問題を出さない（D-014後半）。
+                historyCoordinator.extensionStarted(sessionManager.elapsedMillis(session), draft)
+                sessionManager.extendSession(draft)
+                timerNotifications.cancelExpiration(sessionId)
+                coordinator.removeSession(sessionId)
+                showPlan(coordinator.modalResolved(sessionId)); scheduler.schedule()
             },
             onClose = {
                 val wasForeground = sessionManager.foregroundPackage() == session.packageName
                 overlayController.dismissAll()
                 val closed = sessionManager.closeSession(session.packageName) ?: session
                 timerNotifications.cancel(closed.sessionId)
-                sessionReviewQuestions.remove(sessionId)
-                replayedReviewSessions.remove(sessionId)
                 syncTimerNotifications()
                 historyCoordinator.sessionFinished(closed, sessionManager.elapsedMillis(closed))
                 coordinator.removeSession(sessionId)

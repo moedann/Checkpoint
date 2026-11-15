@@ -148,3 +148,11 @@
 - 未接続：アプリ内管理／ファイル選択／6方式プレイヤー／解答履歴永続化／外部Web作問／起動時ゲート。今回の採点結果は利用解放判定を持たない。
 - 次：TASK-004でFlutterの6方式プレイヤー・結果画面を実装し、後続TASK-005取り込みUX、TASK-006起動時ゲートを接続。Kotlin/Androidの検証は既存Checkpoint環境で別途実行。
 - 詳細：tasks/TASK-003-question-core.md、docs/HANDOFF-TASK-003.md、docs/VALIDATION.md。
+
+## 統合と段階C（2026-11-15）
+- 作業担当：Claude Code／ブランチ：claude/mockups-html-new-ui-3393ab。ユーザー指示「任せる、実装を進めて」。
+- 統合：TASK-003 問題エンジン（origin/task-003-question-core-20261012）をマージ。販売計画（claude/app-sales-plan-755936）をマージし価格の判断を D-027〜D-029 に振り直し。session-a07de9 の未コミットのUI設計（v0.1、D-009〜D-026、SPEC・STATUS・VALIDATION）を取り込み、DECISIONS を1つの表に整理（番号の対応は DECISIONS 冒頭）。
+- 未統合：開発ルール（PR #2、D-009）。レビュー中のため取り込まず、main に入る時に番号を振り直す。
+- 段階C：開く前の1問を先に出す流れ、頻度設定、時間切れ・延長時の問題の廃止を実装（D-018・D-021・D-014後半・D-039・D-040）。
+- セッションに触れる変更のため、Pixel 7a でアプリ切替・HOME・ロック・再開・延長・サービス再生成の確認が必要（AGENTS.md）。未実施。
+- 未実装：段階D・E、Kotlin 確認画面の配色・書体、問題エンジン（6形式）と1問画面の接続。

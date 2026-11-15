@@ -109,14 +109,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _SettingsGroup(
             title: '開く前の1問',
             children: [
-              SwitchListTile(
-                title: const Text('復習問題を使用'),
-                subtitle: Text(widget.snapshot.reviewCaptchaEnabled ? '目的と時間を決めた後に出題します' : '復習問題をスキップします'),
-                value: widget.snapshot.reviewCaptchaEnabled,
-                onChanged: _busy ? null : (v) => _run(() => widget.bridge.setReviewCaptchaEnabled(v)),
+              _SettingsTile(
+                title: '頻度',
+                subtitle: widget.snapshot.reviewFrequency == ReviewFrequency.never
+                    ? '出さない'
+                    : '${widget.snapshot.reviewFrequency.label}・アプリを開く前に1問',
+                onTap: _busy ? null : _chooseFrequency,
               ),
               _SettingsTile(icon:Icons.library_books_outlined,title:'使用する問題冊子',subtitle:widget.snapshot.selectedQuestionBookIds.isEmpty?'選択なし':'${widget.snapshot.selectedQuestionBookIds.length}冊',onTap:()=>_open(ReviewCaptchaSettingsScreen(bridge:widget.bridge))),
-              _SettingsTile(icon:Icons.format_list_numbered_rounded,title:'1回の出題数',subtitle:'${widget.snapshot.reviewQuestionCount}問',onTap:()=>_open(ReviewCaptchaSettingsScreen(bridge:widget.bridge))),
             ],
           ),
           const SizedBox(height: 20),
@@ -216,6 +216,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ),
     );
+  }
+
+  /// 開く前の1問の頻度（D-021）。時間切れ・延長の時は頻度にかかわらず出さない（D-014後半）。
+  Future<void> _chooseFrequency() async {
+    final current = widget.snapshot.reviewFrequency;
+    final picked = await showDialog<ReviewFrequency>(
+      context: context,
+      builder: (dialog) => SimpleDialog(
+        title: const Text('開く前の1問'),
+        children: [
+          for (final f in ReviewFrequency.values)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialog, f),
+              child: Row(
+                children: [
+                  SizedBox(width: 28, child: f == current ? const Text('✓') : null),
+                  Expanded(child: Text(f.label)),
+                ],
+              ),
+            ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(24, 8, 24, 0),
+            child: Caption('使える問題が無い時と、時間切れ・延長の時は出しません。'),
+          ),
+        ],
+      ),
+    );
+    if (picked != null && picked != current) await _run(() => widget.bridge.setReviewFrequency(picked));
   }
 
   Future<void> _editJourney() async {

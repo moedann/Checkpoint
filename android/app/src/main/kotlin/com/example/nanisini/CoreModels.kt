@@ -86,6 +86,7 @@ data class AppStateSnapshot(
     val introAccepted: Boolean,
     val checkpointEnabled: Boolean = true,
     val reviewCaptchaEnabled: Boolean = true,
+    val reviewFrequency: String = ReviewFrequency.EVERY_30_MIN.name,
     val versionName: String = "1.0.0",
     val permissionSummary: PermissionSnapshot,
     val pauseSummary: PauseSnapshot,

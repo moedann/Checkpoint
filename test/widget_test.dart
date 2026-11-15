@@ -26,6 +26,12 @@ class FakeBridge extends NanishiniBridge {
     snapshot = copySnapshot(snapshot, journey: goal);
   }
 
+  final savedFrequencies = <ReviewFrequency>[];
+  @override
+  Future<void> setReviewFrequency(ReviewFrequency frequency) async {
+    savedFrequencies.add(frequency);
+  }
+
   @override
   Future<void> setSelectedQuestionBookIds(Set<String> ids) async {
     snapshot = copySnapshot(snapshot, selectedQuestionBookIds: ids);
@@ -343,5 +349,38 @@ void main() {
     for (final row in ['作った', '戻ると選んだ', '延長した']) {
       expect(find.text(row), findsOneWidget);
     }
+  });
+
+  testWidgets('settings lets the user choose how often to ask before opening', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final bridge = FakeBridge(
+      snapshot: AppSnapshot(
+        introAccepted: true,
+        permissionSummary: const PermissionSummary(
+          accessibilityEnabled: true,
+          overlayEnabled: true,
+          serviceRunning: true,
+          lastDetectedApp: '',
+          exclusionStatus: '成功',
+        ),
+        pauseSummary: const FeaturePauseSummary(description: '一時停止はありません。'),
+        purposeCategories: const [],
+        purposeItems: const [],
+        activityCategories: const [],
+        privacyConfiguration: const PrivacyConfiguration(summary: ''),
+      ),
+    );
+    await tester.pumpWidget(NanishiniApp(bridge: bridge));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('設定'));
+    await tester.pumpAndSettle();
+    expect(find.text('30分に1回まで・アプリを開く前に1問'), findsOneWidget);
+    await tester.tap(find.text('頻度'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('毎回'));
+    await tester.pumpAndSettle();
+    expect(bridge.savedFrequencies, [ReviewFrequency.every]);
   });
 }

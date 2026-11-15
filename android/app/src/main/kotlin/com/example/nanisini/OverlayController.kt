@@ -660,6 +660,73 @@ class OverlayController(
         return addWindow(root, fullscreenLayoutParams()).also { if (it) startOverlay = root }
     }
 
+    /**
+     * 開く前の1問（UI設計 v0.2 C-1・C-2、D-018）。問題→答え合わせ→このあとを選ぶ。
+     * 正解でなくても先へ進める。［勉強を続ける］と［今は開かない］はどちらもアプリを開かない。
+     */
+    fun showQuestionFirstOverlay(
+        appInfo: AppDisplayInfo,
+        question: ReviewQuestionModel,
+        onAnswered: (String, Boolean) -> Unit,
+        onStudy: () -> Unit,
+        onUse: () -> Unit,
+        onSkip: () -> Unit,
+    ): Boolean {
+        dismissAll()
+        val root = buildFullScreenRoot()
+        val page = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+        }
+        val scroll = ScrollView(context).apply {
+            isFillViewport = true
+            addView(page, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        root.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        fun leave(action: () -> Unit) { dismissStartOverlay(); action() }
+        fun showResult(correct: Boolean, given: String) {
+            page.removeAllViews()
+            page.addView(titleTextView("答え合わせ"))
+            page.addView(infoCard("○ 正答", question.answer), matchWrapParams(top = 14))
+            if (!correct) page.addView(subtitleTextView("あなたの答え：$given"), matchWrapParams(top = 8))
+            page.addView(titleTextView("このあとは？"), matchWrapParams(top = 20))
+            page.addView(makePrimaryButton("勉強を続ける").apply { setOnClickListener { leave(onStudy) } }, matchWrapParams(top = 14))
+            page.addView(makeSecondaryButton("${appInfo.label}を使う").apply { setOnClickListener { leave(onUse) } }, matchWrapParams(top = 8))
+            page.addView(makeSecondaryButton("今は開かない").apply { setOnClickListener { leave(onSkip) } }, matchWrapParams(top = 8))
+            scroll.scrollTo(0, 0)
+        }
+        fun answer(given: String) {
+            val correct = ReviewAnswerEvaluator.isCorrect(given, question.answer)
+            onAnswered(question.id, correct)
+            showResult(correct, given.trim())
+        }
+
+        page.addView(titleTextView("${appInfo.label} の前に、1問"))
+        val optionPattern = Regex("^(?:選択肢\\s*)?[A-CＡ-Ｃ][.．、:：)）\\s]+(.+)$")
+        val lines = question.question.lines().map(String::trim).filter(String::isNotEmpty)
+        val options = lines.mapNotNull { optionPattern.matchEntire(it)?.groupValues?.get(1)?.trim() }
+        val questionText = lines.filterNot { optionPattern.matches(it) }.joinToString("\n")
+        page.addView(infoCard("問題", if (options.size == 3) questionText else question.question), matchWrapParams(top = 14))
+        if (options.size == 3) {
+            options.forEach { option -> page.addView(choiceButton(option) { answer(option) }, matchWrapParams(top = 10)) }
+        } else {
+            val input = EditText(context).apply {
+                hint = "答えを入力"
+                maxLines = 3
+                background = roundedBackground(Color.WHITE, Color.parseColor("#D1D5DB"), dp(16))
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+            }
+            page.addView(input, matchWrapParams(top = 14))
+            page.addView(makePrimaryButton("答える").apply {
+                setOnClickListener { if (input.text.toString().isNotBlank()) answer(input.text.toString()) }
+            }, matchWrapParams(top = 12))
+        }
+        page.addView(subtitleTextView("正解でなくても先へ進めます。"), matchWrapParams(top = 12))
+        page.addView(makeSecondaryButton("今は開かない").apply { setOnClickListener { leave(onSkip) } }, matchWrapParams(top = 12))
+        return addWindow(root, fullscreenLayoutParams()).also { if (it) startOverlay = root }
+    }
+
     fun showExpirationOverlay(
         session: ActiveSession,
         appInfo: AppDisplayInfo,
