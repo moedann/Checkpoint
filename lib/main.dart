@@ -63,6 +63,9 @@ class _NanishiniAppState extends State<NanishiniApp>
       theme: buildAppTheme(),
       darkTheme: buildAppTheme(brightness: Brightness.dark),
       themeMode: ThemeMode.system,
+      locale: appLocale,
+      supportedLocales: const [appLocale],
+      localizationsDelegates: appLocalizationsDelegates,
       home: FutureBuilder<AppSnapshot>(
         future: future,
         builder: (context, value) {

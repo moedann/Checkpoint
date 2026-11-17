@@ -25,6 +25,9 @@ class GateApp extends StatelessWidget {
     theme: buildAppTheme(),
     darkTheme: buildAppTheme(brightness: Brightness.dark),
     themeMode: ThemeMode.system,
+    locale: appLocale,
+    supportedLocales: const [appLocale],
+    localizationsDelegates: appLocalizationsDelegates,
     home: GateScreen(bridge: bridge, repository: repository ?? () => openPackRepository(bridge)),
   );
 }

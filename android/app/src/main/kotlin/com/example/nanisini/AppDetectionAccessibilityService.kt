@@ -88,6 +88,10 @@ class AppDetectionAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
         val eventPackage = event.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return
+        val changes = if (Build.VERSION.SDK_INT >= 28) event.windowChanges else 0
+        val accepted = Build.VERSION.SDK_INT < 28 || ForegroundEventFilter.accept(event.eventType, changes)
+        flowLog { "event pkg=$eventPackage type=${event.eventType} changes=$changes accepted=$accepted" }
+        if (!accepted) return
         debouncer.submit(ForegroundCandidate(eventPackage, event.className?.toString(), event.eventType, event.windowId, if (Build.VERSION.SDK_INT >= 28) event.windowChanges else 0), ::handleForegroundCandidate)
     }
     override fun onInterrupt() = Unit
@@ -169,6 +173,13 @@ class AppDetectionAccessibilityService : AccessibilityService() {
         // foreground app. They must not replace/pause that app's session or timer UI.
         if (exclusion.reason == "self" || exclusion.reason == "ime") return
         if (exclusion.excluded || !isTargetApp) {
+            // 開く前の画面（1問・目的と時間）を、ホーム画面やほかのアプリの上に残さない。下書きは残し、次に開いた時に続きから出す
+            if (coordinator.currentModal == ModalOverlay.START && overlayController.isStartOverlayShowing()) {
+                flowLog { "leave start overlay for $packageName (${exclusion.reason})" }
+                overlayController.hideStartOverlay()
+                audioFocusController.release()
+                coordinator.presentationFailed()
+            }
             sessionManager.pauseForegroundSession()?.let { historyCoordinator.checkpoint(it, sessionManager.elapsedMillis(it)) }
             scheduler.schedule()
             syncTimerNotifications()
@@ -273,6 +284,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
         val question = if (draftSessionId !in questionHandledDrafts &&
             repository.getReviewFrequency().shouldAsk(repository.getLastQuestionAskedAt(), now)
         ) nextReviewQuestion() else null
+        flowLog { "showStart draft=$draftSessionId question=${question?.id != null} handled=${draftSessionId in questionHandledDrafts}" }
         if (question == null) { showPurposeStart(session, draftSessionId); return }
         repository.markQuestionAsked(now)
         questionHandledDrafts += draftSessionId
@@ -284,7 +296,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
         fun leaveWithoutOpening() {
             forgetDraft(draftSessionId)
             sessionManager.closeSession(session.packageName)?.let { timerNotifications.cancel(it.sessionId) }
-            performGlobalAction(GLOBAL_ACTION_HOME)
+            goHome()
             showPlan(coordinator.modalResolved(draftSessionId))
         }
         val shown = overlayController.showQuestionFirstOverlay(
@@ -321,7 +333,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             "study", "skip" -> {
                 forgetDraft(gate.draftSessionId)
                 sessionManager.closeSession(gate.packageName)?.let { timerNotifications.cancel(it.sessionId) }
-                performGlobalAction(GLOBAL_ACTION_HOME)
+                goHome()
                 showPlan(coordinator.modalResolved(gate.draftSessionId))
             }
             else -> handler.postDelayed({
@@ -331,6 +343,23 @@ class AppDetectionAccessibilityService : AccessibilityService() {
                 ) showPlan(coordinator.startRequested(gate.draftSessionId))
             }, 400L)
         }
+    }
+
+    /**
+     * ホーム画面へ。ホームボタンの操作（GLOBAL_ACTION_HOME）を送ると、YouTube などは
+     * 「ユーザーが離れた」と受け取って小さい画面で再生を続けるため、ユーザー操作でない印を付けてホームを開く。
+     * 開けない時だけ従来の操作に戻す（実機確認 2026-11-17 の指摘2）。
+     */
+    private fun goHome() {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+        if (runCatching { startActivity(intent) }.isFailure) performGlobalAction(GLOBAL_ACTION_HOME)
+    }
+
+    /** デバッグ版だけ、流れを logcat に出す（パッケージ名・イベントの種類だけ。画面の文字は出さない）。 */
+    private val debuggable by lazy { applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 }
+    private fun flowLog(message: () -> String) {
+        if (debuggable) android.util.Log.d("CheckpointFlow", message())
     }
 
     private fun forgetDraft(draftSessionId: String) {
@@ -374,7 +403,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             onSkip = {
                 forgetDraft(draftSessionId)
                 sessionManager.closeSession(draft.packageName)?.let { timerNotifications.cancel(it.sessionId) }
-                performGlobalAction(GLOBAL_ACTION_HOME)
+                goHome()
                 showPlan(coordinator.modalResolved(draftSessionId))
             },
         )
@@ -393,7 +422,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
         }, onCancel = {
             forgetDraft(draftSessionId)
             sessionManager.closeSession(session.packageName)?.let { timerNotifications.cancel(it.sessionId) }
-            performGlobalAction(GLOBAL_ACTION_HOME)
+            goHome()
             showPlan(coordinator.modalResolved(draftSessionId))
         })
         if (!shown) { forgetDraft(draftSessionId); sessionManager.closeSession(session.packageName); showPlan(coordinator.modalResolved(draftSessionId)) }
@@ -467,7 +496,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             sessionManager.clearReturnPoint()
             overlayController.dismissAll()
             coordinator.removeSession(sessionId)
-            performGlobalAction(GLOBAL_ACTION_HOME)
+            goHome()
             if (openApp) {
                 // 戻って1問解く：このアプリのホームを開く（v0.2 §4.4）
                 packageManager.getLaunchIntentForPackage(packageName)?.let {
@@ -487,7 +516,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             // 出せなかった時は戻る場所の提示を諦めて HOME へ（従来の「戻る」と同じ結果）
             returnOverlaySession = null
             coordinator.presentationFailed()
-            performGlobalAction(GLOBAL_ACTION_HOME)
+            goHome()
         }
     }
 
@@ -515,7 +544,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
                 syncTimerNotifications()
                 historyCoordinator.sessionFinished(closed, sessionManager.elapsedMillis(closed))
                 coordinator.removeSession(sessionId)
-                if (wasForeground) performGlobalAction(GLOBAL_ACTION_HOME)
+                if (wasForeground) goHome()
                 showPlan(coordinator.modalResolved(sessionId)); scheduler.schedule()
             },
         )
@@ -579,7 +608,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
                     coordinator.removeSession(sessionId)
                     syncTimerNotifications()
                     scheduler.schedule()
-                    performGlobalAction(GLOBAL_ACTION_HOME)
+                    goHome()
                 },
                 onContinue = {
                     overlayController.hideRunningCheckOverlay()

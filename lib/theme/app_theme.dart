@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 /// UI設計 v0.2「旅」の色（design/ui/v0.2/UI_DESIGN.md §3.1）。
 ///
@@ -272,3 +273,11 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
     ),
   );
 }
+
+/// アプリは日本語だけ。カレンダー・時刻選択・コピーのメニューなど標準の部品も日本語にする。
+const appLocale = Locale('ja', 'JP');
+const appLocalizationsDelegates = <LocalizationsDelegate<Object>>[
+  GlobalMaterialLocalizations.delegate,
+  GlobalWidgetsLocalizations.delegate,
+  GlobalCupertinoLocalizations.delegate,
+];

@@ -80,27 +80,31 @@ class _JourneyRecordScreenState extends State<JourneyRecordScreen> {
             Semantics(
               label: [for (final d in week.days) '${weekdayLabel(d.day)} 取り組んだ${d.attempted} 理解できた${d.understood}'].join('、'),
               child: ExcludeSemantics(
-                child: SizedBox(
-                  height: 76,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      for (final d in week.days)
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                _Bar(height: peak == 0 ? 2 : 2 + 54 * d.attempted / peak, fill: d.attempted == 0 ? 0 : d.understood / d.attempted),
-                                const SizedBox(height: 4),
-                                Caption(weekdayLabel(d.day)),
-                              ],
+                // 棒の欄だけ高さを決め、曜日の文字は文字の大きさに合わせて伸ばす（実機確認 2026-11-17：高さ固定で2px はみ出した）
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: 56,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          for (final d in week.days)
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                child: _Bar(height: peak == 0 ? 2 : 2 + 54 * d.attempted / peak, fill: d.attempted == 0 ? 0 : d.understood / d.attempted),
+                              ),
                             ),
-                          ),
-                        ),
-                    ],
-                  ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        for (final d in week.days) Expanded(child: Caption(weekdayLabel(d.day), align: TextAlign.center)),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ),

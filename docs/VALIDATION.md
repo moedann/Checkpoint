@@ -166,3 +166,14 @@ Dart 3.7.2でも同じ31件をpackage:testの一時ハーネスで先行実行�
 
 ## 実機確認の手順（2026-11-15）
 - 段階A〜E・D-005〜D-008・TASK-004〜006 の実機未確認の項目を docs/DEVICE_CHECK_PIXEL7A.md にまとめた（S・T・X・E・R・Q・I・G・U の64項目）。未実施。結果はこの節の下に転記する。
+
+## 実機確認の途中で出た指摘と修正（2026-11-17）
+ユーザーが Pixel 7a で試した結果（手順 docs/DEVICE_CHECK_PIXEL7A.md の項目ごとの判定は未記入）。
+1. 試験日のカレンダーが英語 → `flutter_localizations` を追加し、アプリと全画面の1問を日本語（ja_JP）に固定。テスト：日付選択に「キャンセル」が出る。
+2. ［今は開かない］のあと YouTube が小さい画面（ピクチャー・イン・ピクチャー）で再生を続けた → ホームボタンの操作（GLOBAL_ACTION_HOME）の代わりに、ユーザー操作でない印（FLAG_ACTIVITY_NO_USER_ACTION）を付けてホーム画面を開く（失敗時だけ従来の操作）。YouTube が小さい画面に入るきっかけがこれで止まるかは実機で確認が必要。
+3. 1問の画面でホームへスワイプしたあと、1問の画面が2回続けて出た → 原因の推定：前面の判定に typeWindowsChanged をそのまま使っており、YouTube の小さい画面の出入り・移動を「YouTube を開いた」と扱っていた。前面が変わった時（ACTIVE／FOCUSED）だけを通し、小さい画面（PIP）の変化は無視する `ForegroundEventFilter` を追加。あわせて、前面がホーム画面・ほかのアプリに移ったら開く前の画面を閉じる（下書きは残す）。デバッグ版は `adb logcat -s CheckpointFlow` でイベント（パッケージ名・種類だけ）を確認できる。
+4. 記録タブの週の棒グラフが「BOTTOM OVERFLOWED BY 2.0 PIXELS」→ 高さを固定せず、曜日の文字は文字の大きさに合わせて伸ばす。テスト：Pixel 7a の画面・文字 1.3 倍ではみ出さない（修正前のコードでは 8px はみ出して失敗することを確認）。
+- `flutter test`：85件すべて成功（device_findings_test 2件を追加）。`flutter analyze`：既存の情報16件のみ。
+- `gradlew :app:testDebugUnitTest`：69件すべて成功（ForegroundEventFilter 4件を追加）。
+- `flutter build apk --debug`：成功。最終状態のコードでビルド。
+- 実機未確認：1〜4 の修正後の確認（とくに 2・3 は端末でしか確かめられない）。
