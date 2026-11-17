@@ -1,0 +1,78 @@
+{
+  "format": "checkpoint-question-pack",
+  "version": 2,
+  "title": "簿記3級 仕訳の基本",
+  "exam": "日商簿記3級",
+  "questionCount": 5,
+  "choiceSets": [
+    { "id": "勘定科目", "choices": ["現金", "普通預金", "売掛金", "買掛金", "仕入", "売上"] }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "type": "single",
+      "question": "商品を掛けで売り上げた。借方に記入される勘定科目はどれか。",
+      "explanation": "掛け売りでは代金をあとで受け取る権利が生じるため、資産の売掛金を借方に記入する。貸方には売上を記入する。",
+      "options": [
+        { "text": "売掛金", "correct": true },
+        { "text": "買掛金", "correct": false },
+        { "text": "売上", "correct": false },
+        { "text": "現金", "correct": false }
+      ]
+    },
+    {
+      "id": "q2",
+      "type": "single",
+      "question": "商品を掛けで仕入れた。貸方に記入される勘定科目はどれか。",
+      "explanation": "掛けで仕入れると代金をあとで支払う義務が生じるため、負債の買掛金を貸方に記入する。借方には仕入を記入する。",
+      "options": [
+        { "text": "買掛金", "correct": true },
+        { "text": "売掛金", "correct": false },
+        { "text": "仕入", "correct": false },
+        { "text": "現金", "correct": false }
+      ]
+    },
+    {
+      "id": "q3",
+      "type": "single",
+      "question": "商品の売買の記帳に関する記述のうち、最も適切なものはどれか。",
+      "explanation": "売上は収益なので貸方に記入する。現金での売上は、現金を借方、売上を貸方に記入する。仕入は借方に記入するため、仕入の貸方への記入は誤り。掛けで売り上げたときは売掛金を借方に記入するため、現金勘定の貸方への記入は誤り。売上の借方への記入も誤り。",
+      "options": [
+        { "text": "商品を現金で売り上げたとき、売上勘定の貸方に記入する。", "correct": true },
+        { "text": "商品を現金で売り上げたとき、売上勘定の借方に記入する。", "correct": false },
+        { "text": "商品を現金で仕入れたとき、仕入勘定の貸方に記入する。", "correct": false },
+        { "text": "商品を掛けで売り上げたとき、現金勘定の貸方に記入する。", "correct": false }
+      ]
+    },
+    {
+      "id": "q4",
+      "type": "table",
+      "question": "商品80,000円を掛けで仕入れた。仕訳を完成させなさい。",
+      "explanation": "商品を仕入れたので借方は仕入。掛けで仕入れたので代金は後払いとなり、貸方は買掛金。金額はどちらも80,000円。",
+      "columns": ["借方科目", "借方金額", "貸方科目", "貸方金額"],
+      "rows": [
+        [
+          { "choiceSetId": "勘定科目", "answer": "仕入" },
+          { "number": 80000 },
+          { "choiceSetId": "勘定科目", "answer": "買掛金" },
+          { "number": 80000 }
+        ]
+      ]
+    },
+    {
+      "id": "q5",
+      "type": "table",
+      "question": "掛けで売り上げた商品の代金のうち50,000円を現金で受け取った。仕訳を完成させなさい。",
+      "explanation": "現金を受け取ったので借方は現金。受け取ったことで売掛金が減るため、貸方は売掛金。金額はどちらも50,000円。",
+      "columns": ["借方科目", "借方金額", "貸方科目", "貸方金額"],
+      "rows": [
+        [
+          { "choiceSetId": "勘定科目", "answer": "現金" },
+          { "number": 50000 },
+          { "choiceSetId": "勘定科目", "answer": "売掛金" },
+          { "number": 50000 }
+        ]
+      ]
+    }
+  ]
+}

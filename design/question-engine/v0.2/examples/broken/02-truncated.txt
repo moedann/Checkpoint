@@ -1,0 +1,15 @@
+{
+  "format": "checkpoint-question-pack",
+  "version": 2,
+  "title": "テスト",
+  "exam": "簿記3級",
+  "questionCount": 10,
+  "questions": [
+    {
+      "id": "q1",
+      "type": "single",
+      "question": "現金は何に分類されるか。",
+      "explanation": "現金は資産である。",
+      "options": [
+        { "text": "資産", "correct": true },
+        { "text": "負債

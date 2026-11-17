@@ -91,3 +91,11 @@
 - 追加の解析・テスト・APKビルド、製品変更、課金はなし。
 - 次：製品タスクの開始時に最新の必要文書・ソースをWork側で同期確認し、監査成果とGit文書を照合する。Linear起動設定は保留のまま。
 - 実行報告：https://chatgpt.com/local/01a12e80-b499-7233-922c-dc17127190fa
+
+## 問題JSON形式v2の設計（2026-11-17）
+- 作業担当：Claude Code／ブランチ：claude/checkpoint-json-generation-ec1dda／基準：479cc4b。
+- 追加：`design/question-engine/v0.2/`（調査・形式・スキーマ・検査規則・参照検証器・作問／確認プロンプト・例）。DECISIONSにD-Q10〜16。
+- 自動検証済：`python -I tools/validate_cpq.py` を正しい例と誤り例4件で実行し、想定どおり（詳細はv0.2 `docs/IMPORT_VALIDATION.md`）。スキーマ自体の妥当性と正しい例の適合を jsonschema で確認。作問プロンプト内の例10問も検査を通過。
+- 自動検証済（追加）：Claude Haikuで4試験＋再試験2回＋修正往復1回を実施（v0.2 `trials/RESULTS.md`）。形式エラー0。内容の問題3件と修正時の`passageId`削除1件を発見し、プロンプト規則9〜11と検査W-LEAK-02・W-REF-03を追加して解消を確認。
+- 未実施：ChatGPT・Geminiのチャット画面（無料版含む）での試験（ユーザーのアカウントが必要）、アプリ実装。アプリのコード・テスト・APK・実機は変更なし。
+- 次の一手：ユーザーが無料版AIで `trials/prompts/` を試し、出力を `trials/outputs/` に置いて検査する。

@@ -1,0 +1,117 @@
+{
+  "format": "checkpoint-question-pack",
+  "version": 2,
+  "title": "全形式の動作確認（オリジナル例題）",
+  "exam": "動作確認用",
+  "questionCount": 9,
+  "passages": [
+    {
+      "id": "P1",
+      "text": "Ken works at a small bakery. He starts work at six in the morning because the bread must be ready before the shop opens at eight. He likes his job, but he wants to open his own cafe in the future."
+    }
+  ],
+  "choiceSets": [
+    {
+      "id": "勘定科目",
+      "choices": ["現金", "普通預金", "売掛金", "買掛金", "仕入", "売上"]
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "type": "single",
+      "question": "コンピュータの電源を切ると内容が消える記憶装置はどれか。",
+      "explanation": "RAM（主記憶）は電源を切ると内容が消える揮発性メモリである。SSD・HDD・USBメモリは電源を切っても内容が残る。",
+      "options": [
+        { "text": "RAM", "correct": true },
+        { "text": "SSD", "correct": false },
+        { "text": "HDD", "correct": false },
+        { "text": "USBメモリ", "correct": false }
+      ]
+    },
+    {
+      "id": "q2",
+      "type": "multiple",
+      "question": "次のうち、簿記で「資産」に分類されるものをすべて選びなさい。",
+      "explanation": "現金・売掛金・建物は資産である。買掛金は負債、売上は収益に分類される。",
+      "options": [
+        { "text": "現金", "correct": true },
+        { "text": "売掛金", "correct": true },
+        { "text": "建物", "correct": true },
+        { "text": "買掛金", "correct": false },
+        { "text": "売上", "correct": false }
+      ]
+    },
+    {
+      "id": "q3",
+      "type": "input",
+      "question": "2進数の 1011 を10進数で答えなさい。",
+      "explanation": "1011 = 1×8 + 0×4 + 1×2 + 1×1 = 11 である。",
+      "blanks": [
+        { "number": 11 }
+      ]
+    },
+    {
+      "id": "q4",
+      "type": "input",
+      "question": "情報セキュリティの3要素のうち、許可された人だけが情報にアクセスできることを何というか。漢字3文字で答えなさい。",
+      "explanation": "情報セキュリティの3要素は機密性・完全性・可用性である。許可された人だけがアクセスできることを機密性という。",
+      "blanks": [
+        { "label": "答え", "answers": ["機密性"] }
+      ]
+    },
+    {
+      "id": "q5",
+      "type": "table",
+      "question": "商品100,000円を仕入れ、代金は現金で支払った。この取引の仕訳を完成させなさい。",
+      "explanation": "商品を仕入れたので借方は仕入（費用の増加）、現金で支払ったので貸方は現金（資産の減少）。金額はどちらも100,000円である。",
+      "columns": ["借方科目", "借方金額", "貸方科目", "貸方金額"],
+      "rows": [
+        [
+          { "choiceSetId": "勘定科目", "answer": "仕入" },
+          { "number": 100000 },
+          { "choiceSetId": "勘定科目", "answer": "現金" },
+          { "number": 100000 }
+        ]
+      ]
+    },
+    {
+      "id": "q6",
+      "type": "order",
+      "question": "システム開発の工程を、一般的に行う順に並べなさい。",
+      "explanation": "要件定義で何を作るかを決め、設計し、プログラムを作り（実装）、最後にテストで確認する。",
+      "items": ["要件定義", "設計", "実装", "テスト"]
+    },
+    {
+      "id": "q7",
+      "type": "group",
+      "question": "次の勘定科目を、資産と負債に分けなさい。",
+      "explanation": "現金・売掛金・備品は資産、買掛金・借入金は負債である。",
+      "groups": [
+        { "name": "資産", "items": ["現金", "売掛金", "備品"] },
+        { "name": "負債", "items": ["買掛金", "借入金"] }
+      ]
+    },
+    {
+      "id": "q8",
+      "type": "fill",
+      "question": "空欄に入る語を語群から選びなさい。",
+      "explanation": "取引を借方と貸方の両方に記録する方法を複式簿記という。借方は左側、貸方は右側に書く。",
+      "text": "取引を借方と貸方の両方に記録する方法を[[複式簿記]]という。借方は[[左側]]に書く。",
+      "extraWords": ["単式簿記", "右側"]
+    },
+    {
+      "id": "q9",
+      "type": "single",
+      "passageId": "P1",
+      "question": "Why does Ken start work at six in the morning?",
+      "explanation": "本文に because the bread must be ready before the shop opens at eight とあるので、開店前にパンを用意するためである。",
+      "options": [
+        { "text": "To have the bread ready before the shop opens.", "correct": true },
+        { "text": "To finish work early in the afternoon.", "correct": false },
+        { "text": "To study for his own cafe.", "correct": false },
+        { "text": "To open the shop at six.", "correct": false }
+      ]
+    }
+  ]
+}
