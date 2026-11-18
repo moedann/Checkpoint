@@ -62,10 +62,6 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  assets:
-    # 6形式の見本（CC0・架空の例題）。TASK-004 の練習画面で使う
-    - assets/question_packs/sample.cpq.json
-
   fonts:
     - family: ZenKakuGothicNew
       fonts:

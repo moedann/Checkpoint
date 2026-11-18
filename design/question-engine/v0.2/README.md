@@ -1,5 +1,5 @@
 # Checkpoint：問題JSON形式 v2 設計セット（v0.2）
-作成：2026-11-17／状態：**設計提案・アプリ実装なし**／前版：`../v0.1/`
+作成：2026-11-17／状態：**アプリに実装済み（実機確認は未実施）**／前版：`../v0.1/`／実装設計：`docs/IMPLEMENTATION.md`
 
 ## 製品上の位置づけ
 チェックポイントの最大の特性は、**問題のJSONをアプリ内で作らず、ユーザーが自分で契約しているAIで作れる**こと。
@@ -25,6 +25,9 @@
 | `prompts/VERIFY.md` | 別のAIで答えを検算する確認用プロンプト |
 | `examples/sample-all-types.cpq.json` | 全形式・共通本文・選択肢リストを含む正しい例 |
 | `examples/broken/` | 弱いモデルが出しそうな誤りの例（検査の動作確認用） |
+| `docs/IMPLEMENTATION.md` | アプリ実装の設計（Dart・Kotlinの構成、ゲート、保存） |
+| `tools/gen_prompt_templates.py` | GENERATE.md からアプリ内のプロンプト定数を生成 |
+| `tools/export_expected_codes.py` | Dart版検査のテストが使う期待値を Python版から出力 |
 | `trials/` | 作問プロンプトの試験（組み立てスクリプト、渡したプロンプト、AIの出力、結果） |
 
 ## 検証

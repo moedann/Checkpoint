@@ -117,7 +117,11 @@ const checkpointInk = Color(0xFF1F2A2C);
 const checkpointMuted = Color(0xFF62584A);
 const checkpointBorder = Color(0xFFCDBFA2);
 const checkpointSoftGreen = Color(0xFFE9DCC3);
-const checkpointOrange = Color(0xFF62584A);
+const checkpointOrange = Color(0xFF2B5B60); // 注意の色（新UIの teal）
+const checkpointCard = Color(0xFFFBF6EA);
+const checkpointOk = Color(0xFF4A6A3A);
+const checkpointNg = Color(0xFFB23A12);
+const checkpointTeal = Color(0xFF2B5B60);
 
 ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
   final c = brightness == Brightness.dark ? JourneyColors.dark : JourneyColors.light;

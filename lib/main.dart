@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
 import 'bridge.dart';
-import 'question_player/gate_screen.dart';
+import 'question_pack/gate_app.dart';
 import 'screens/app_shell.dart';
 import 'screens/intro_screen.dart';
 import 'theme/app_theme.dart';
 import 'widgets/journey_art.dart';
 
 void main() {
-  final binding = WidgetsFlutterBinding.ensureInitialized();
-  // 開く前の1問の全画面（GateActivity、D-049）は別の入口で起動する
-  if (binding.platformDispatcher.defaultRouteName == '/gate') {
-    runApp(const GateApp());
-    return;
-  }
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const NanishiniApp());
+}
+
+/// 開く前の1問（オーバーレイ）用のエントリーポイント。Kotlin の FlutterQuestionGate が起動する（D-Q17）。
+@pragma('vm:entry-point')
+void questionGateMain() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const QuestionGateApp());
 }
 
 class NanishiniApp extends StatefulWidget {

@@ -22,6 +22,7 @@ class AppSnapshot {
     this.journey = const JourneyGoal(),
     this.studyLog = const [],
     this.returnedAt = const [],
+    this.questionPacks = const [],
     this.packBooks = const [],
     this.packQuestions = const [],
   });
@@ -86,6 +87,7 @@ class AppSnapshot {
           .map(StudyAnswer.fromList)
           .toList(),
       returnedAt: (map['returnedAt'] as List<dynamic>? ?? const []).whereType<num>().map((e) => e.toInt()).toList(),
+      questionPacks: (map['questionPacks'] as List<dynamic>? ?? const []).map((e) => QuestionPackSummary.fromMap(e as Map<dynamic, dynamic>)).toList(),
       packBooks: (map['packBooks'] as List<dynamic>? ?? const []).map((e) => QuestionBook.fromMap(e as Map<dynamic, dynamic>)).toList(),
       packQuestions: (map['packQuestions'] as List<dynamic>? ?? const []).map((e) => ReviewQuestion.fromMap(e as Map<dynamic, dynamic>)).toList(),
     );
@@ -114,7 +116,10 @@ class AppSnapshot {
   /// 時間切れで［達成した］［脱線した］を選んだ時刻（ms）。記録を始めた 2026-11-15 以降の分だけ。
   final List<int> returnedAt;
 
-  /// 取り込んだ問題集を冊子・問題の形にしたもの（TASK-006、D-048）。旧形式の管理画面には出さない。
+  /// 取り込んだ問題集（JSON v2）の一覧。本体の JSON は [NanishiniBridge.getQuestionPackJson] で読む。
+  final List<QuestionPackSummary> questionPacks;
+
+  /// 取り込んだ問題集を冊子・問題の形にしたもの（旅の道、D-048）。旧形式の管理画面には出さない。
   final List<QuestionBook> packBooks;
   final List<ReviewQuestion> packQuestions;
 
@@ -706,17 +711,13 @@ abstract class NanishiniBridge {
   /// 問題集ファイルを選ぶ（TASK-005）。やめた時は null。上限を超えたら PlatformException(too_large)。
   Future<PickedPackFile?> pickQuestionPackFile(int maxBytes) => throw UnimplementedError();
 
-  /// 開く前の1問（全画面）の要求。questionId と appLabel。なければ null（D-049）。
-  Future<GateRequest?> getGateRequest() => throw UnimplementedError();
-
-  /// 開く前の1問の結果：use（アプリを使う）／study（勉強を続ける）／skip（今は開かない）。
-  Future<void> finishGate(String action) => throw UnimplementedError();
-
-  /// 取り込んだ問題集の索引を Kotlin とそろえる（旅の道・開く前の出題のため）。
-  Future<void> syncQuestionPacks(List<Map<String, Object?>> packs) => throw UnimplementedError();
-
-  /// 取り込んだ問題集を置くアプリ専用のフォルダ。
-  Future<String> questionPackDirectory() => throw UnimplementedError();
+  /// 検査済みの問題集を保存し、出題対象にする。戻り値は問題集の ID。
+  Future<String> addQuestionPack({required String title, required String exam, required int questionCount, required String json}) => throw UnimplementedError();
+  Future<String> getQuestionPackJson(String id) => throw UnimplementedError();
+  Future<void> deleteQuestionPack(String id) => throw UnimplementedError();
+  Future<Map<String, QuestionStat>> getQuestionPackStats(String id) => throw UnimplementedError();
+  /// 解答の結果を記録する。outcome は correct／partial／incorrect。旅の道にも数える（正解だけが理解できた）。
+  Future<void> recordQuestionPackResults(String packId, Map<String, String> outcomes) => throw UnimplementedError();
   Future<void> setReviewFrequency(ReviewFrequency frequency) => throw UnimplementedError();
   Future<MonthlyDashboard> loadMonthlyDashboard(int year, int month);
   Future<TodayDashboard> loadTodayDashboard() async {
@@ -864,14 +865,25 @@ class MethodChannelNanishiniBridge extends NanishiniBridge {
     if (m == null) return null;
     return PickedPackFile(name: m['name'] as String?, bytes: m['bytes'] as Uint8List);
   }
-  @override Future<GateRequest?> getGateRequest() async {
-    final m = await _channel.invokeMapMethod<String, dynamic>('getGateRequest');
-    if (m == null) return null;
-    return GateRequest(questionId: m['questionId'] as String, appLabel: m['appLabel'] as String? ?? 'アプリ');
+  @override
+  Future<String> addQuestionPack({required String title, required String exam, required int questionCount, required String json}) async {
+    final id = await _channel.invokeMethod<String>('addQuestionPack', {'title': title, 'exam': exam, 'questionCount': questionCount, 'json': json});
+    if (id == null || id.isEmpty) throw PlatformException(code: 'pack_save_failed', message: '問題集を保存できませんでした');
+    return id;
   }
-  @override Future<void> finishGate(String action) => _channel.invokeMethod<void>('finishGate', {'action': action});
-  @override Future<void> syncQuestionPacks(List<Map<String, Object?>> packs) => _channel.invokeMethod<void>('syncQuestionPacks', {'packs': packs});
-  @override Future<String> questionPackDirectory() async => (await _channel.invokeMethod<String>('questionPackDirectory'))!;
+  @override
+  Future<String> getQuestionPackJson(String id) async {
+    final json = await _channel.invokeMethod<String>('getQuestionPackJson', {'id': id});
+    if (json == null) throw PlatformException(code: 'pack_not_found', message: '問題集が見つかりません');
+    return json;
+  }
+  @override Future<void> deleteQuestionPack(String id) => _channel.invokeMethod<void>('deleteQuestionPack', {'id': id});
+  @override
+  Future<Map<String, QuestionStat>> getQuestionPackStats(String id) async {
+    final raw = await _channel.invokeMapMethod<String, dynamic>('getQuestionPackStats', {'id': id}) ?? const {};
+    return raw.map((k, v) => MapEntry(k, QuestionStat(((v as Map)['answerCount'] as num?)?.toInt() ?? 0, (v['correctCount'] as num?)?.toInt() ?? 0)));
+  }
+  @override Future<void> recordQuestionPackResults(String packId, Map<String, String> outcomes) => _channel.invokeMethod<void>('recordQuestionPackResults', {'packId': packId, 'outcomes': outcomes});
 
   @override
   Future<MonthlyDashboard> loadMonthlyDashboard(int year, int month) async {
@@ -947,9 +959,8 @@ class PickedPackFile {
   final Uint8List bytes;
 }
 
-/// Kotlin の PackIndex と同じID（区切りは U+001F）。
+/// Kotlin の PackJourney と同じ問題の ID（区切りは U+001F）。冊子の ID は問題集の ID のまま。
 const _packSep = '\u001F';
-String packBookId(String packId) => 'pack$_packSep$packId';
 String packQuestionId(String packId, String questionId) => 'pack$_packSep$packId$_packSep$questionId';
 bool isPackId(String id) => id.startsWith('pack$_packSep');
 (String, String)? parsePackQuestionId(String id) {
@@ -958,7 +969,24 @@ bool isPackId(String id) => id.startsWith('pack$_packSep');
   return parts.length == 3 ? (parts[1], parts[2]) : null;
 }
 
-class GateRequest {
-  const GateRequest({required this.questionId, required this.appLabel});
-  final String questionId, appLabel;
+/// 取り込んだ問題集（JSON v2）の一覧用の情報。
+class QuestionPackSummary {
+  const QuestionPackSummary({required this.id, required this.title, required this.exam, required this.questionCount, required this.createdAt, this.answerCount = 0, this.correctCount = 0});
+  factory QuestionPackSummary.fromMap(Map<dynamic, dynamic> map) => QuestionPackSummary(
+        id: map['id'] as String? ?? '',
+        title: map['title'] as String? ?? '',
+        exam: map['exam'] as String? ?? '',
+        questionCount: (map['questionCount'] as num?)?.toInt() ?? 0,
+        createdAt: (map['createdAt'] as num?)?.toInt() ?? 0,
+        answerCount: (map['answerCount'] as num?)?.toInt() ?? 0,
+        correctCount: (map['correctCount'] as num?)?.toInt() ?? 0,
+      );
+  final String id, title, exam;
+  final int questionCount, createdAt, answerCount, correctCount;
+}
+
+/// 問題ごとの解答の記録。
+class QuestionStat {
+  const QuestionStat(this.answerCount, this.correctCount);
+  final int answerCount, correctCount;
 }

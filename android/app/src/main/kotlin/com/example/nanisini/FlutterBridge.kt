@@ -169,25 +169,24 @@ class FlutterBridge(
                 "recordReviewAnswer" -> { repository.recordReviewAnswer(call.argument<String>("id").orEmpty(), call.argument<Boolean>("correct") ?: false); result.success(null) }
                 "setReviewFrequency" -> { ReviewFrequency.parse(call.argument<String>("frequency"))?.let(repository::setReviewFrequency); result.success(null) }
                 "pickQuestionPackFile" -> packFilePicker.pick(call.argument<Number>("maxBytes")?.toInt() ?: 0, result)
-                "syncQuestionPacks" -> {
-                    val packs = call.argument<List<Map<String, Any?>>>("packs").orEmpty().map { p ->
-                        PackIndex.Pack(
-                            p["packId"] as String, p["title"] as? String ?: "",
-                            (p["questions"] as? List<*>).orEmpty().map { q ->
-                                val m = q as Map<*, *>
-                                PackIndex.Question(m["id"] as String, m["prompt"] as? String ?: "")
-                            },
-                        )
-                    }
-                    repository.syncPacks(packs); result.success(null)
-                }
-                "getGateRequest" -> result.success(AppDetectionAccessibilityService.current()?.gateRequest())
-                "finishGate" -> {
-                    val action = call.argument<String>("action").orEmpty()
+                "addQuestionPack" -> result.success(
+                    repository.addQuestionPack(
+                        call.argument<String>("title").orEmpty(),
+                        call.argument<String>("exam").orEmpty(),
+                        call.argument<Number>("questionCount")?.toInt() ?: 0,
+                        call.argument<String>("json").orEmpty(),
+                    ),
+                )
+                "getQuestionPackJson" -> result.success(repository.questionPacks.json(call.argument<String>("id").orEmpty()))
+                "deleteQuestionPack" -> result.success(repository.deleteQuestionPack(call.argument<String>("id").orEmpty()))
+                "getQuestionPackStats" -> result.success(
+                    repository.questionPacks.stats(call.argument<String>("id").orEmpty())
+                        .mapValues { (_, v) -> mapOf("answerCount" to v.first, "correctCount" to v.second) },
+                )
+                "recordQuestionPackResults" -> {
+                    repository.recordQuestionPackResults(call.argument<String>("packId").orEmpty(), call.argument<Map<String, String>>("outcomes").orEmpty())
                     result.success(null)
-                    activity.runOnUiThread { (activity as? GateActivity)?.finishWith(action) }
                 }
-                "questionPackDirectory" -> result.success(java.io.File(activity.filesDir, "question_packs").absolutePath)
                 "setJourneyGoal" -> { repository.setJourneyGoal(call.argument<String>("examName").orEmpty(), call.argument<String>("examDate").orEmpty()); result.success(null) }
                 else -> result.notImplemented()
             }
@@ -245,6 +244,7 @@ class FlutterBridge(
             "activityCategories" to activityCategories.map { it.toMap() },
             "questionBooks" to questionBooks.map { it.toMap() },
             "reviewQuestions" to reviewQuestions.map { it.toMap() },
+            "questionPacks" to questionPacks.map { it.toMap() },
             "packBooks" to packBooks.map { it.toMap() },
             "packQuestions" to packQuestions.map { it.toMap() },
             "selectedQuestionBookIds" to selectedQuestionBookIds.toList(),
@@ -303,6 +303,7 @@ class FlutterBridge(
     )
 
     private fun QuestionBookModel.toMap(): Map<String, Any?> = mapOf("id" to id, "title" to title, "createdAt" to createdAt, "updatedAt" to updatedAt)
+    private fun QuestionPackSummaryModel.toMap(): Map<String, Any?> = mapOf("id" to id, "title" to title, "exam" to exam, "questionCount" to questionCount, "createdAt" to createdAt, "answerCount" to answerCount, "correctCount" to correctCount)
 
     private fun Map<String, Any?>.toReviewQuestionModel(): ReviewQuestionModel = ReviewQuestionModel(
         id = this["id"]?.toString().orEmpty(),

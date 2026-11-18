@@ -732,6 +732,26 @@ class OverlayController(
     }
 
     /**
+     * 外部で作った画面（開く前の1問を出す FlutterView、D-Q17）を、戻るボタンを無効にした全画面の
+     * 開始オーバーレイとして表示する。キーボードで画面が隠れないよう ADJUST_RESIZE にする。
+     */
+    fun showHostedStartOverlay(content: View): Boolean {
+        dismissAll()
+        val root = buildFullScreenRoot()
+        root.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val params = fullscreenLayoutParams().apply { softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE }
+        return addWindow(root, params).also { if (it) startOverlay = root else root.removeView(content) }
+    }
+
+    /** [showHostedStartOverlay] の画面を外す。中身のビューを親から外して使い回せるようにする。 */
+    fun dismissHostedStartOverlay(content: View) {
+        // 別のオーバーレイに置き換わった後なら、それは閉じない
+        val host = content.parent as? ViewGroup
+        if (host != null && host === startOverlay) dismissStartOverlay()
+        host?.removeView(content)
+    }
+
+    /**
      * 時間切れ（UI設計 v0.2 C-5、D-011）：達成した／まだ必要（+3／+5／+10分）／脱線した。
      * 延長はこの画面で決め、目的は変えない。時間切れの時に問題は出さない。
      */

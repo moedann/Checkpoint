@@ -2,10 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../bridge.dart';
 import '../journey.dart';
-import '../question_engine/question_engine.dart';
-import '../question_engine/repository.dart';
-import '../question_player/pack_import_screen.dart';
-import '../question_player/pack_practice_screen.dart';
+import 'question_pack_screens.dart';
 import '../review_question_parser.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_ui.dart' show EmptyState;
@@ -27,8 +24,6 @@ class ReviewQuestionsScreen extends StatefulWidget {
 
 class _ReviewQuestionsScreenState extends State<ReviewQuestionsScreen> {
   AppSnapshot? data;
-  /// 取り込んだ問題集（TASK-005）。読めない環境（テストなど）では null のまま。
-  ListedPacks? packs;
   @override
   void initState() {
     super.initState();
@@ -38,96 +33,67 @@ class _ReviewQuestionsScreenState extends State<ReviewQuestionsScreen> {
   Future<void> load() async {
     final value = await widget.bridge.loadSnapshot();
     if (mounted) setState(() => data = value);
-    await loadPacks();
   }
 
-  Future<void> loadPacks() async {
-    try {
-      final listed = await (await openPackRepository(widget.bridge)).list();
-      if (mounted) setState(() => packs = listed);
-      // 旅の道・開く前の出題のため、Kotlin の索引をファイルとそろえる（D-048）
-      await widget.bridge.syncQuestionPacks(packIndexOf(listed.packs));
-      final value = await widget.bridge.loadSnapshot();
-      if (mounted) setState(() => data = value);
-    } catch (_) {
-      // 取り込みの置き場が使えない時は一覧を出さない
-    }
+  /// 自分の AI で問題集を作る：プロンプトをコピー → AI → 出てきた JSON を取り込む（D-Q10）。
+  Future<void> openPackPrompt() async {
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => QuestionPackPromptScreen(bridge: widget.bridge)));
+    await load();
   }
 
-  Future<void> importPack() async {
-    final saved = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (_) => PackImportScreen(
-          repository: () => openPackRepository(widget.bridge),
-          pickFile: widget.bridge.pickQuestionPackFile,
-        ),
-      ),
-    );
-    if (saved != null) await loadPacks();
+  Future<void> openPackImport() async {
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => QuestionPackImportScreen(bridge: widget.bridge)));
+    await load();
   }
 
-  Future<void> deletePack(QuestionPack pack) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: const Text('問題集を削除しますか？'),
-        content: Text('「${pack.title}」をこの端末から削除します。元に戻せません。'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('やめる')),
-          TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('削除する')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    try {
-      await (await openPackRepository(widget.bridge)).delete(pack.packId);
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('削除できませんでした')));
-    }
-    await loadPacks();
-  }
-
-  Widget _importedPacks(BuildContext context) {
-    final listed = packs;
-    if (listed == null || (listed.packs.isEmpty && listed.unreadable == 0)) return const SizedBox.shrink();
+  /// AI で作った問題集（JSON v2）。旅の道に数える（D-048）。
+  Widget _questionPacks(BuildContext context, AppSnapshot d) {
+    final progress = JourneyProgress.from(d);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 20),
-        Text('取り込んだ問題集', style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: 8),
-        for (final p in listed.packs) ...[
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Expanded(child: Text('AIで作った問題集', style: Theme.of(context).textTheme.titleSmall)),
+            TextButton(key: const ValueKey('pack_import'), onPressed: openPackImport, child: const Text('取り込む')),
+          ],
+        ),
+        const SizedBox(height: 4),
+        if (d.questionPacks.isEmpty)
           JourneyCard(
             padding: EdgeInsets.zero,
             child: ListTile(
-              key: ValueKey('pack_${p.packId}'),
-              title: Text(p.title),
+              key: const ValueKey('pack_prompt'),
+              title: const Text('自分のAIで問題集を作る'),
+              subtitle: const Text('プロンプトをコピーしてAIに貼り、出てきたJSONを取り込みます'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: openPackPrompt,
+            ),
+          ),
+        for (final pack in d.questionPacks) ...[
+          JourneyCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              key: ValueKey('pack_${pack.id}'),
+              title: Text(pack.title),
               subtitle: Text(() {
-                final b = data == null ? null : JourneyProgress.from(data!).bookOf(packBookId(p.packId));
-                return b == null
-                    ? '${p.questions.length}問・${p.data['authorName']}'
-                    : '理解できた ${b.understood} ・ 取り組んだ ${b.attempted} ／ ${b.total}問';
+                final b = progress.bookOf(pack.id);
+                final head = [if (pack.exam.isNotEmpty) pack.exam, '${pack.questionCount}問'].join('・');
+                return b == null ? head : '$head・理解できた ${b.understood} ／ 取り組んだ ${b.attempted}';
               }()),
-              trailing: IconButton(
-                tooltip: '削除',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () => deletePack(p),
-              ),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => PackPracticeScreen(
-                    load: () async => p,
-                    onAnswered: (q, answer, result) =>
-                        widget.bridge.recordReviewAnswer(packQuestionId(p.packId, q.id), countsAsUnderstood(answer, result)),
-                  ),
-                ),
-              ).then((_) => load()),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => QuestionPackDetailScreen(bridge: widget.bridge, summary: pack)));
+                await load();
+              },
             ),
           ),
           const SizedBox(height: 8),
         ],
-        if (listed.unreadable > 0) Caption('読めなかったファイルが${listed.unreadable}件あります。'),
-        const Caption('取り込んだ問題集も旅の道に数えます。正解か、自己採点で「できた」なら理解できたです。'),
+        if (d.questionPacks.isNotEmpty)
+          TextButton(key: const ValueKey('pack_prompt_more'), onPressed: openPackPrompt, child: const Text('自分のAIでもう1冊作る')),
+        const Caption('AIで作った問題集も旅の道に数えます。正解なら理解できたです。'),
       ],
     );
   }
@@ -168,20 +134,7 @@ class _ReviewQuestionsScreenState extends State<ReviewQuestionsScreen> {
             ],
             const SizedBox(height: 4),
             const Caption('数字はステージ。20問ごとに1つ進みます。'),
-            const SizedBox(height: 20),
-            JourneyCard(
-              padding: EdgeInsets.zero,
-              child: ListTile(
-                key: const ValueKey('open_sample_pack'),
-                title: const Text('答え方の見本を解く'),
-                subtitle: const Text('選ぶ・入力・表・並べ替え・分類・穴埋め・自己採点の10問'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const PackPracticeScreen(load: loadSamplePack)),
-                ),
-              ),
-            ),
-            _importedPacks(context),
+            _questionPacks(context, d),
           ],
         ),
       ),
@@ -239,8 +192,9 @@ class _ReviewQuestionsScreenState extends State<ReviewQuestionsScreen> {
     await showModalBottomSheet<void>(context: context,builder:(sheet)=>SafeArea(child:Padding(padding:const EdgeInsets.fromLTRB(16,0,16,16),child:Column(mainAxisSize:MainAxisSize.min,children:[
       ListTile(leading:const Icon(Icons.create_new_folder_outlined),title:const Text('新しい冊子'),onTap:(){Navigator.pop(sheet);addBook();}),
       ListTile(leading:const Icon(Icons.playlist_add_rounded),title:const Text('問題を一括登録'),enabled:d.questionBooks.isNotEmpty,onTap:(){Navigator.pop(sheet);Navigator.push(context,MaterialPageRoute(builder:(_)=>ReviewQuestionBulkScreen(bridge:widget.bridge,books:d.questionBooks)));}),
-      ListTile(leading:const Icon(Icons.auto_awesome_outlined),title:const Text('AIで問題を作る'),onTap:(){Navigator.pop(sheet);Navigator.push(context,MaterialPageRoute(builder:(_)=>AiQuestionPromptScreen(bridge:widget.bridge)));}),
-      ListTile(key:const ValueKey('add_import_pack'),leading:const Icon(Icons.file_open_outlined),title:const Text('問題集ファイルを取り込む'),subtitle:const Text('選ぶ・入力・表など6つの答え方（.cpq.json）'),onTap:(){Navigator.pop(sheet);importPack();}),
+      ListTile(leading:const Icon(Icons.auto_awesome_outlined),title:const Text('AIで問と答えの問題を作る（旧形式）'),onTap:(){Navigator.pop(sheet);Navigator.push(context,MaterialPageRoute(builder:(_)=>AiQuestionPromptScreen(bridge:widget.bridge)));}),
+      ListTile(key:const ValueKey('add_pack_prompt'),leading:const Icon(Icons.auto_awesome_outlined),title:const Text('自分のAIで問題集を作る'),subtitle:const Text('プロンプトをコピーしてAIに貼る（選ぶ・入力・表・並べ替えなど）'),onTap:(){Navigator.pop(sheet);openPackPrompt();}),
+      ListTile(key:const ValueKey('add_pack_import'),leading:const Icon(Icons.file_open_outlined),title:const Text('AIで作った問題集を取り込む'),subtitle:const Text('JSON を貼り付けるか、ファイルを選ぶ'),onTap:(){Navigator.pop(sheet);openPackImport();}),
     ]))));
     await load();
   }

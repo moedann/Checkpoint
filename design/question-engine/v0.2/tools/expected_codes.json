@@ -1,0 +1,168 @@
+{
+  "examples/broken/01-wrapped-trailing-comma.txt": {
+    "errors": [],
+    "warnings": [],
+    "fixes": 2,
+    "truncated": false
+  },
+  "examples/broken/02-truncated.txt": {
+    "errors": [
+      "E-PARSE-02"
+    ],
+    "warnings": [],
+    "fixes": 0,
+    "truncated": true
+  },
+  "examples/broken/03-smart-quotes.txt": {
+    "errors": [
+      "E-PARSE-01"
+    ],
+    "warnings": [],
+    "fixes": 0,
+    "truncated": false
+  },
+  "examples/broken/04-semantic-errors.json": {
+    "errors": [
+      "E-FMT-02",
+      "E-COUNT-03",
+      "E-ANS-01",
+      "E-KEY-01",
+      "E-REQ-01",
+      "E-ANS-05",
+      "E-TYPE-02",
+      "E-REF-01",
+      "E-TYPE-07",
+      "E-DUP-01",
+      "E-ANS-06"
+    ],
+    "warnings": [
+      "W-LABEL-01",
+      "W-LABEL-01",
+      "W-LABEL-01",
+      "W-ALL-01"
+    ],
+    "fixes": 0,
+    "truncated": false
+  },
+  "examples/broken/05-more-codes.json": {
+    "errors": [
+      "E-KEY-01",
+      "E-FMT-01",
+      "E-TYPE-01",
+      "E-DUP-01",
+      "E-COUNT-01",
+      "E-ID-01",
+      "E-TYPE-05",
+      "E-TYPE-04",
+      "E-DUP-02",
+      "E-ANS-02",
+      "E-SHAPE-01",
+      "E-RANGE-01",
+      "E-COUNT-01",
+      "E-TYPE-01",
+      "E-TYPE-06",
+      "E-SHAPE-03",
+      "E-REF-02",
+      "E-SHAPE-02",
+      "E-COUNT-02",
+      "E-SHAPE-04",
+      "E-SHAPE-04",
+      "E-DUP-02",
+      "E-DUP-02",
+      "E-ID-01",
+      "E-COUNT-01",
+      "E-TYPE-01"
+    ],
+    "warnings": [
+      "W-REF-03",
+      "W-LABEL-02",
+      "W-LABEL-02",
+      "W-LABEL-01",
+      "W-UNUSED-01"
+    ],
+    "fixes": 0,
+    "truncated": false
+  },
+  "examples/broken/06-no-json.txt": {
+    "errors": [
+      "E-PARSE-00"
+    ],
+    "warnings": [],
+    "fixes": 0,
+    "truncated": false
+  },
+  "examples/broken/07-comment-and-leak.txt": {
+    "errors": [
+      "E-PARSE-01"
+    ],
+    "warnings": [],
+    "fixes": 0,
+    "truncated": false
+  },
+  "examples/broken/08-warnings-only.json": {
+    "errors": [],
+    "warnings": [
+      "W-ANS-04",
+      "W-LEAK-01",
+      "W-ANS-03",
+      "W-LABEL-02",
+      "W-LABEL-02",
+      "W-LEAK-01",
+      "W-FILL-01"
+    ],
+    "fixes": 0,
+    "truncated": false
+  },
+  "examples/sample-all-types.cpq.json": {
+    "errors": [],
+    "warnings": [],
+    "fixes": 0,
+    "truncated": false
+  },
+  "trials/outputs/A-boki.haiku.txt": {
+    "errors": [],
+    "warnings": [],
+    "fixes": 0,
+    "truncated": false
+  },
+  "trials/outputs/B-itpass.haiku.txt": {
+    "errors": [],
+    "warnings": [],
+    "fixes": 0,
+    "truncated": false
+  },
+  "trials/outputs/C-eiken.haiku.txt": {
+    "errors": [],
+    "warnings": [],
+    "fixes": 0,
+    "truncated": false
+  },
+  "trials/outputs/D-all.haiku.r2a.txt": {
+    "errors": [],
+    "warnings": [],
+    "fixes": 0,
+    "truncated": false
+  },
+  "trials/outputs/D-all.haiku.r2b.txt": {
+    "errors": [],
+    "warnings": [],
+    "fixes": 0,
+    "truncated": false
+  },
+  "trials/outputs/D-all.haiku.txt": {
+    "errors": [],
+    "warnings": [
+      "W-LEAK-02"
+    ],
+    "fixes": 0,
+    "truncated": false
+  },
+  "trials/outputs/F-fixloop.haiku.txt": {
+    "errors": [],
+    "warnings": [
+      "W-REF-03"
+    ],
+    "fixes": 0,
+    "truncated": false
+  }
+}

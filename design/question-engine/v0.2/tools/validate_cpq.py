@@ -28,7 +28,7 @@ TYPE_KEYS = {
 }
 ID_RE = re.compile(r"^[A-Za-z0-9_\-぀-ヿ一-鿿]{1,40}$")
 BLANK_RE = re.compile(r"\[\[(.*?)\]\]")
-LABEL_PREFIX_RE = re.compile(r"^\s*([ア-ンA-Za-z]|[①-⑳]|\d{1,2}|\(\w\)|（\w）)\s*[\.．、:：)）]")
+LABEL_PREFIX_RE = re.compile(r"^\s*([①-⑳]|([ア-ンA-Za-z]|\d{1,2}|\(\w\)|（\w）)\s*[\.．、:：)）])")
 PASSAGE_WORDS = re.compile(r"本文|上の文|次の文章|長文|according to the (passage|text|story|article)|in the (passage|text|story|article)", re.I)
 ALL_OF_ABOVE = ["上記のすべて", "上記すべて", "以上すべて", "すべて正しい", "どれも正しくない", "上記のいずれでもない", "all of the above", "none of the above"]
 

@@ -1,0 +1,9 @@
+{
+  "format": "checkpoint-question-pack",
+  "version": 2,
+  "title": "t",
+  "exam": "t",
+  "questionCount": 1,
+  // コメント
+  "questions": []
+}

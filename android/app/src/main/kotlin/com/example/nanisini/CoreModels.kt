@@ -102,7 +102,9 @@ data class AppStateSnapshot(
     val studyLog: List<StudyAnswerEntry> = emptyList(),
     /** 時間切れで［戻る］を選んだ時刻（旅の記録の「戻ると選んだ」）。 */
     val returnedAt: List<Long> = emptyList(),
-    /** 取り込んだ問題集を冊子・問題の形にしたもの（TASK-006、D-048）。旧形式とは別の一覧。 */
+    /** 取り込んだ問題集（JSON v2）の一覧。 */
+    val questionPacks: List<QuestionPackSummaryModel> = emptyList(),
+    /** 取り込んだ問題集を冊子・問題の形にしたもの（旅の道、D-048）。旧形式とは別の一覧。 */
     val packBooks: List<QuestionBookModel> = emptyList(),
     val packQuestions: List<ReviewQuestionModel> = emptyList(),
 )

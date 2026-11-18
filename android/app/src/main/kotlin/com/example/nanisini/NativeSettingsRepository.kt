@@ -8,6 +8,8 @@ import java.util.UUID
 class NativeSettingsRepository(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    /** 取り込んだ問題集（JSON v2、D-Q10〜D-Q18）。 */
+    val questionPacks = QuestionPackStore(appContext)
 
     init {
         recordVersionInfo()
@@ -43,7 +45,8 @@ class NativeSettingsRepository(context: Context) {
             journey = getJourneyGoal(),
             studyLog = getStudyLog(),
             returnedAt = getReturnLog(),
-            packBooks = PackIndex.books(getPacks()),
+            questionPacks = questionPacks.list(),
+            packBooks = PackJourney.books(questionPacks.list()),
             packQuestions = getPackQuestions(),
         )
     }
@@ -80,6 +83,7 @@ class NativeSettingsRepository(context: Context) {
 
     fun clearAllSettings() {
         prefs.edit().clear().apply()
+        questionPacks.clear()
         recordVersionInfo()
         seedQuestionBooksIfNeeded()
     }
@@ -358,7 +362,7 @@ class NativeSettingsRepository(context: Context) {
     }
 
     fun recordReviewAnswer(id: String, correct: Boolean) {
-        if (PackIndex.isPackId(id)) { recordPackAnswer(id, correct); return }
+        PackJourney.parse(id)?.let { (packId, qid) -> recordQuestionPackResults(packId, mapOf(qid to if (correct) "correct" else "incorrect")); return }
         val items = getReviewQuestions().toMutableList()
         val index = items.indexOfFirst { it.id == id }
         if (index < 0) return
@@ -370,38 +374,38 @@ class NativeSettingsRepository(context: Context) {
         prefs.edit().putString(KEY_STUDY_LOG, StudyLog.encode(log)).apply()
     }
 
-    // ---- 取り込んだ問題集（TASK-006、D-048） ----
+    // ---- 取り込んだ問題集（JSON v2）と旅の道（D-048） ----
 
-    fun getPacks(): List<PackIndex.Pack> = PackIndex.decodePacks(prefs.getString(KEY_PACK_INDEX, null))
-    private fun getPackResults(): Map<String, Boolean> = PackIndex.decodeResults(prefs.getString(KEY_PACK_RESULTS, null))
-    fun getPackQuestions(): List<ReviewQuestionModel> = PackIndex.questions(getPacks(), getPackResults())
+    /** 旅の道・ホームの1問に出す、取り込んだ問題集の問題（ID は PackJourney 形式）。 */
+    fun getPackQuestions(): List<ReviewQuestionModel> = PackJourney.questions(questionPacks.questionTexts(), questionPacks::lastCorrect)
 
-    /**
-     * Flutter 側の問題集ファイルと索引をそろえる。新しく増えた問題集は「使用する」に入れる。
-     * もうない問題の結果は捨てる。
-     */
-    fun syncPacks(packs: List<PackIndex.Pack>) {
-        val before = getPacks().map { it.packId }.toSet()
-        val explicitSelection = prefs.getStringSet(KEY_SELECTED_BOOK_IDS, null) != null
+    /** 問題集を保存し、出題対象（使用する問題冊子）に加える。 */
+    fun addQuestionPack(title: String, exam: String, questionCount: Int, json: String): String? {
+        val before = getSelectedQuestionBookIds()
+        val id = questionPacks.add(title, exam, questionCount, json) ?: return null
+        setSelectedQuestionBookIds(before + id)
+        return id
+    }
+
+    fun deleteQuestionPack(id: String): Boolean {
         val selected = getSelectedQuestionBookIds()
-        prefs.edit()
-            .putString(KEY_PACK_INDEX, PackIndex.encodePacks(packs))
-            .putString(KEY_PACK_RESULTS, PackIndex.encodeResults(PackIndex.pruneResults(getPackResults(), packs)))
-            .apply()
-        if (explicitSelection) {
-            val added = packs.filter { it.packId !in before }.map { PackIndex.bookId(it.packId) }
-            setSelectedQuestionBookIds(selected + added)
-        }
+        if (!questionPacks.delete(id)) return false
+        setSelectedQuestionBookIds(selected - id)
+        return true
     }
 
-    private fun recordPackAnswer(id: String, understood: Boolean) {
-        if (getPackQuestions().none { it.id == id }) return
+    /** 解答の結果を記録する（outcome は correct／partial／incorrect）。旅の記録にも残す（理解できた＝正解だけ）。 */
+    fun recordQuestionPackResults(packId: String, outcomes: Map<String, String>) {
+        if (questionPacks.ids().none { it == packId } || outcomes.isEmpty()) return
+        questionPacks.record(packId, outcomes)
         val now = System.currentTimeMillis()
-        prefs.edit()
-            .putString(KEY_PACK_RESULTS, PackIndex.encodeResults(getPackResults() + (id to understood)))
-            .putString(KEY_STUDY_LOG, StudyLog.encode(StudyLog.append(getStudyLog(), StudyAnswerEntry(now, id, understood))))
-            .apply()
+        var log = getStudyLog()
+        outcomes.forEach { (qid, outcome) -> log = StudyLog.append(log, StudyAnswerEntry(now, PackJourney.questionId(packId, qid), outcome == "correct")) }
+        prefs.edit().putString(KEY_STUDY_LOG, StudyLog.encode(log)).apply()
     }
+
+    /** 出題対象の問題集の出題単位。 */
+    fun getEligiblePackUnits(): List<PackUnitRef> = questionPacks.units(getSelectedQuestionBookIds())
 
     fun recordReturnChosen(now: Long = System.currentTimeMillis()) {
         prefs.edit().putString(KEY_RETURN_LOG, TimestampLog.encode(TimestampLog.append(getReturnLog(), now))).apply()
@@ -439,13 +443,14 @@ class NativeSettingsRepository(context: Context) {
     fun addQuestionBook(title: String): QuestionBookModel? { val clean = title.trim(); if (clean.isBlank()) return null; val now = System.currentTimeMillis(); return QuestionBookModel(UUID.randomUUID().toString(), clean, now, now).also { writeQuestionBooks(getQuestionBooks() + it) } }
     fun updateQuestionBook(id: String, title: String): Boolean { val clean = title.trim(); val books = getQuestionBooks().toMutableList(); val i = books.indexOfFirst { it.id == id }; if (i < 0 || clean.isBlank()) return false; books[i] = books[i].copy(title = clean, updatedAt = System.currentTimeMillis()); writeQuestionBooks(books); return true }
     fun deleteQuestionBook(id: String): Boolean { val books = getQuestionBooks().toMutableList(); if (!books.removeAll { it.id == id }) return false; writeQuestionBooks(books); writeReviewQuestions(getReviewQuestions().filterNot { it.bookId == id }); setSelectedQuestionBookIds(getSelectedQuestionBookIds() - id); return true }
-    private fun allBookIds(): Set<String> = getQuestionBooks().map { it.id }.toSet() + getPacks().map { PackIndex.bookId(it.packId) }
+    // 選択は問題冊子（文字問題）と問題集（JSON v2）の両方の ID を持つ
+    private fun allBookIds(): Set<String> = getQuestionBooks().map { it.id }.toSet() + questionPacks.ids()
     fun getSelectedQuestionBookIds(): Set<String> = prefs.getStringSet(KEY_SELECTED_BOOK_IDS, null)?.toSet()?.intersect(allBookIds()) ?: allBookIds()
     fun setSelectedQuestionBookIds(ids: Set<String>) { prefs.edit().putStringSet(KEY_SELECTED_BOOK_IDS, ids.intersect(allBookIds())).apply() }
     fun getReviewQuestionCount(): Int = prefs.getInt(KEY_REVIEW_COUNT, 1).takeIf { it in setOf(1,2,3,5) } ?: 1
     fun setReviewQuestionCount(count: Int) { if (count in setOf(1,2,3,5)) prefs.edit().putInt(KEY_REVIEW_COUNT, count).apply() }
-    /** 開く前に出せる問題。取り込んだ問題集の問題も入る（ID が PackIndex 形式のものは Flutter の画面で解く）。 */
-    fun getEligibleReviewQuestions(): List<ReviewQuestionModel> { val ids = getSelectedQuestionBookIds(); return (getReviewQuestions() + getPackQuestions()).filter { it.isEnabled && it.bookId in ids } }
+    /** 開く前に出せる文字問題（旧形式）。取り込んだ問題集は [getEligiblePackUnits]。 */
+    fun getEligibleReviewQuestions(): List<ReviewQuestionModel> { val ids = getSelectedQuestionBookIds(); return getReviewQuestions().filter { it.isEnabled && it.bookId in ids } }
 
     private fun seedQuestionBooksIfNeeded() {
         val now = System.currentTimeMillis()
@@ -604,8 +609,6 @@ class NativeSettingsRepository(context: Context) {
         private const val KEY_INITIAL_QUESTIONS_V2 = "initial_questions_v2"
         private const val KEY_QUESTION_BOOKS = "question_books"
         private const val KEY_SELECTED_BOOK_IDS = "selected_question_book_ids"
-        private const val KEY_PACK_INDEX = "question_pack_index_v1"
-        private const val KEY_PACK_RESULTS = "question_pack_results_v1"
         private const val KEY_REVIEW_COUNT = "review_question_count"
         private const val KEY_CHECKPOINT_ENABLED = "checkpoint_enabled"
         private const val KEY_REVIEW_CAPTCHA_ENABLED = "review_captcha_enabled"

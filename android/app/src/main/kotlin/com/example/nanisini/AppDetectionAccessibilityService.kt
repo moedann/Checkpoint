@@ -23,20 +23,18 @@ class AppDetectionAccessibilityService : AccessibilityService() {
     private lateinit var audioFocusController: ModalAudioFocusController
     private lateinit var scheduler: DeadlineScheduler
     private lateinit var timerNotifications: TimerNotificationController
-    private val reviewQuestionSelector = ReviewQuestionSelector()
+    private val gateQuestionSelector = GateQuestionSelector()
+    /** 取り込んだ問題集（JSON v2）の1問をオーバーレイ内の Flutter で出す（D-Q17）。 */
+    private lateinit var flutterGate: FlutterQuestionGate
     private val coordinator = OverlayCoordinator()
     private val handler = Handler(Looper.getMainLooper())
     private var safeToShow = true
     private var startProcessing = false
     private var returnOverlaySession: ActiveSession? = null
     private var overlayBackSystemUiGraceUntil = 0L
-    private var lastReviewQuestionId: String? = null
     private var runningCheckSystemUiGraceUntil = 0L
     /** 開く前の1問を出し終えた下書きセッション。画面を出し直しても同じ回にもう一度出さない。 */
     private val questionHandledDrafts = hashSetOf<String>()
-    /** 開く前の1問を全画面（GateActivity）で解いている間の要求（TASK-006、D-049）。 */
-    private data class GateRequest(val draftSessionId: String, val packageName: String, val questionId: String, val appLabel: String)
-    private var pendingGate: GateRequest? = null
     /** 切替の確認（C-4）で［別の目的で使う］を選んだ下書き。もう確認を出さない。 */
     private val switchHandledDrafts = hashSetOf<String>()
 
@@ -63,6 +61,9 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             // arrive just after our overlay consumes Back and must not suspend/rebuild it.
             overlayBackSystemUiGraceUntil = SystemElapsedClock.now() + 1_000L
         }
+        flutterGate = FlutterQuestionGate(applicationContext, overlayController)
+        // 問題集があるときだけ、最初の1問で待たせないよう Flutter を先に起動しておく
+        handler.postDelayed({ if (repository.questionPacks.ids().isNotEmpty()) flutterGate.prewarm() }, 2_000L)
         timerNotifications = TimerNotificationController(applicationContext)
         sessionManager = SessionManager(SystemElapsedClock)
         restoreSessions()
@@ -109,7 +110,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             }
         }
         if (::overlayController.isInitialized && coordinator.currentModal == ModalOverlay.NONE) {
-            overlayController.dismissAll()
+            dismissAllOverlays()
         }
         if (::scheduler.isInitialized) scheduler.schedule()
     }
@@ -123,7 +124,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             persistSessions()
         }
         if (::debouncer.isInitialized) debouncer.clear()
-        if (::overlayController.isInitialized) overlayController.dismissAll()
+        dismissAllOverlays()
         if (::audioFocusController.isInitialized) audioFocusController.release()
         // The in-memory sessions cease to be authoritative when the service dies.
         if (::timerNotifications.isInitialized) timerNotifications.cancelAll()
@@ -176,6 +177,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             // 開く前の画面（1問・目的と時間）を、ホーム画面やほかのアプリの上に残さない。下書きは残し、次に開いた時に続きから出す
             if (coordinator.currentModal == ModalOverlay.START && overlayController.isStartOverlayShowing()) {
                 flowLog { "leave start overlay for $packageName (${exclusion.reason})" }
+                if (::flutterGate.isInitialized) flutterGate.cancelCurrent()
                 overlayController.hideStartOverlay()
                 audioFocusController.release()
                 coordinator.presentationFailed()
@@ -281,68 +283,63 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             sessionManager.continuationCandidate(session.packageName)?.let { showSwitch(session, it, draftSessionId); return }
         }
         val now = System.currentTimeMillis()
-        val question = if (draftSessionId !in questionHandledDrafts &&
+        val item = if (draftSessionId !in questionHandledDrafts &&
             repository.getReviewFrequency().shouldAsk(repository.getLastQuestionAskedAt(), now)
-        ) nextReviewQuestion() else null
-        flowLog { "showStart draft=$draftSessionId question=${question?.id != null} handled=${draftSessionId in questionHandledDrafts}" }
-        if (question == null) { showPurposeStart(session, draftSessionId); return }
+        ) nextGateItem() else null
+        flowLog { "showStart draft=$draftSessionId item=${item?.javaClass?.simpleName} handled=${draftSessionId in questionHandledDrafts}" }
+        if (item == null) { showPurposeStart(session, draftSessionId); return }
         repository.markQuestionAsked(now)
         questionHandledDrafts += draftSessionId
-        if (PackIndex.isPackId(question.id)) {
-            // 取り込んだ問題集の問題は Flutter の全画面で解く。開けなければ目的と時間へ
-            if (!openGate(session, question, draftSessionId)) showPurposeStart(session, draftSessionId)
-            return
-        }
         fun leaveWithoutOpening() {
             forgetDraft(draftSessionId)
             sessionManager.closeSession(session.packageName)?.let { timerNotifications.cancel(it.sessionId) }
             goHome()
             showPlan(coordinator.modalResolved(draftSessionId))
         }
-        val shown = overlayController.showQuestionFirstOverlay(
-            appInfoResolver.resolve(session.packageName),
-            question,
-            repository::recordReviewAnswer,
-            onStudy = { leaveWithoutOpening() },
-            onUse = { showPurposeStart(session, draftSessionId) },
-            onSkip = { leaveWithoutOpening() },
-        )
+        fun afterQuestion(action: String) = when (action) {
+            "study", "skip" -> leaveWithoutOpening()
+            else -> showPurposeStart(session, draftSessionId)
+        }
+        val appInfo = appInfoResolver.resolve(session.packageName)
+        val shown = when (item) {
+            is GateItem.Legacy -> overlayController.showQuestionFirstOverlay(
+                appInfo,
+                item.question,
+                repository::recordReviewAnswer,
+                onStudy = { afterQuestion("study") },
+                onUse = { afterQuestion("use") },
+                onSkip = { afterQuestion("skip") },
+            )
+            is GateItem.Pack -> showPackQuestion(appInfo, item.unit) { action -> afterQuestion(action) }
+        }
         if (!shown) { questionHandledDrafts -= draftSessionId; showPurposeStart(session, draftSessionId) }
     }
 
-    private fun openGate(session: ActiveSession, question: ReviewQuestionModel, draftSessionId: String): Boolean {
-        pendingGate = GateRequest(draftSessionId, session.packageName, question.id, appInfoResolver.resolve(session.packageName).label)
-        overlayController.hideStartOverlay()
-        val started = runCatching { startActivity(GateActivity.intent(this)) }.isSuccess
-        if (!started) pendingGate = null
-        return started
-    }
-
-    /** GateActivity（Flutter）が読む要求。 */
-    fun gateRequest(): Map<String, Any?>? = pendingGate?.let { mapOf("questionId" to it.questionId, "appLabel" to it.appLabel) }
+    /** 開く前に出す1つ（文字問題か、取り込んだ問題集の出題単位）。1問だけ（D-039）。 */
+    private fun nextGateItem(): GateItem? =
+        gateQuestionSelector.select(repository.getEligibleReviewQuestions(), repository.getEligiblePackUnits(), 1).firstOrNull()
 
     /**
-     * 全画面の1問が終わった時（D-049）。
-     * - use／選ばずに閉じた：対象アプリへ戻り、目的と時間の画面を出す（前面が対象アプリの時だけ）。
-     * - study／skip：下書きを閉じて HOME（D-040 と同じ）。
+     * 取り込んだ問題集の出題単位を、オーバーレイ内の Flutter で出す（D-Q17）。
+     * 1問 → 答え合わせ → このあとは？（勉強を続ける／使う／今は開かない）。
+     * 読み込めない・表示できない時は止めずに目的と時間へ進む（false を返す、または use で終える）。
      */
-    fun onGateFinished(action: String) {
-        val gate = pendingGate ?: return
-        pendingGate = null
-        when (action) {
-            "study", "skip" -> {
-                forgetDraft(gate.draftSessionId)
-                sessionManager.closeSession(gate.packageName)?.let { timerNotifications.cancel(it.sessionId) }
-                goHome()
-                showPlan(coordinator.modalResolved(gate.draftSessionId))
-            }
-            else -> handler.postDelayed({
-                val draft = sessionManager.sessionFor(gate.packageName)
-                if (draft?.sessionId == gate.draftSessionId && draft.timerState == TimerState.INPUT_REQUIRED &&
-                    sessionManager.foregroundPackage() == gate.packageName && !overlayController.isStartOverlayShowing()
-                ) showPlan(coordinator.startRequested(gate.draftSessionId))
-            }, 400L)
-        }
+    private fun showPackQuestion(appInfo: AppDisplayInfo, unit: PackUnitRef, onDone: (String) -> Unit): Boolean {
+        val payload = repository.questionPacks.unitPayload(unit) ?: return false
+        return flutterGate.show(
+            payload = payload,
+            purposeText = "",
+            appLabel = appInfo.label,
+            finishLabel = "このあとを選ぶ",
+            onResults = { packId, outcomes -> repository.recordQuestionPackResults(packId, outcomes) },
+            onDone = onDone,
+            onError = { reason -> flowLog { "pack question failed: $reason" }; onDone("use") },
+        )
+    }
+
+    private fun dismissAllOverlays() {
+        if (::flutterGate.isInitialized) flutterGate.cancelCurrent()
+        if (::overlayController.isInitialized) overlayController.dismissAll()
     }
 
     /**
@@ -428,11 +425,6 @@ class AppDetectionAccessibilityService : AccessibilityService() {
         if (!shown) { forgetDraft(draftSessionId); sessionManager.closeSession(session.packageName); showPlan(coordinator.modalResolved(draftSessionId)) }
     }
 
-    private fun nextReviewQuestion(): ReviewQuestionModel? =
-        reviewQuestionSelector.select(repository.getEligibleReviewQuestions(), lastReviewQuestionId)?.also {
-            lastReviewQuestionId = it.id
-        }
-
     /** 目的と時間が決まったらセッションを始める。問題は開く前（showStart）だけで出す。 */
     private fun startSessionFromDraft(draft: SessionDraft, draftSessionId: String) {
         val active = sessionManager.startSession(draft)
@@ -494,7 +486,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
         fun done(openApp: Boolean) {
             returnOverlaySession = null
             sessionManager.clearReturnPoint()
-            overlayController.dismissAll()
+            dismissAllOverlays()
             coordinator.removeSession(sessionId)
             goHome()
             if (openApp) {
@@ -538,7 +530,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             },
             onClose = {
                 val wasForeground = sessionManager.foregroundPackage() == session.packageName
-                overlayController.dismissAll()
+                dismissAllOverlays()
                 val closed = sessionManager.closeSession(session.packageName) ?: session
                 timerNotifications.cancel(closed.sessionId)
                 syncTimerNotifications()
@@ -633,7 +625,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
         if (::timerNotifications.isInitialized) syncTimerNotifications()
         coordinator.suspendForSafety()
         audioFocusController.release()
-        overlayController.dismissAll()
+        dismissAllOverlays()
     }
     private fun leaveSafetyState() {
         val state = systemStateResolver.snapshot()

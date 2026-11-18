@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../bridge.dart';
 import '../journey.dart';
-import '../question_engine/question_engine.dart';
-import '../question_player/pack_import_screen.dart' show openPackRepository;
-import '../question_player/pack_practice_screen.dart' show countsAsUnderstood;
-import '../question_player/question_player.dart';
+import 'dart:convert';
+
+import '../question_pack/grading.dart';
+import '../question_pack/model.dart';
+import '../question_pack/player.dart';
 import '../theme/app_theme.dart';
 import '../widgets/journey_art.dart';
 import '../widgets/journey_ui.dart';
@@ -64,9 +65,19 @@ class _QuizScreenState extends State<QuizScreen> {
     if (mounted) setState(() => phase = _Phase.result);
   }
 
-  /// 取り込んだ問題集の問題（6方式、D-048）。答え合わせはプレイヤーが出すので、記録したら次へ（節目なら節目）。
-  Future<void> _packReviewed(ReviewQuestion question, QuestionAnswer a, GradeResult r) async {
-    await _record(question, countsAsUnderstood(a, r));
+  /// AI で作った問題集の問題（JSON v2、D-048）。答え合わせはプレイヤーが出すので、記録したら次へ（節目なら節目）。
+  /// 本文を共有する問題はまとめて出し、全問の結果を記録する。道に数えるのは選んだ問題が正解だったか。
+  Future<void> _packReviewed(ReviewQuestion question, List<AnsweredQuestion> answered) async {
+    final ids = parsePackQuestionId(question.id);
+    if (ids != null) {
+      try {
+        await widget.bridge.recordQuestionPackResults(ids.$1, {for (final a in answered) a.question.id: a.result.outcome.wire});
+      } catch (_) {
+        // 記録できなくても先へ進める
+      }
+    }
+    final mine = answered.where((a) => a.question.id == ids?.$2).firstOrNull;
+    await _record(question, mine?.result.outcome.wire == 'correct', alreadyRecorded: true);
     if (!mounted) return;
     if (reached != null) {
       setState(() => phase = _Phase.milestone);
@@ -75,19 +86,19 @@ class _QuizScreenState extends State<QuizScreen> {
     }
   }
 
-  final _packQuestions = <String, Future<Question?>>{};
-  Future<Question?> _packQuestion(ReviewQuestion question) => _packQuestions.putIfAbsent(question.id, () async {
+  final _packUnits = <String, Future<QuestionUnit?>>{};
+  Future<QuestionUnit?> _packUnit(ReviewQuestion question) => _packUnits.putIfAbsent(question.id, () async {
     final ids = parsePackQuestionId(question.id);
     if (ids == null) return null;
-    final pack = await (await openPackRepository(widget.bridge)).load(ids.$1);
-    return pack?.questions.where((x) => x.id == ids.$2).firstOrNull;
+    final pack = QuestionPack.fromJson((jsonDecode(await widget.bridge.getQuestionPackJson(ids.$1)) as Map).cast<String, dynamic>());
+    return pack.units.where((u) => u.questions.any((q) => q.id == ids.$2)).firstOrNull;
   });
 
-  Future<void> _record(ReviewQuestion question, bool ok) async {
+  Future<void> _record(ReviewQuestion question, bool ok, {bool alreadyRecorded = false}) async {
     final before = JourneyProgress.from(s).bookOf(question.bookId);
     setState(() => saving = true);
     try {
-      await widget.bridge.recordReviewAnswer(question.id, ok);
+      if (!alreadyRecorded) await widget.bridge.recordReviewAnswer(question.id, ok);
       s = await widget.bridge.loadSnapshot();
     } catch (_) {
       if (mounted) {
@@ -242,12 +253,12 @@ class _QuizScreenState extends State<QuizScreen> {
           ),
         ),
         Expanded(
-          child: FutureBuilder<Question?>(
-            future: _packQuestion(question),
+          child: FutureBuilder<QuestionUnit?>(
+            future: _packUnit(question),
             builder: (context, snap) {
               if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-              final pq = snap.data;
-              if (pq == null) {
+              final unit = snap.data;
+              if (unit == null) {
                 return Padding(
                   padding: const EdgeInsets.all(20),
                   child: Column(
@@ -260,11 +271,11 @@ class _QuizScreenState extends State<QuizScreen> {
                   ),
                 );
               }
-              return QuestionPlayer(
+              return UnitPlayer(
                 key: ValueKey('quiz_pack_${question.id}'),
-                question: pq,
-                reviewLabel: '次の1問',
-                onReviewed: (a, r) => _packReviewed(question, a, r),
+                unit: unit,
+                finishLabel: '次の1問',
+                onFinished: (answered) => _packReviewed(question, answered),
               );
             },
           ),
