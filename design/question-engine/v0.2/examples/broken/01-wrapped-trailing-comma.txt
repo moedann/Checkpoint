@@ -1,0 +1,25 @@
+はい、ご依頼の問題を作成しました！
+
+```json
+{
+  "format": "checkpoint-question-pack",
+  "version": 2,
+  "title": "テスト",
+  "exam": "ITパスポート",
+  "questionCount": 1,
+  "questions": [
+    {
+      "id": "q1",
+      "type": "single",
+      "question": "CPUの日本語名はどれか。",
+      "explanation": "CPUは中央処理装置である。",
+      "options": [
+        { "text": "中央処理装置", "correct": true },
+        { "text": "主記憶装置", "correct": false },
+      ]
+    },
+  ]
+}
+```
+
+ご不明点があればお知らせください。

@@ -1,0 +1,24 @@
+{
+  "format": "checkpoint-question-pack",
+  "version": 2,
+  "title": "弱いモデルの典型的な誤り",
+  "exam": "簿記3級",
+  "questionCount": 7,
+  "choiceSets": [ { "id": "勘定科目", "choices": ["現金", "仕入", "売上"] } ],
+  "questions": [
+    { "id": "q1", "type": "multiple", "question": "資産はどれか。", "explanation": "現金と売掛金は資産。",
+      "options": [ { "text": "現金", "correct": true }, { "text": "売掛金", "correct": true }, { "text": "買掛金", "correct": false } ] },
+    { "id": "q2", "type": "input", "question": "100+200は？", "explanation": "300。",
+      "blanks": [ { "answers": ["300"] } ] },
+    { "id": "q3", "type": "table", "question": "仕訳せよ。", "explanation": "借方仕入。",
+      "columns": ["借方科目", "借方金額"],
+      "rows": [ [ { "choiceSetId": "勘定科目", "answer": "仕入" }, { "number": 100000 } ] ] },
+    { "id": "q4", "type": "single", "question": "本文の内容は？", "explanation": "x",
+      "options": [ { "text": "A案", "correct": true }, { "text": "B案", "correct": false } ] },
+    { "id": "q5", "type": "order", "question": "並べよ。", "explanation": "x", "items": ["a", "b"] },
+    { "id": "q6", "type": "fill", "question": "埋めよ。", "explanation": "x",
+      "text": "日本の首都は[[東京]]です。", "extraWords": ["大阪"] },
+    { "id": "q7", "type": "single", "question": "正しいものは？", "explanation": "x",
+      "options": [ { "text": "現金は資産である", "correct": true }, { "text": "B", "correct": false } ] }
+  ]
+}
