@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nanisini/bridge.dart';
 import 'package:nanisini/screens/home_screen.dart';
 import 'package:nanisini/theme/app_theme.dart';
+import 'package:nanisini/widgets/journey_art.dart';
 import 'widget_test.dart' show FakeBridge, copySnapshot;
 
 final today = DateTime(2026, 11, 14, 10);
@@ -113,9 +114,11 @@ void main() {
     )));
     await tester.pumpAndSettle();
     expect(find.text('✓ 動作中'), findsOneWidget);
-    expect(find.text('一歩ずつ、\n前へ。'), findsOneWidget);
-    expect(find.text('2 問の足あと', findRichText: true), findsOneWidget);
-    expect(find.text('基本情報技術者試験・試験まであと10日'), findsOneWidget);
+    // v0.3（D-052）：見出しは検定名と試験までの日数、今日の足あと・旗
+    expect(find.text('基本情報技術者試験'), findsOneWidget);
+    expect(find.text('試験まで あと 10 日・11月24日（火）', findRichText: true), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('今日 足あと2、旗0')), findsOneWidget);
+    expect(find.byType(JourneyTrailView), findsOneWidget);
     expect(find.text('英単語 基礎'), findsOneWidget);
   });
 
@@ -146,7 +149,7 @@ void main() {
     expect(find.text('あなたの答え：abolish'), findsOneWidget);
     await tester.tap(find.text('今日はここまで'));
     await tester.pumpAndSettle();
-    expect(find.text('一歩ずつ、\n前へ。'), findsOneWidget);
+    expect(find.text('基本情報技術者試験'), findsOneWidget);
   });
 
   testWidgets('without questions the ticket leads to the books tab', (tester) async {

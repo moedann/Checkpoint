@@ -348,8 +348,14 @@ void main() {
     await tester.tap(find.text('記録'));
     await tester.pumpAndSettle();
     expect(find.text('旅の記録'), findsOneWidget);
-    expect(find.text('もう一度解きたい問題'), findsOneWidget);
-    for (final row in ['作った', '戻ると選んだ', '延長した']) {
+    // v0.3（D-053）：問いのカードを横にめくる
+    expect(find.text('試験に間に合う？'), findsOneWidget);
+    await tester.drag(find.byKey(const ValueKey('record_pages')), const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byKey(const ValueKey('record_pages')), const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('SNSに流されなかった？'), findsOneWidget);
+    for (final row in ['目的を決めて開いた', '戻ると選んだ', '延長した', '1問から勉強に戻った']) {
       expect(find.text(row), findsOneWidget);
     }
   });

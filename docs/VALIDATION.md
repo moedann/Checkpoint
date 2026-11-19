@@ -191,3 +191,11 @@ Dart 3.7.2でも同じ31件をpackage:testの一時ハーネスで先行実行�
 - `python -I design/question-engine/v0.2/tools/validate_cpq.py`：examples/broken の 01〜09 の結果は、09（取り込み可・自動修正1件）を足しただけで、ほかは変わらない。`export_expected_codes.py` で expected_codes.json を作り直した。
 - APK・Kotlin：Dart と Python だけの変更なので実行していない。
 - 実機未確認：AIの画面から実際にコピーした出力（2026-11-20 のユーザー報告の30問・10問）を貼って取り込めること。
+
+## UI v0.3 の実装（2026-11-20、D-050〜D-054）
+- `flutter test`：136件すべて成功（新規 bookshelf_test 4件・trail_test 6件・record_test 5件。home_screen_test・widget_test・device_findings_test を新しい画面に合わせて更新。文字1.3倍の記録カードで、はみ出しを2か所直した）。
+- `flutter analyze`：既存の情報11件のみ（review_questions_screen の古い書き方。前回の16件から、消したコードの分が減った）。
+- `gradlew :app:testDebugUnitTest`：77件すべて成功（新規 JourneyStartTest 4件）。
+- `flutter build apk --debug`：成功。最終状態のコードでビルド。
+- 見本（design/ui/v0.3/mockups.html）：スクリプトの構文チェックと、Browser でのエラーなし・横スクロールなしを確認。
+- 実機未確認：docs/DEVICE_CHECK_PIXEL7A.md の V 節すべて。

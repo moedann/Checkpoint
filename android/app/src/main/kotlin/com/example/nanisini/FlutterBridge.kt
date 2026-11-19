@@ -250,8 +250,9 @@ class FlutterBridge(
             "selectedQuestionBookIds" to selectedQuestionBookIds.toList(),
             "reviewQuestionCount" to reviewQuestionCount,
             "privacyConfiguration" to privacyConfiguration.toMap(),
-            "journey" to mapOf("examName" to journey.examName, "examDate" to journey.examDate),
+            "journey" to mapOf("examName" to journey.examName, "examDate" to journey.examDate, "startedOn" to journey.startedOn),
             "returnedAt" to returnedAt,
+            "studyChosenAt" to studyChosenAt,
             "studyLog" to studyLog.map { listOf(it.answeredAt, it.questionId, it.correct) },
         )
     }

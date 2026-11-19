@@ -7,6 +7,7 @@ import '../widgets/journey_art.dart';
 import '../widgets/journey_ui.dart';
 import 'journey_goal_editor.dart';
 import 'quiz_screen.dart';
+import 'settings_screen.dart' show showPauseSheet;
 
 /// ホーム（UI設計 v0.2 §5.2、B-1／B-2）。
 class HomeScreen extends StatefulWidget {
@@ -39,6 +40,7 @@ class _HomeState extends State<HomeScreen> {
   void didUpdateWidget(covariant HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.snapshot != widget.snapshot) {
+      _loadCheckpoints();
       final current = next;
       final stillValid = current != null &&
           widget.snapshot.journeyQuestions.any((q) => q.id == current.id && q.isEnabled) &&
@@ -71,6 +73,30 @@ class _HomeState extends State<HomeScreen> {
     if (mounted) setState(() => next = pickNextQuestion(widget.snapshot, previousId: next?.id));
   }
 
+  /// 道に描く期間の、日ごとのチェックポイントの回数（D-052）。読み込み中は前の値を使う。
+  Map<DateTime, int> checkpoints = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCheckpoints();
+  }
+
+  Future<void> _loadCheckpoints() async {
+    final now = (widget.now ?? DateTime.now)();
+    final from = Trail.of(widget.snapshot.journey, const [], const {}, now).start;
+    try {
+      final v = await loadTrailCheckpoints(widget.bridge, from, now);
+      if (mounted) setState(() => checkpoints = v);
+    } catch (_) {
+      // 読めない時は旗を出さないだけ
+    }
+  }
+
+  Future<void> editGoal() async {
+    if (await showJourneyGoalEditor(context, widget.bridge, widget.snapshot.journey)) await widget.onRefresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.snapshot;
@@ -78,34 +104,74 @@ class _HomeState extends State<HomeScreen> {
     final now = (widget.now ?? DateTime.now)();
     final progress = JourneyProgress.from(s);
     final status = HomeStatus.of(s);
-    final today = studyOn(s.studyLog, now);
     final days = daysUntilExam(s.journey, now);
     final nextBook = next == null ? null : progress.bookOf(next!.bookId);
+    final trail = Trail.of(s.journey, s.studyLog, checkpoints, now);
     final text = Theme.of(context).textTheme;
+    final exam = s.journey.examDay;
 
     final header = Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Expanded(child: Text('チェックポイント', style: headline(17, color: c.ink))),
-              if (status.healthy) Text('✓ 動作中', style: text.bodySmall),
+              if (status.healthy)
+                TextButton(
+                  key: const ValueKey('home_status'),
+                  onPressed: () => showPauseSheet(context, widget.bridge, onDone: widget.onRefresh),
+                  child: Text('✓ 動作中', style: text.bodySmall),
+                ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 4),
           if (status.healthy) ...[
-            Semantics(header: true, child: Text('一歩ずつ、\n前へ。', style: headline(38, color: c.ink, height: 1.2))),
-            const SizedBox(height: 12),
-            Caption(japaneseDate(now)),
-            Text.rich(
-              TextSpan(
-                style: text.bodyMedium,
+            InkWell(
+              key: const ValueKey('home_goal'),
+              onTap: editGoal,
+              borderRadius: BorderRadius.circular(8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextSpan(text: '${today.attempted}', style: headline(22, color: c.verm)),
-                  const TextSpan(text: ' 問の足あと'),
+                  Semantics(
+                    header: true,
+                    child: Text(s.journey.hasExam ? s.journey.examName : '一歩ずつ、前へ。', style: headline(26, color: c.ink, height: 1.25)),
+                  ),
+                  if (days != null && exam != null)
+                    Text.rich(
+                      TextSpan(
+                        style: text.bodySmall,
+                        children: [
+                          const TextSpan(text: '試験まで あと '),
+                          TextSpan(text: '$days', style: headline(26, color: c.verm, height: 1.2)),
+                          TextSpan(text: ' 日・${japaneseDate(exam)}'),
+                        ],
+                      ),
+                    )
+                  else if (s.journey.hasExam)
+                    Caption(exam == null ? '試験日を入れる →' : '試験日を過ぎました。次の試験日を入れる →'),
                 ],
+              ),
+            ),
+            const SizedBox(height: 2),
+            Semantics(
+              label: '${japaneseDate(now)}、今日 足あと${trail.today.attempted}、旗${trail.today.checkpoints}',
+              child: ExcludeSemantics(
+                child: Row(
+                  children: [
+                    Caption(japaneseDate(now)),
+                    const SizedBox(width: 12),
+                    const _MarkIcon(flag: false),
+                    Text(' 足あと ', style: text.bodySmall),
+                    Text('${trail.today.attempted}', style: headline(17, color: c.ink)),
+                    const SizedBox(width: 12),
+                    const _MarkIcon(flag: true),
+                    Text(' 旗 ', style: text.bodySmall),
+                    Text('${trail.today.checkpoints}', style: headline(17, color: c.ink)),
+                  ],
+                ),
               ),
             ),
           ] else
@@ -115,10 +181,6 @@ class _HomeState extends State<HomeScreen> {
               onSettings: widget.onOpenSettings,
               onResume: () => run(widget.bridge.resumeFeature),
             ),
-          if (s.journey.hasExam) ...[
-            const SizedBox(height: 6),
-            Caption(days == null ? s.journey.examName : '${s.journey.examName}・試験まであと$days日'),
-          ],
         ],
       ),
     );
@@ -143,11 +205,7 @@ class _HomeState extends State<HomeScreen> {
                         padding: EdgeInsets.only(top: status.healthy ? 112 : 170, bottom: 120),
                         child: Opacity(
                           opacity: status.healthy ? 1 : .35,
-                          child: JourneyHero(
-                            progress: progress.fraction,
-                            stageCount: progress.stageCount,
-                            showRoad: progress.hasQuestions,
-                          ),
+                          child: JourneyTrailView(trail: trail),
                         ),
                       ),
                     ),
@@ -354,4 +412,32 @@ class _ActiveSession extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 見出しの行の小さな印。絵の足あと・旗と同じ形（凡例の文は置かない、v0.3 §3）。
+class _MarkIcon extends StatelessWidget {
+  const _MarkIcon({required this.flag});
+  final bool flag;
+  @override
+  Widget build(BuildContext context) => SizedBox(width: 14, height: 14, child: CustomPaint(painter: _MarkPainter(JourneyColors.of(context), flag)));
+}
+
+class _MarkPainter extends CustomPainter {
+  _MarkPainter(this.c, this.flag);
+  final JourneyColors c;
+  final bool flag;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (flag) {
+      canvas.drawLine(const Offset(3, 13), const Offset(3, 1), Paint()..color = c.ink..strokeWidth = 1.4);
+      canvas.drawPath(Path()..moveTo(3.6, 1.5)..lineTo(11.6, 1.5)..lineTo(9.4, 4.1)..lineTo(11.6, 6.7)..lineTo(3.6, 6.7)..close(), Paint()..color = c.moss);
+    } else {
+      final p = Paint()..color = c.verm;
+      canvas.drawOval(Rect.fromCenter(center: const Offset(4.5, 9), width: 4.8, height: 6.4), p);
+      canvas.drawOval(Rect.fromCenter(center: const Offset(10, 5), width: 4.8, height: 6.4), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MarkPainter old) => old.c != c || old.flag != flag;
 }

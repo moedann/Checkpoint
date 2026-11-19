@@ -27,6 +27,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    // v0.3（D-053）：週の棒は2枚目のカード
+    await tester.drag(find.byKey(const ValueKey('record_pages')), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
     expect(find.text('火'), findsOneWidget);
   });
 

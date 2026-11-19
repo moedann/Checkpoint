@@ -297,7 +297,8 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             showPlan(coordinator.modalResolved(draftSessionId))
         }
         fun afterQuestion(action: String) = when (action) {
-            "study", "skip" -> leaveWithoutOpening()
+            "study" -> { repository.recordStudyChosen(); leaveWithoutOpening() }
+            "skip" -> leaveWithoutOpening()
             else -> showPurposeStart(session, draftSessionId)
         }
         val appInfo = appInfoResolver.resolve(session.packageName)

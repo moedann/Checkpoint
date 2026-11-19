@@ -45,6 +45,7 @@ class NativeSettingsRepository(context: Context) {
             journey = getJourneyGoal(),
             studyLog = getStudyLog(),
             returnedAt = getReturnLog(),
+            studyChosenAt = getStudyChosenLog(),
             questionPacks = questionPacks.list(),
             packBooks = PackJourney.books(questionPacks.list()),
             packQuestions = getPackQuestions(),
@@ -407,6 +408,13 @@ class NativeSettingsRepository(context: Context) {
     /** 出題対象の問題集の出題単位。 */
     fun getEligiblePackUnits(): List<PackUnitRef> = questionPacks.units(getSelectedQuestionBookIds())
 
+    /** 開く前の1問のあと［勉強を続ける］を選んだ（記録タブ「1問から勉強に戻った」、D-053）。 */
+    fun recordStudyChosen(now: Long = System.currentTimeMillis()) {
+        prefs.edit().putString(KEY_STUDY_CHOSEN_LOG, TimestampLog.encode(TimestampLog.append(getStudyChosenLog(), now))).apply()
+    }
+
+    fun getStudyChosenLog(): List<Long> = TimestampLog.decode(prefs.getString(KEY_STUDY_CHOSEN_LOG, null))
+
     fun recordReturnChosen(now: Long = System.currentTimeMillis()) {
         prefs.edit().putString(KEY_RETURN_LOG, TimestampLog.encode(TimestampLog.append(getReturnLog(), now))).apply()
     }
@@ -417,20 +425,24 @@ class NativeSettingsRepository(context: Context) {
 
     fun getReturnLog(): List<Long> = TimestampLog.decode(prefs.getString(KEY_RETURN_LOG, null))
 
-    fun clearReturnLog() { prefs.edit().remove(KEY_RETURN_LOG).apply() }
+    fun clearReturnLog() { prefs.edit().remove(KEY_RETURN_LOG).remove(KEY_STUDY_CHOSEN_LOG).apply() }
 
     fun getStudyLog(): List<StudyAnswerEntry> = StudyLog.decode(prefs.getString(KEY_STUDY_LOG, null))
 
     fun getJourneyGoal(): JourneyGoalModel = JourneyGoalModel(
         examName = prefs.getString(KEY_JOURNEY_EXAM_NAME, "") ?: "",
         examDate = prefs.getString(KEY_JOURNEY_EXAM_DATE, "") ?: "",
+        startedOn = prefs.getString(KEY_JOURNEY_STARTED_ON, "") ?: "",
     )
 
-    fun setJourneyGoal(examName: String, examDate: String) {
+    fun setJourneyGoal(examName: String, examDate: String, today: java.time.LocalDate = java.time.LocalDate.now()) {
+        val cleanName = examName.trim().take(60)
         val cleanDate = examDate.trim().takeIf { Regex("""^\d{4}-\d{2}-\d{2}$""").matches(it) }.orEmpty()
+        val startedOn = journeyStartedOn(getJourneyGoal(), cleanName, cleanDate, today)
         prefs.edit()
-            .putString(KEY_JOURNEY_EXAM_NAME, examName.trim().take(60))
+            .putString(KEY_JOURNEY_EXAM_NAME, cleanName)
             .putString(KEY_JOURNEY_EXAM_DATE, cleanDate)
+            .putString(KEY_JOURNEY_STARTED_ON, startedOn)
             .apply()
     }
 
@@ -614,11 +626,13 @@ class NativeSettingsRepository(context: Context) {
         private const val KEY_REVIEW_CAPTCHA_ENABLED = "review_captcha_enabled"
         private const val KEY_STUDY_LOG = "study_answer_log"
         private const val KEY_RETURN_LOG = "checkpoint_return_log"
+        private const val KEY_STUDY_CHOSEN_LOG = "gate_study_chosen_log"
         private const val KEY_REVIEW_FREQUENCY = "review_frequency"
         private const val KEY_SESSION_STATE = "session_state_v1"
         private const val KEY_LAST_QUESTION_ASKED_AT = "last_question_asked_at"
         private const val KEY_JOURNEY_EXAM_NAME = "journey_exam_name"
         private const val KEY_JOURNEY_EXAM_DATE = "journey_exam_date"
+        private const val KEY_JOURNEY_STARTED_ON = "journey_started_on"
         const val DEFAULT_BOOK_ID = "default-question-book"
     }
 }

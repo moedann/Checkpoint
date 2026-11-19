@@ -22,6 +22,7 @@ class AppSnapshot {
     this.journey = const JourneyGoal(),
     this.studyLog = const [],
     this.returnedAt = const [],
+    this.studyChosenAt = const [],
     this.questionPacks = const [],
     this.packBooks = const [],
     this.packQuestions = const [],
@@ -87,6 +88,7 @@ class AppSnapshot {
           .map(StudyAnswer.fromList)
           .toList(),
       returnedAt: (map['returnedAt'] as List<dynamic>? ?? const []).whereType<num>().map((e) => e.toInt()).toList(),
+      studyChosenAt: (map['studyChosenAt'] as List<dynamic>? ?? const []).whereType<num>().map((e) => e.toInt()).toList(),
       questionPacks: (map['questionPacks'] as List<dynamic>? ?? const []).map((e) => QuestionPackSummary.fromMap(e as Map<dynamic, dynamic>)).toList(),
       packBooks: (map['packBooks'] as List<dynamic>? ?? const []).map((e) => QuestionBook.fromMap(e as Map<dynamic, dynamic>)).toList(),
       packQuestions: (map['packQuestions'] as List<dynamic>? ?? const []).map((e) => ReviewQuestion.fromMap(e as Map<dynamic, dynamic>)).toList(),
@@ -115,6 +117,9 @@ class AppSnapshot {
 
   /// 時間切れで［達成した］［脱線した］を選んだ時刻（ms）。記録を始めた 2026-11-15 以降の分だけ。
   final List<int> returnedAt;
+
+  /// 開く前の1問のあと［勉強を続ける］を選んだ時刻（D-053、2026-11-20 から記録）。
+  final List<int> studyChosenAt;
 
   /// 取り込んだ問題集（JSON v2）の一覧。本体の JSON は [NanishiniBridge.getQuestionPackJson] で読む。
   final List<QuestionPackSummary> questionPacks;
@@ -150,11 +155,16 @@ enum ReviewFrequency {
 
 /// めざす検定と試験日（任意）。UI設計 v0.2 §2。
 class JourneyGoal {
-  const JourneyGoal({this.examName = '', this.examDate = ''});
+  const JourneyGoal({this.examName = '', this.examDate = '', this.startedOn = ''});
   factory JourneyGoal.fromMap(Map<dynamic, dynamic> map) => JourneyGoal(
     examName: map['examName'] as String? ?? '',
     examDate: map['examDate'] as String? ?? '',
+    startedOn: map['startedOn'] as String? ?? '',
   );
+
+  /// 試験を決めた日（yyyy-MM-dd、Kotlin が保存する）。ホームの道のふもと（D-052）。
+  final String startedOn;
+  DateTime? get startDay => DateTime.tryParse(startedOn);
   final String examName;
 
   /// yyyy-MM-dd。未入力は空文字。

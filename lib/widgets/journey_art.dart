@@ -1,7 +1,9 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../journey.dart';
 import '../theme/app_theme.dart';
 
 /// 山と道の絵（design/ui/v0.2/assets/journey-hero-*.svg を移植）。
@@ -59,6 +61,98 @@ Path roadPath() => Path()
   ..cubicTo(254, 152, 252, 142, 258, 130)
   ..cubicTo(262, 118, 266, 106, 268, 96);
 
+/// 山の層（固定の絵）。座標は 360×380。ホームの道（D-052）と旧来の道で共用する。
+void paintJourneyMountains(Canvas canvas, JourneyColors c) {
+  Paint grad(Color a, Color b, {double y0 = 0, double y1 = 380}) => Paint()
+    ..shader = ui.Gradient.linear(Offset(0, y0), Offset(0, y1), [a, b]);
+
+  // 空
+  final sky = Path()
+    ..moveTo(120, 0)
+    ..lineTo(360, 0)
+    ..lineTo(360, 190)
+    ..cubicTo(332, 160, 302, 124, 268, 92)
+    ..cubicTo(230, 60, 172, 28, 120, 0)
+    ..close();
+  canvas.drawPath(
+    sky,
+    Paint()..shader = ui.Gradient.linear(const Offset(120, 0), const Offset(220, 190), [c.teal2, c.teal]),
+  );
+
+  void layer(Path path, Paint fill, {double lift = 3, double blur = 3.5}) {
+    canvas.drawPath(
+      path.shift(Offset(0, -lift)),
+      Paint()
+        ..color = c.cast
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur),
+    );
+    canvas.drawPath(path, fill);
+  }
+
+  void flat(List<double> xy, Color color, [double opacity = 1]) =>
+      canvas.drawPath(_poly(xy), Paint()..color = color.withValues(alpha: color.a * opacity));
+
+  void trees(List<List<double>> circles) {
+    for (final t in circles) {
+      canvas.drawCircle(
+        Offset(t[0], t[1] + 2),
+        t[2],
+        Paint()
+          ..color = c.cast
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.6),
+      );
+    }
+    for (final t in circles) {
+      canvas.drawCircle(Offset(t[0], t[1]), t[2], Paint()..color = t[3] == 0 ? c.moss : c.moss2);
+    }
+  }
+
+  // 奥の山
+  layer(
+    _poly([0, 252, 22, 240, 40, 228, 58, 200, 74, 208, 92, 196, 118, 226, 140, 204, 162, 186, 186, 160, 204, 150, 226, 124, 246, 112, 268, 92, 284, 110, 298, 122, 312, 142, 330, 150, 346, 166, 360, 172, 360, 380, 0, 380]),
+    grad(c.m1, c.m1b, y0: 92),
+  );
+  flat([268, 92, 284, 110, 298, 122, 312, 142, 330, 150, 346, 166, 360, 172, 360, 262, 318, 252, 290, 214, 276, 168, 270, 128], c.shade);
+  flat([186, 160, 204, 150, 212, 178, 196, 214, 172, 226], c.shade, .55);
+  flat([268, 92, 246, 112, 226, 124, 204, 150, 224, 158, 248, 138, 262, 120], c.lite);
+  flat([58, 200, 40, 228, 22, 240, 44, 244, 60, 224], c.lite, .7);
+
+  // 2層目
+  layer(
+    _poly([0, 294, 20, 280, 52, 256, 70, 268, 88, 262, 112, 278, 134, 256, 172, 226, 196, 214, 232, 192, 252, 204, 272, 208, 292, 218, 318, 210, 340, 204, 360, 200, 360, 380, 0, 380]),
+    grad(c.m2, c.m1, y0: 192),
+  );
+  flat([232, 192, 252, 204, 272, 208, 292, 218, 318, 210, 340, 204, 360, 200, 360, 262, 300, 256, 262, 232], c.shade, .7);
+  flat([232, 192, 196, 214, 172, 226, 190, 236, 214, 218], c.lite, .8);
+  trees([
+    [306, 250, 10, 0],
+    [320, 256, 9, 1],
+    [332, 249, 7, 0],
+    [313, 244, 6, 1],
+  ]);
+
+  // 3層目
+  layer(
+    _poly([0, 334, 30, 316, 72, 296, 100, 306, 152, 318, 180, 300, 222, 276, 250, 284, 302, 294, 330, 280, 360, 266, 360, 380, 0, 380]),
+    grad(c.m3, c.m2, y0: 266),
+  );
+  flat([222, 276, 250, 284, 302, 294, 330, 280, 360, 266, 360, 330, 290, 328, 246, 306], c.shade, .6);
+  flat([72, 296, 30, 316, 0, 334, 24, 338, 58, 318], c.lite, .8);
+  trees([
+    [34, 300, 10, 0],
+    [48, 306, 9, 1],
+    [23, 308, 7, 1],
+    [40, 294, 6, 0],
+  ]);
+
+  // 手前
+  layer(
+    _poly([0, 366, 40, 352, 92, 336, 140, 346, 192, 354, 236, 340, 282, 326, 320, 334, 360, 342, 360, 380, 0, 380]),
+    grad(c.m4, c.paper, y0: 326),
+  );
+
+}
+
 class JourneyHeroPainter extends CustomPainter {
   JourneyHeroPainter({
     required this.colors,
@@ -79,94 +173,7 @@ class JourneyHeroPainter extends CustomPainter {
     canvas.scale(s);
     final c = colors;
 
-    Paint grad(Color a, Color b, {double y0 = 0, double y1 = 380}) => Paint()
-      ..shader = ui.Gradient.linear(Offset(0, y0), Offset(0, y1), [a, b]);
-
-    // 空
-    final sky = Path()
-      ..moveTo(120, 0)
-      ..lineTo(360, 0)
-      ..lineTo(360, 190)
-      ..cubicTo(332, 160, 302, 124, 268, 92)
-      ..cubicTo(230, 60, 172, 28, 120, 0)
-      ..close();
-    canvas.drawPath(
-      sky,
-      Paint()..shader = ui.Gradient.linear(const Offset(120, 0), const Offset(220, 190), [c.teal2, c.teal]),
-    );
-
-    void layer(Path path, Paint fill, {double lift = 3, double blur = 3.5}) {
-      canvas.drawPath(
-        path.shift(Offset(0, -lift)),
-        Paint()
-          ..color = c.cast
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur),
-      );
-      canvas.drawPath(path, fill);
-    }
-
-    void flat(List<double> xy, Color color, [double opacity = 1]) =>
-        canvas.drawPath(_poly(xy), Paint()..color = color.withValues(alpha: color.a * opacity));
-
-    void trees(List<List<double>> circles) {
-      for (final t in circles) {
-        canvas.drawCircle(
-          Offset(t[0], t[1] + 2),
-          t[2],
-          Paint()
-            ..color = c.cast
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.6),
-        );
-      }
-      for (final t in circles) {
-        canvas.drawCircle(Offset(t[0], t[1]), t[2], Paint()..color = t[3] == 0 ? c.moss : c.moss2);
-      }
-    }
-
-    // 奥の山
-    layer(
-      _poly([0, 252, 22, 240, 40, 228, 58, 200, 74, 208, 92, 196, 118, 226, 140, 204, 162, 186, 186, 160, 204, 150, 226, 124, 246, 112, 268, 92, 284, 110, 298, 122, 312, 142, 330, 150, 346, 166, 360, 172, 360, 380, 0, 380]),
-      grad(c.m1, c.m1b, y0: 92),
-    );
-    flat([268, 92, 284, 110, 298, 122, 312, 142, 330, 150, 346, 166, 360, 172, 360, 262, 318, 252, 290, 214, 276, 168, 270, 128], c.shade);
-    flat([186, 160, 204, 150, 212, 178, 196, 214, 172, 226], c.shade, .55);
-    flat([268, 92, 246, 112, 226, 124, 204, 150, 224, 158, 248, 138, 262, 120], c.lite);
-    flat([58, 200, 40, 228, 22, 240, 44, 244, 60, 224], c.lite, .7);
-
-    // 2層目
-    layer(
-      _poly([0, 294, 20, 280, 52, 256, 70, 268, 88, 262, 112, 278, 134, 256, 172, 226, 196, 214, 232, 192, 252, 204, 272, 208, 292, 218, 318, 210, 340, 204, 360, 200, 360, 380, 0, 380]),
-      grad(c.m2, c.m1, y0: 192),
-    );
-    flat([232, 192, 252, 204, 272, 208, 292, 218, 318, 210, 340, 204, 360, 200, 360, 262, 300, 256, 262, 232], c.shade, .7);
-    flat([232, 192, 196, 214, 172, 226, 190, 236, 214, 218], c.lite, .8);
-    trees([
-      [306, 250, 10, 0],
-      [320, 256, 9, 1],
-      [332, 249, 7, 0],
-      [313, 244, 6, 1],
-    ]);
-
-    // 3層目
-    layer(
-      _poly([0, 334, 30, 316, 72, 296, 100, 306, 152, 318, 180, 300, 222, 276, 250, 284, 302, 294, 330, 280, 360, 266, 360, 380, 0, 380]),
-      grad(c.m3, c.m2, y0: 266),
-    );
-    flat([222, 276, 250, 284, 302, 294, 330, 280, 360, 266, 360, 330, 290, 328, 246, 306], c.shade, .6);
-    flat([72, 296, 30, 316, 0, 334, 24, 338, 58, 318], c.lite, .8);
-    trees([
-      [34, 300, 10, 0],
-      [48, 306, 9, 1],
-      [23, 308, 7, 1],
-      [40, 294, 6, 0],
-    ]);
-
-    // 手前
-    layer(
-      _poly([0, 366, 40, 352, 92, 336, 140, 346, 192, 354, 236, 340, 282, 326, 320, 334, 360, 342, 360, 380, 0, 380]),
-      grad(c.m4, c.paper, y0: 326),
-    );
-
+    paintJourneyMountains(canvas, c);
     _paintRoad(canvas);
     canvas.restore();
   }
@@ -373,4 +380,217 @@ class _TabIconPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_TabIconPainter old) => old.icon != icon || old.color != color;
+}
+
+/// ホームの試験までの道（UI設計 v0.3 §3、D-052）。
+///
+/// 開いた時に登山者が前の日の場所から今日の場所まで歩き、今日の足あと・旗が増えるとその場で現れる。
+/// 「アニメーションを減らす」が有効なら動かさずに描く。
+class JourneyTrailView extends StatefulWidget {
+  const JourneyTrailView({super.key, required this.trail});
+  final Trail trail;
+  @override
+  State<JourneyTrailView> createState() => _JourneyTrailViewState();
+}
+
+class _JourneyTrailViewState extends State<JourneyTrailView> with TickerProviderStateMixin {
+  late final AnimationController _walk = AnimationController(vsync: this);
+  late final AnimationController _pop = AnimationController(vsync: this, duration: const Duration(milliseconds: 420), value: 1);
+  double _from = 0, _to = 0;
+  int _popFromAttempted = 0, _popFromCheckpoints = 0;
+  bool _started = false;
+
+  bool get _still => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    final t = widget.trail;
+    _popFromAttempted = t.today.attempted;
+    _popFromCheckpoints = t.today.checkpoints;
+    _walkTo(t.todayIndex.toDouble(), from: t.todayIndex > 0 ? t.todayIndex - 1.0 : 0);
+  }
+
+  void _walkTo(double to, {required double from}) {
+    _from = from;
+    _to = to;
+    if (_still || from == to) {
+      _walk.value = 1;
+      return;
+    }
+    final days = (to - from).abs();
+    _walk.duration = Duration(milliseconds: (700 + days * 180).clamp(700, 2200).round());
+    _walk.forward(from: 0);
+  }
+
+  @override
+  void didUpdateWidget(covariant JourneyTrailView old) {
+    super.didUpdateWidget(old);
+    final a = old.trail, b = widget.trail;
+    if (a.todayIndex != b.todayIndex || a.totalDays != b.totalDays) {
+      _popFromAttempted = b.today.attempted;
+      _popFromCheckpoints = b.today.checkpoints;
+      _walkTo(b.todayIndex.toDouble(), from: _current);
+      return;
+    }
+    if (b.today.attempted > a.today.attempted || b.today.checkpoints > a.today.checkpoints) {
+      _popFromAttempted = a.today.attempted;
+      _popFromCheckpoints = a.today.checkpoints;
+      _still ? _pop.value = 1 : _pop.forward(from: 0);
+    }
+  }
+
+  double get _current => _from + (_to - _from) * Curves.easeInOut.transform(_walk.value);
+
+  @override
+  void dispose() {
+    _walk.dispose();
+    _pop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: AspectRatio(
+      aspectRatio: 360 / 380,
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_walk, _pop]),
+        builder: (context, _) => CustomPaint(
+          painter: TrailPainter(
+            colors: JourneyColors.of(context),
+            trail: widget.trail,
+            climber: _current,
+            // 歩いている間は小さく跳ねる
+            bounce: _walk.isAnimating ? (math.sin(_walk.value * math.pi * 2 * (_to - _from).abs().clamp(1, 6)).abs() * 2.5) : 0,
+            pop: Curves.elasticOut.transform(_pop.value),
+            popFromAttempted: _popFromAttempted,
+            popFromCheckpoints: _popFromCheckpoints,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class TrailPainter extends CustomPainter {
+  TrailPainter({
+    required this.colors,
+    required this.trail,
+    required this.climber,
+    this.bounce = 0,
+    this.pop = 1,
+    this.popFromAttempted = 0,
+    this.popFromCheckpoints = 0,
+  });
+
+  final JourneyColors colors;
+  final Trail trail;
+
+  /// 登山者の場所（区間の番号。小数で歩く途中）。
+  final double climber;
+  final double bounce, pop;
+
+  /// 今日の足あと・旗のうち、この数より後のものを [pop] の大きさで描く。
+  final int popFromAttempted, popFromCheckpoints;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 360);
+    final c = colors;
+    paintJourneyMountains(canvas, c);
+    final metric = roadPath().computeMetrics().first;
+    final len = metric.length;
+    final total = trail.totalDays < 1 ? 1 : trail.totalDays;
+    double at(num i) => (len * i / total).clamp(0, len).toDouble();
+    Offset pos(double d) => metric.getTangentForOffset(d)!.position;
+    Offset normal(double d) {
+      final v = metric.getTangentForOffset(d)!.vector;
+      return Offset(-v.dy, v.dx);
+    }
+
+    // これから・何もしなかった日：点線
+    final dash = Paint()
+      ..color = c.line
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round;
+    for (var d = 0.0; d < len; d += 8) {
+      canvas.drawPath(metric.extractPath(d, (d + 1.5).clamp(0, len).toDouble()), dash);
+    }
+
+    final walked = Paint()
+      ..color = c.verm
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.butt;
+    final foot = Paint()..color = c.verm;
+    for (var i = 0; i < trail.days.length; i++) {
+      final day = trail.days[i];
+      final isToday = i == trail.days.length - 1;
+      var s = at(i), e = at(i + 1);
+      if (e - s < 1) s = (e - 1).clamp(0, len).toDouble();
+      // 解いた日：朱の区間
+      if (day.attempted > 0) canvas.drawPath(metric.extractPath(s, e), walked);
+      // 足あと（1区間に3つまで）
+      final n = math.min(day.attempted, 3);
+      for (var k = 0; k < n; k++) {
+        final d = s + (e - s) * (k + .5) / n;
+        final scale = isToday && k >= math.min(popFromAttempted, 3) ? pop : 1.0;
+        if (scale <= 0) continue;
+        final side = (k.isEven ? -1 : 1) * (isToday ? 5.5 : 4.0);
+        final p = pos(d) + normal(d) * side;
+        final w = (isToday ? 2.6 : 1.8) * scale, h = (isToday ? 3.6 : 2.5) * scale;
+        canvas.drawOval(Rect.fromCenter(center: p, width: w * 2, height: h * 2), foot);
+      }
+      // 旗（チェックポイントした日、1日1本）
+      if (day.checkpoints > 0) {
+        final scale = isToday && popFromCheckpoints == 0 ? pop : 1.0;
+        if (scale > 0) _flag(canvas, pos((s + e) / 2) + normal((s + e) / 2) * (isToday ? 13 : 10), (isToday ? 16 : 10) * scale);
+      }
+    }
+
+    // 山頂の旗（試験日）
+    if (trail.hasSummit) {
+      canvas.drawLine(const Offset(268, 97), const Offset(268, 58), Paint()..color = c.ink..strokeWidth = 2.2..strokeCap = StrokeCap.round);
+      canvas.drawPath(
+        Path()
+          ..moveTo(269, 59)
+          ..cubicTo(277, 56, 284, 65, 297, 62)
+          ..lineTo(292, 75)
+          ..cubicTo(282, 78, 277, 70, 269, 77)
+          ..close(),
+        Paint()..color = c.verm,
+      );
+    }
+
+    // 登山者
+    final p = pos(at(climber)) - Offset(0, bounce);
+    canvas.drawCircle(p + const Offset(0, 1.5), 10, Paint()..color = c.cast..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
+    canvas.drawCircle(p, 10.5, Paint()..color = c.dot);
+    canvas.drawCircle(p, 7.5, Paint()..color = c.verm);
+    canvas.restore();
+  }
+
+  void _flag(Canvas canvas, Offset foot, double h) {
+    final c = colors;
+    canvas.drawLine(foot, foot - Offset(0, h), Paint()..color = c.ink..strokeWidth = h > 12 ? 1.6 : 1.2..strokeCap = StrokeCap.round);
+    final w = h * .6, top = foot - Offset(0, h);
+    canvas.drawPath(
+      Path()
+        ..moveTo(top.dx + .6, top.dy)
+        ..lineTo(top.dx + w, top.dy)
+        ..lineTo(top.dx + w * .7, top.dy + h * .19)
+        ..lineTo(top.dx + w, top.dy + h * .38)
+        ..lineTo(top.dx + .6, top.dy + h * .38)
+        ..close(),
+      Paint()..color = c.moss,
+    );
+  }
+
+  @override
+  bool shouldRepaint(TrailPainter old) =>
+      old.climber != climber || old.pop != pop || old.bounce != bounce || old.trail != trail || old.colors != colors;
 }

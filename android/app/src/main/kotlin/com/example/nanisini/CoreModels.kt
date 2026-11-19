@@ -40,6 +40,8 @@ data class ReviewQuestionModel(
 data class JourneyGoalModel(
     val examName: String,
     val examDate: String,
+    /** 試験を決めた日（yyyy-MM-dd）。ホームの道のふもと（D-052）。検定か試験日を変えた日に更新する。 */
+    val startedOn: String = "",
 )
 
 /** 1回の回答。画面の文章は含めず、問題IDと正誤と時刻だけを持つ。 */
@@ -102,6 +104,8 @@ data class AppStateSnapshot(
     val studyLog: List<StudyAnswerEntry> = emptyList(),
     /** 時間切れで［戻る］を選んだ時刻（旅の記録の「戻ると選んだ」）。 */
     val returnedAt: List<Long> = emptyList(),
+    /** 開く前の1問のあと［勉強を続ける］を選んだ時刻（D-053）。 */
+    val studyChosenAt: List<Long> = emptyList(),
     /** 取り込んだ問題集（JSON v2）の一覧。 */
     val questionPacks: List<QuestionPackSummaryModel> = emptyList(),
     /** 取り込んだ問題集を冊子・問題の形にしたもの（旅の道、D-048）。旧形式とは別の一覧。 */
