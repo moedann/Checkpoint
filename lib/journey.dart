@@ -67,10 +67,11 @@ class JourneyProgress {
 }
 
 /// 開く前・ホームの1問で次に出す問題。使用中の問題集から、まだ理解できていない問題を優先する。
-ReviewQuestion? pickNextQuestion(AppSnapshot s, {String? previousId, Random? random}) {
+/// [bookId] を渡すと、その本だけから選ぶ（使う／休ませるに関係なく）。
+ReviewQuestion? pickNextQuestion(AppSnapshot s, {String? previousId, Random? random, String? bookId}) {
   final rng = random ?? Random();
   final enabled = s.journeyQuestions
-      .where((q) => q.isEnabled && s.selectedQuestionBookIds.contains(q.bookId))
+      .where((q) => q.isEnabled && (bookId == null ? s.selectedQuestionBookIds.contains(q.bookId) : q.bookId == bookId))
       .toList();
   if (enabled.isEmpty) return null;
   var pool = enabled.where((q) => !q.understood).toList();

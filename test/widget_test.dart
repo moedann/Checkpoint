@@ -339,7 +339,7 @@ void main() {
 
     expect(find.text('！ 設定が必要です'), findsOneWidget);
     expect(find.text('問題集がまだありません'), findsOneWidget);
-    for (final tab in ['ホーム', '問題集', '記録', '設定']) {
+    for (final tab in ['ホーム', '本棚', '記録', '設定']) {
       expect(find.text(tab), findsOneWidget);
     }
     await tester.tap(find.text('記録'));

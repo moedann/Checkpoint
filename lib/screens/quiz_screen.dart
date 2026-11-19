@@ -18,10 +18,13 @@ enum _Phase { asking, result, milestone }
 ///
 /// 開く前のオーバーレイ（Kotlin）とは別の画面。道の進み方はどこで解いても同じ（§2）。
 class QuizScreen extends StatefulWidget {
-  const QuizScreen({super.key, required this.bridge, required this.initial, this.first, this.onlyRetry = false});
+  const QuizScreen({super.key, required this.bridge, required this.initial, this.first, this.onlyRetry = false, this.bookId});
   final NanishiniBridge bridge;
   final AppSnapshot initial;
   final ReviewQuestion? first;
+
+  /// この本の問題だけを出す（本棚の［この本で解く］、D-051）。使う／休ませるに関係なく出す。
+  final String? bookId;
 
   /// もう一度解きたい問題（直近が不正解）だけを出す。
   final bool onlyRetry;
@@ -47,9 +50,9 @@ class _QuizScreenState extends State<QuizScreen> {
   }
 
   ReviewQuestion? _pick(String? previousId) {
-    if (!widget.onlyRetry) return pickNextQuestion(s, previousId: previousId);
+    if (!widget.onlyRetry) return pickNextQuestion(s, previousId: previousId, bookId: widget.bookId);
     final retry = s.journeyQuestions
-        .where((x) => x.isEnabled && x.lastCorrect == false && x.id != previousId)
+        .where((x) => x.isEnabled && x.lastCorrect == false && x.id != previousId && (widget.bookId == null || x.bookId == widget.bookId))
         .toList()
       ..shuffle();
     return retry.firstOrNull;
