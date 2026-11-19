@@ -38,6 +38,23 @@ void main() {
     expect(r.data!['title'], '最小');
   });
 
+  test('コピーで記号の前に付いた \\ を除き、正しいエスケープは残す（2026-11-20 の取り込み失敗）', () {
+    final r = validateQuestionPackText(File('$_v02/examples/broken/09-markdown-escaped.txt').readAsStringSync());
+    expect(r.ok, isTrue, reason: r.errors.join('\n'));
+    expect(r.fixes, ['コピーの時に記号の前に付いた \\ を14か所除きました']);
+    final qs = r.data!['questions'] as List;
+    expect(r.data!['title'], r'コピーで付いた \ の例');
+    expect(qs[0]['explanation'], contains('"デフォルトゲートウェイ"は'));
+    expect(qs[0]['explanation'], contains('\n改行も残す'));
+    expect(qs[1]['text'], '受信者の[[公開鍵]]で暗号化し、受信者は自分の[[秘密鍵]]で復号する。');
+  });
+
+  test('文字の前の \\ は直さずに読めないと伝える', () {
+    final r = validateQuestionPackText(_minimal().replaceFirst('"問"', r'"C:\Users"'));
+    expect(r.errors.map((e) => e.code), ['E-PARSE-01']);
+    expect(r.fixes, isEmpty);
+  });
+
   test('文字列の中のカンマや括弧は修正の対象にしない', () {
     final r = validateQuestionPackText(_minimal(question: 'a,]b,}c {x}'));
     expect(r.ok, isTrue);

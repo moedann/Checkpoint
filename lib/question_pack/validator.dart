@@ -148,6 +148,38 @@ int _jsonEnd(String s, int start) {
   return (out.toString(), count);
 }
 
+/// Markdown として画面に出た出力をコピーした時に付く、記号の前の \ を除く（例：`\[` → `[`）。
+/// JSON では文字列の外の \ も、文字列の中の `\[` `\_` なども正しくないので、除いても意味は変わらない。
+/// 文字列の中の正しいエスケープ（\" \\ \/ \b \f \n \r \t \u）と、文字の前の \ はそのまま残す。
+const _markdownEscapable = r'[]{}()*_#+-.!|<>~`=:;,?@$%&^' "'";
+
+(String, int) _stripMarkdownEscapes(String s) {
+  final out = StringBuffer();
+  var inStr = false;
+  var count = 0;
+  for (var i = 0; i < s.length; i++) {
+    final c = s[i];
+    final next = i + 1 < s.length ? s[i + 1] : '';
+    if (c == r'\') {
+      if (_markdownEscapable.contains(next) && next.isNotEmpty) {
+        count++;
+        continue;
+      }
+      if (inStr) {
+        out
+          ..write(c)
+          ..write(next);
+        i++;
+        continue;
+      }
+    } else if (c == '"') {
+      inStr = !inStr;
+    }
+    out.write(c);
+  }
+  return (out.toString(), count);
+}
+
 Object? _readJson(String raw, ValidationReport rep) {
   var text = raw;
   if (text.startsWith('﻿')) {
@@ -168,7 +200,9 @@ Object? _readJson(String raw, ValidationReport rep) {
   if (text.substring(0, start).trim().isNotEmpty || text.substring(end + 1).trim().isNotEmpty) {
     rep.fixes.add('JSONの前後にあった説明文やコードブロック記号（```）を除きました');
   }
-  final (body, n) = _stripTrailingCommas(text.substring(start, end + 1));
+  final (unescaped, m) = _stripMarkdownEscapes(text.substring(start, end + 1));
+  if (m > 0) rep.fixes.add('コピーの時に記号の前に付いた \\ を$mか所除きました');
+  final (body, n) = _stripTrailingCommas(unescaped);
   if (n > 0) rep.fixes.add('不要な末尾カンマを$nか所除きました');
   try {
     return jsonDecode(body);

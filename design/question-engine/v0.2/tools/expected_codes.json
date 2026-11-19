@@ -113,6 +113,12 @@
     "fixes": 0,
     "truncated": false
   },
+  "examples/broken/09-markdown-escaped.txt": {
+    "errors": [],
+    "warnings": [],
+    "fixes": 1,
+    "truncated": false
+  },
   "examples/sample-all-types.cpq.json": {
     "errors": [],
     "warnings": [],

@@ -184,3 +184,10 @@ Dart 3.7.2でも同じ31件をpackage:testの一時ハーネスで先行実行�
 - `gradlew :app:testDebugUnitTest`：73件すべて成功（GateQuestionSelectorTest 5件、PackJourneyTest 3件を含む。v1 の PackIndexTest は削除）。
 - `flutter build apk --debug`：成功。最終状態のコードでビルド。
 - 実機未確認：AIで作った問題集の取り込み（貼り付け・ファイル選択）・検査・登録・練習・削除、開く前の1問がオーバーレイ内 Flutter で出ること（初回の起動時間、11/18 の「問題を表示できませんでした」が再発しないこと）、答え合わせ後の3択（使う→目的と時間、勉強を続ける・今は開かない→HOME）、キーボード、表の横スクロール、ホームの［出発する］で v2 の問題、旅の道・問題集タブの「理解できた」が増えること。
+
+## 取り込みでコピーの \ を除く（2026-11-20、D-Q21）
+- `flutter test`：121件すべて成功（validator_test に3件追加：見本 09 を自動修正して取り込み、`\"` と改行は残り fill の `[[ ]]` が戻ること、文字の前の \ は直さずに E-PARSE-01、Python 参照実装との一致に 09 を追加）。
+- `flutter analyze`：既存の情報16件のみ。
+- `python -I design/question-engine/v0.2/tools/validate_cpq.py`：examples/broken の 01〜09 の結果は、09（取り込み可・自動修正1件）を足しただけで、ほかは変わらない。`export_expected_codes.py` で expected_codes.json を作り直した。
+- APK・Kotlin：Dart と Python だけの変更なので実行していない。
+- 実機未確認：AIの画面から実際にコピーした出力（2026-11-20 のユーザー報告の30問・10問）を貼って取り込めること。

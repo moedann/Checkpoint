@@ -102,6 +102,32 @@ def strip_trailing_commas(s: str) -> tuple[str, int]:
     return "".join(out), count
 
 
+MARKDOWN_ESCAPABLE = "[]{}()*_#+-.!|<>~`=:;,?@$%&^'"
+
+
+def strip_markdown_escapes(s: str) -> tuple[str, int]:
+    r"""Markdown として画面に出た出力をコピーした時に付く、記号の前の \ を除く（例：\[ → [）。
+    文字列の中の正しいエスケープ（\" \\ \/ \n など）と、文字の前の \ はそのまま残す"""
+    out, i, n, in_str, count = [], 0, len(s), False, 0
+    while i < n:
+        c = s[i]
+        nxt = s[i + 1] if i + 1 < n else ""
+        if c == "\\":
+            if nxt and nxt in MARKDOWN_ESCAPABLE:
+                count += 1
+                i += 1
+                continue
+            if in_str:
+                out.append(c + nxt)
+                i += 2
+                continue
+        elif c == '"':
+            in_str = not in_str
+        out.append(c)
+        i += 1
+    return "".join(out), count
+
+
 def json_end(s: str, start: int) -> int:
     """start の { に対応する } の位置。文字列の中は数えない。閉じていなければ -1"""
     depth, in_str, esc = 0, False, False
@@ -145,6 +171,9 @@ def read_json(raw: str, rep: Report):
     if text[:start].strip() or text[end + 1:].strip():
         rep.fixes.append("JSONの前後にあった説明文やコードブロック記号（```）を除きました")
     body = text[start:end + 1]
+    body, m = strip_markdown_escapes(body)
+    if m:
+        rep.fixes.append(f"コピーの時に記号の前に付いた \\ を{m}か所除きました")
     body, n = strip_trailing_commas(body)
     if n:
         rep.fixes.append(f"不要な末尾カンマを{n}か所除きました")
