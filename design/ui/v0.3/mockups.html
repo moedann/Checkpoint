@@ -1,0 +1,546 @@
+<title>チェックポイント v0.3 画面案</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
+<style>
+/* 配置：上から指摘ごとの節。各節は「今の問題 → 変え方 → 触れる画面」。画面はスマホ枠で横に並べ、狭い時は横スクロール。色と形は v0.2（アプリ本体）のトークンを使う。 */
+:root{
+  --paper:#F4ECDC; --card:#FBF6EA; --sand:#E9DCC3; --ink:#1F2A2C; --muted:#62584A;
+  --verm:#B23A12; --on-verm:#FFF8EC; --teal:#2B5B60; --moss:#4A6A3A; --line:#8F7F62; --hair:#CDBFA2;
+  --m1:#D9C8A6; --m1b:#C4AF88; --m2:#E3D4B6; --m3:#ECDFC6;
+  --page:#E4DccE; --frame:#1d2222; --scrim:rgba(31,42,44,.45);
+  --b1:#2F5450; --b2:#8C3B22; --b3:#5C5A3A; --b4:#3D4A63; --b5:#7A6A4E; --b-ink:#F7F0E2;
+  --font:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#131C1C; --card:#1C2827; --sand:#243231; --ink:#EFE6D4; --muted:#B5A994;
+  --verm:#F2936B; --on-verm:#131C1C; --teal:#0C1414; --moss:#7FA06F; --line:#5B6B66; --hair:#34443F;
+  --m1:#22312F; --m1b:#192625; --m2:#1D2B2A; --m3:#182423;
+  --page:#0A0F0F; --frame:#000; --scrim:rgba(0,0,0,.6);
+  --b1:#3C6A64; --b2:#A04E33; --b3:#6E6C49; --b4:#4D5C7A; --b5:#8C7B5C; --b-ink:#F7F0E2;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#131C1C; --card:#1C2827; --sand:#243231; --ink:#EFE6D4; --muted:#B5A994;
+  --verm:#F2936B; --on-verm:#131C1C; --teal:#0C1414; --moss:#7FA06F; --line:#5B6B66; --hair:#34443F;
+  --m1:#22312F; --m1b:#192625; --m2:#1D2B2A; --m3:#182423;
+  --page:#0A0F0F; --frame:#000; --scrim:rgba(0,0,0,.6);
+  --b1:#3C6A64; --b2:#A04E33; --b3:#6E6C49; --b4:#4D5C7A; --b5:#8C7B5C; --b-ink:#F7F0E2;
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--page);color:var(--ink);font-family:var(--font);line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:8px 48px}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(24px,5vw,34px);font-weight:900;margin:24px 0 6px;text-wrap:balance;letter-spacing:.02em}
+.lead{max-width:62ch;margin:0;font-size:15px;color:var(--muted)}
+.thesis{margin:20px 0 4px;padding:14px 16px;border-left:3px solid var(--verm);background:var(--card);max-width:70ch;border-radius:0 10px 10px 0}
+.thesis b{display:block;font-size:16px}
+.thesis span{font-size:14px;color:var(--muted)}
+.principles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:18px 0 0;padding:0;list-style:none}
+.principles li{background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:10px 12px;font-size:14px}
+.principles li b{display:block;font-size:15px}
+section.part{margin-top:48px}
+.eyebrow{font-size:12px;letter-spacing:.14em;color:var(--verm);font-weight:700}
+section.part h2{font-size:22px;margin:2px 0 10px;font-weight:900;text-wrap:balance}
+.compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;max-width:900px}
+.compare div{font-size:14px;background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:10px 14px;min-width:0}
+.compare h3{font-size:13px;margin:0 0 4px;color:var(--muted);font-weight:700;letter-spacing:.08em}
+.compare ul{margin:0;padding-left:1.1em}
+.compare li{margin:2px 0}
+.strip{display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:18px 2px 10px;margin-top:6px}
+figure{margin:0;flex:none;scroll-snap-align:start;width:min(330px,calc(100vw - 56px))}
+figcaption{font-size:13px;margin-top:10px;color:var(--muted)}
+figcaption b{display:block;color:var(--ink);font-size:14px}
+.note{font-size:12px;color:var(--muted);margin-top:4px}
+
+/* ---- スマホ枠 ---- */
+.phone{width:100%;height:690px;border-radius:30px;border:7px solid var(--frame);background:var(--paper);color:var(--ink);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.scr{flex:1;overflow:hidden;position:relative;display:flex;flex-direction:column;min-height:0}
+.pad{padding:14px 18px 0}
+.bar{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:700}
+.tap{border:0;background:none;font:inherit;color:inherit;padding:0;cursor:pointer;text-align:left}
+.tap:focus-visible,.btn:focus-visible,.chip:focus-visible,.opt:focus-visible,button:focus-visible{outline:2px solid var(--verm);outline-offset:2px}
+.status{font-size:13px;color:var(--muted);font-weight:500;display:inline-flex;gap:4px;align-items:center;border:1px solid var(--hair);border-radius:999px;padding:2px 10px}
+.hero{font-size:30px;font-weight:900;line-height:1.25;margin:12px 0 4px}
+.cap{font-size:12.5px;color:var(--muted)}
+.today{display:flex;gap:14px;align-items:center;font-size:14px;margin-top:2px}
+.today b{font-size:20px;color:var(--verm);font-weight:900;margin-left:2px}
+.today .fl b{color:var(--moss)}
+.today svg{width:14px;height:14px;vertical-align:-2px}
+.exam{font-size:12.5px;color:var(--muted);margin-top:2px;text-decoration:underline dotted var(--line);text-underline-offset:3px}
+.mount{position:absolute;left:0;right:0;bottom:116px}
+.mount svg{display:block;width:100%;height:auto}
+.ticket{position:absolute;left:14px;right:14px;bottom:10px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;display:flex}
+.ticket .stub{width:54px;border-right:1.5px dashed var(--line);display:grid;place-items:center;flex:none}
+.ticket .main{flex:1;padding:10px 12px;min-width:0}
+.ticket .t{font-weight:900;font-size:15px;line-height:1.35}
+.btn{min-height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;background:var(--verm);color:var(--on-verm);border:0;width:100%;font-family:inherit;cursor:pointer;margin-top:8px}
+.btn.sec{background:var(--card);color:var(--ink);border:1.5px solid var(--line);font-weight:500}
+.tabs{display:flex;border-top:1px solid var(--hair);height:58px;background:var(--paper);flex:none;position:relative;z-index:2}
+.tabs div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px;color:var(--muted)}
+.tabs div.on{color:var(--verm);font-weight:700}
+.tabs svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.controls button{font:inherit;font-size:13px;min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;padding:4px 8px}
+.controls button.main{border-color:var(--verm);color:var(--verm);font-weight:700}
+.pop{animation:pop .3s ease-out both;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes pop{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.pop{animation:none}}
+
+/* ---- 本棚 ---- */
+.shelfname{font-size:21px;font-weight:900;line-height:1.3}
+.shelflabel{font-size:12.5px;color:var(--muted);margin:14px 0 6px;display:flex;justify-content:space-between}
+.shelf{display:flex;align-items:flex-end;gap:6px;padding:0 6px;min-height:196px;border-bottom:7px solid var(--m1b);box-shadow:0 6px 0 -2px var(--hair)}
+.shelf.low{min-height:150px}
+.book{position:relative;width:46px;border-radius:4px 4px 2px 2px;color:var(--b-ink);writing-mode:vertical-rl;font-size:13px;font-weight:700;letter-spacing:.06em;padding:12px 0 22px;display:flex;align-items:flex-start;justify-content:center;overflow:hidden;line-height:1.2;cursor:pointer;border:0;font-family:inherit}
+.book::before{content:"";position:absolute;left:0;right:0;top:7px;height:1px;background:rgba(255,255,255,.35)}
+.book .gauge{position:absolute;left:8px;right:8px;bottom:7px;height:6px;border-radius:3px;background:rgba(255,255,255,.22);overflow:hidden;writing-mode:horizontal-tb}
+.book .gauge i{position:absolute;left:0;top:0;bottom:0;display:block}
+.book .gauge .a{background:rgba(255,255,255,.55)}
+.book .gauge .u{background:#F2B08F}
+.book.rest{opacity:.7}
+.book.add{background:transparent;border:1.5px dashed var(--line);color:var(--muted);writing-mode:vertical-rl;font-weight:500}
+.book .t{max-height:100%;overflow:hidden}
+.cover{margin:-14px -18px 0;padding:18px 18px 16px;background:var(--b2);color:var(--b-ink)}
+.cover .t{font-size:19px;font-weight:900;line-height:1.35;margin-top:6px}
+.band{height:8px;border-radius:4px;background:var(--hair);position:relative;overflow:hidden;margin-top:10px}
+.band i{position:absolute;left:0;top:0;bottom:0;display:block}
+.seg{display:flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;margin-top:12px}
+.seg button{flex:1;min-height:42px;border:0;background:var(--card);font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--sand);color:var(--verm);font-weight:700;box-shadow:inset 0 0 0 2px var(--verm);border-radius:10px}
+.rowl{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:1px solid var(--hair);font-size:14.5px}
+.rowl .v{font-weight:700}
+.opt{display:block;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:10px;font:inherit;color:var(--ink);cursor:pointer}
+.opt b{display:block;font-size:16px}
+.opt span{font-size:12.5px;color:var(--muted)}
+.opt .steps{display:flex;gap:6px;margin-top:8px;align-items:center;font-size:12px}
+.opt .steps em{font-style:normal;background:var(--sand);border-radius:999px;padding:2px 9px}
+.opt.first{border-color:var(--verm)}
+
+/* ---- 記録 ---- */
+.cards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 18px 4px;scrollbar-width:none;flex:1;min-height:0}
+.cards::-webkit-scrollbar{display:none}
+.rc{flex:none;width:calc(100% - 26px);scroll-snap-align:center;background:var(--card);border:1px solid var(--hair);border-radius:16px;padding:14px 14px 12px;display:flex;flex-direction:column;min-width:0}
+.rc .q{font-size:13px;color:var(--muted);font-weight:700}
+.rc .a{font-size:19px;font-weight:900;line-height:1.4;margin:4px 0 6px;text-wrap:balance}
+.rc .a em{font-style:normal;color:var(--verm)}
+.rc svg{width:100%;height:auto;display:block}
+.rc .per{font-size:11.5px;color:var(--muted);margin-top:auto;padding-top:6px}
+.dots{display:flex;justify-content:center;gap:7px;padding:8px 0 10px}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--hair)}
+.dots i.on{background:var(--verm)}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.nums div{background:var(--paper);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--muted)}
+.nums b{display:block;font-size:22px;color:var(--ink);font-weight:900;font-variant-numeric:tabular-nums}
+.nums .new{outline:1.5px dashed var(--line)}
+.applist{font-size:13px;margin-top:8px}
+.applist div{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--hair)}
+
+/* ---- 守り方 ---- */
+.rule{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:16px;font-size:19px;line-height:1.9;font-weight:700;margin-top:14px}
+.chip{font:inherit;font-weight:900;color:var(--verm);background:var(--sand);border:0;border-bottom:2px solid var(--verm);border-radius:6px 6px 2px 2px;padding:0 6px;cursor:pointer}
+.state{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:14px;gap:10px}
+.state .s{display:flex;align-items:center;gap:6px}
+.state .s i{width:9px;height:9px;border-radius:50%;background:var(--moss);display:inline-block}
+.state.paused .s i{background:var(--line)}
+.state button{font:inherit;font-size:14px;min-height:40px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.other{margin-top:22px}
+.other .cap{margin-bottom:2px}
+.sheetwrap{position:absolute;inset:0;background:var(--scrim);display:flex;align-items:flex-end;z-index:5}
+.sheet{width:100%;background:var(--paper);border-radius:20px 20px 0 0;padding:10px 18px 18px}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 10px}
+.sheet h4{margin:0 0 6px;font-size:16px}
+.sheet .opt{margin-top:8px;padding:10px 14px}
+.sheet .opt[aria-checked="true"]{border-color:var(--verm);background:var(--sand)}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:14px}
+.flow div{background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:12px 14px;font-size:14px}
+.flow b{display:block;font-size:15px}
+footer{margin-top:44px;font-size:13px;color:var(--muted);max-width:70ch}
+</style>
+
+<div class="wrap">
+  <h1>チェックポイント 画面案 v0.3</h1>
+  <p class="lead">2026年11月20日の5つの指摘（ホームの山・本棚・問題集の集めすぎ・記録・設定）を考え直した案。画面の数字はすべて見本。</p>
+
+  <div class="thesis">
+    <b>5つの指摘の原因は1つ：画面が「作った機能の一覧」になっていた。</b>
+    <span>ユーザーが知りたいこと・したいことの順に並べ直す。設定はそれが効く場所へ移し、説明文は足さずに形と言葉で分からせる。</span>
+  </div>
+
+  <ul class="principles">
+    <li><b>1画面＝1つの問い</b>ホーム「今日、何をする？」本棚「何で勉強する？」記録「うまくいっている？」守り方「何をどう守る？」</li>
+    <li><b>設定は効く場所に置く</b>本を使う・休ませるは本棚で。試験日はホームの試験の行で。目的の候補は目的を選ぶ画面で。</li>
+    <li><b>行動は直後に絵に返す</b>解いたら足あと、チェックポイントしたら旗。増えた分だけ、次に開いた時に一度動く。</li>
+    <li><b>同じものは1か所に</b>AIで作った本も自分で作った冊子も、同じ本棚の本。二重に出さない。</li>
+  </ul>
+
+  <!-- ===================== 1 ホーム ===================== -->
+  <section class="part" id="home">
+    <div class="eyebrow">指摘1　ホーム</div>
+    <h2>解くと道が伸び、チェックポイントすると旗が立つ</h2>
+    <div class="compare">
+      <div><h3>今</h3><ul><li>山は固定の絵。変わるのは道の点線だけ</li><li>チェックポイントしても山には何も起きない</li></ul></div>
+      <div><h3>こう変える</h3><ul><li>2つの行動を別の印にする：勉強＝足あと、チェックポイント＝旗</li><li>「今日」の印は毎日まっさら。長い積み重ねは山小屋（ステージ）と木（今週）で残す</li><li>見出しの下の行の印は、絵の印と同じ形。凡例の文は置かない</li></ul></div>
+    </div>
+    <div class="strip">
+      <figure>
+        <div class="phone">
+          <div class="scr">
+            <div class="pad" style="position:relative;z-index:1">
+              <div class="bar"><span>チェックポイント</span><button class="tap status" type="button">✓ 動作中</button></div>
+              <div class="hero">一歩ずつ、<br>前へ。</div>
+              <div class="cap">11月20日（金）</div>
+              <div class="today">
+                <span>今日</span>
+                <span><svg viewBox="0 0 14 14" aria-hidden="true"><ellipse cx="5" cy="9" rx="2.4" ry="3.2" fill="var(--line)"/><ellipse cx="10" cy="5" rx="2.4" ry="3.2" fill="var(--line)"/></svg> 足あと<b id="nSteps">3</b></span>
+                <span class="fl"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 13V1" stroke="var(--ink)" stroke-width="1.4"/><path d="M3.6 1.5h8l-2.2 2.6 2.2 2.6h-8z" fill="var(--moss)"/></svg> 旗<b id="nFlags">2</b></span>
+              </div>
+              <button class="tap exam" type="button">情報処理検定1級・試験まであと106日</button>
+            </div>
+            <div class="mount"><svg id="mt" viewBox="0 0 360 330" role="img" aria-label="山の絵"></svg></div>
+            <div class="ticket">
+              <div class="stub"><svg width="30" height="24" viewBox="0 0 30 24" aria-hidden="true"><path d="M1 23 11 9l5 6 4-5 9 13z" fill="var(--m1)" stroke="var(--line)"/><path d="M20 10V2" stroke="var(--ink)"/><path d="M20 2h6l-2 2 2 2h-6z" fill="var(--verm)"/></svg></div>
+              <div class="main"><div class="cap">今日の1問</div><div class="t">模擬試験問題集</div><button class="btn" type="button">出発する →</button></div>
+            </div>
+          </div>
+          <div class="tabs">
+            <div class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15 9-2 4-4 2 2-4z"/></svg>ホーム</div>
+            <div><svg viewBox="0 0 24 24"><path d="M5 4h3v16H5zM10 4h3v16h-3zM15.5 5l2.8-.7 3.2 15-2.8.7z"/></svg>本棚</div>
+            <div><svg viewBox="0 0 24 24"><path d="M2 19 9 8l4 6 3-4 6 9z"/></svg>記録</div>
+            <div><svg viewBox="0 0 24 24"><path d="M12 3v18M6 6h11l2 2.5L17 11H6zM18 13H8l-2 2.5L8 18h10z"/></svg>守り方</div>
+          </div>
+        </div>
+        <figcaption><b>押して試せます</b>下のボタンで1日を進めてみてください。増えた印だけが一度ふわっと現れます。</figcaption>
+        <div class="controls">
+          <button type="button" class="main" data-act="ok">1問解く（正解）</button>
+          <button type="button" data-act="ng">1問解く（不正解）</button>
+          <button type="button" class="main" data-act="cp">チェックポイントする</button>
+          <button type="button" data-act="day">翌日にする</button>
+          <button type="button" data-act="week">翌週にする</button>
+          <button type="button" data-act="reset">最初に戻す</button>
+        </div>
+        <p class="note" id="legend">道＝理解できた 23／100問・山小屋＝越えたステージ・木＝今週やった日 3日</p>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ===================== 2・3 本棚 ===================== -->
+  <section class="part" id="shelf">
+    <div class="eyebrow">指摘2・3　問題集 → 本棚</div>
+    <h2>本は棚に並べ、増やす入口は1つにまとめる</h2>
+    <div class="compare">
+      <div><h3>今</h3><ul><li>切符の行が縦に並び、データの一覧に見える</li><li>1画面に一覧・AIの問題集・追加の入口5つ</li><li>AIで作った問題集が上と下に二重に出る</li><li>使う冊子は設定でも選ぶ（重複）</li></ul></div>
+      <div><h3>こう変える</h3><ul><li>上の段＝使っている本、下の段＝休ませている本。段を見れば、開く前の1問がどの本から出るか分かる</li><li>背の帯：朱＝理解できた、灰＝取り組んだ</li><li>本を押すと本の画面。使う／休ませるはそこで切り替える</li><li>棚の最後の点線の本が「本を増やす」。入口はここだけ</li></ul></div>
+    </div>
+    <div class="strip">
+      <figure>
+        <div class="phone">
+          <div class="scr"><div class="pad">
+            <button class="tap shelfname" type="button">情報処理検定1級<br>の本棚</button>
+            <div class="cap">試験まであと106日</div>
+            <div class="shelflabel"><span>使っている本</span><span>開く前の1問はここから</span></div>
+            <div class="shelf">
+              <button class="book" type="button" style="background:var(--b2);height:184px" aria-label="模擬試験問題集、10問、理解できた0、取り組んだ3"><span class="t">模擬試験問題集</span><span class="gauge"><i class="a" style="width:30%"></i><i class="u" style="width:0"></i></span></button>
+              <button class="book" type="button" style="background:var(--b1);height:170px;width:52px" aria-label="表計算 関数ドリル、40問、理解できた18、取り組んだ26"><span class="t">表計算 関数ドリル</span><span class="gauge"><i class="a" style="width:65%"></i><i class="u" style="width:45%"></i></span></button>
+              <button class="book" type="button" style="background:var(--b4);height:160px;width:42px" aria-label="アルゴリズムの基本、20問、理解できた5、取り組んだ8"><span class="t">アルゴリズムの基本</span><span class="gauge"><i class="a" style="width:40%"></i><i class="u" style="width:25%"></i></span></button>
+              <button class="book add" type="button" style="height:150px">＋ 本を増やす</button>
+            </div>
+            <div class="shelflabel"><span>休ませている本</span></div>
+            <div class="shelf low">
+              <button class="book rest" type="button" style="background:var(--b5);height:120px;width:40px"><span class="t">初期問題冊子</span><span class="gauge"><i class="a" style="width:20%"></i><i class="u" style="width:0"></i></span></button>
+              <button class="book rest" type="button" style="background:var(--b3);height:104px;width:34px"><span class="t">情報処理検定1級</span><span class="gauge"><i class="a" style="width:0"></i></span></button>
+            </div>
+          </div></div>
+          <div class="tabs">
+            <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15 9-2 4-4 2 2-4z"/></svg>ホーム</div>
+            <div class="on"><svg viewBox="0 0 24 24"><path d="M5 4h3v16H5zM10 4h3v16h-3zM15.5 5l2.8-.7 3.2 15-2.8.7z"/></svg>本棚</div>
+            <div><svg viewBox="0 0 24 24"><path d="M2 19 9 8l4 6 3-4 6 9z"/></svg>記録</div>
+            <div><svg viewBox="0 0 24 24"><path d="M12 3v18M6 6h11l2 2.5L17 11H6zM18 13H8l-2 2.5L8 18h10z"/></svg>守り方</div>
+          </div>
+        </div>
+        <figcaption><b>本棚</b>「AIで作った問題集」の区画はなくなり、どの本も同じ棚に並ぶ。</figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="scr"><div class="pad">
+            <div class="cover">
+              <div class="bar" style="font-weight:500;font-size:14px"><span>← 本棚</span><span aria-label="その他の操作">…</span></div>
+              <div class="t">情報処理検定1級プログラミング部門 模擬試験問題集</div>
+              <div style="font-size:12.5px;opacity:.85;margin-top:4px">AIで作った本・10問</div>
+            </div>
+            <div style="display:flex;gap:18px;margin-top:14px;font-size:13px;color:var(--muted)">
+              <div>理解できた<div style="font-size:24px;font-weight:900;color:var(--verm)">0</div></div>
+              <div>取り組んだ<div style="font-size:24px;font-weight:900;color:var(--ink)">3</div></div>
+              <div>全部で<div style="font-size:24px;font-weight:900;color:var(--ink)">10</div></div>
+            </div>
+            <div class="band"><i style="width:30%;background:var(--line)"></i><i style="width:0;background:var(--verm)"></i></div>
+            <button class="btn" type="button" style="min-height:52px;margin-top:16px">この本で解く</button>
+            <div class="seg" role="group" aria-label="この本を開く前の1問に使うか">
+              <button type="button" aria-pressed="true" data-seg>使う</button>
+              <button type="button" aria-pressed="false" data-seg>休ませる</button>
+            </div>
+            <div style="margin-top:8px">
+              <div class="rowl"><span>もう一度解きたい問題</span><span class="v">3 →</span></div>
+              <div class="rowl"><span>問題の一覧</span><span class="v">10 →</span></div>
+            </div>
+          </div></div>
+        </div>
+        <figcaption><b>本の画面</b>使う／休ませるは本ごとにここで切り替える。設定の「使用する問題冊子」はなくなる。</figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="scr"><div class="pad">
+            <div class="bar" style="font-weight:500;font-size:14px"><span>← 本棚</span><span></span></div>
+            <div class="hero" style="font-size:24px">本を増やす</div>
+            <button class="opt first" type="button"><b>AIに作ってもらう</b><span>ChatGPT などに問題を作ってもらい、そのまま本にする</span>
+              <span class="steps"><em>1 頼む文をコピー</em>→<em>2 答えを貼る</em></span></button>
+            <button class="opt" type="button"><b>ファイルを開く</b><span>人からもらった本や、保存した .json を開く</span></button>
+            <button class="opt" type="button"><b>自分で書く</b><span>問題と答えを自分で入れる。まとめて貼り付けもできる</span></button>
+          </div></div>
+        </div>
+        <figcaption><b>本を増やす</b>形式（旧形式・v2）ではなく、ユーザーの状況で選ぶ3つ。今の「プロンプト」と「取り込む」は1つの流れになる。旧形式のAI作成は外す。</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ===================== 4 記録 ===================== -->
+  <section class="part" id="record">
+    <div class="eyebrow">指摘4　記録</div>
+    <h2>知りたい問いを4枚のカードにして、横にめくる</h2>
+    <div class="compare">
+      <div><h3>今</h3><ul><li>数字が縦に並ぶだけで、答えが書かれていない</li><li>期間がばらばら（取り組んだ 2＝今週、もう一度解きたい 4＝全期間）</li><li>理解できたが0だと棒の色が見えない</li></ul></div>
+      <div><h3>こう変える</h3><ul><li>1枚＝1つの問い。見出しは問い、その下に答えを一文で大きく</li><li>次のカードの端を見せ、下に●○○○。説明なしでめくれると分かる</li><li>各カードに期間と、次の一歩を1つ</li></ul></div>
+    </div>
+    <div class="strip">
+      <figure>
+        <div class="phone">
+          <div class="scr">
+            <div class="pad"><div class="hero" style="font-size:24px;margin:2px 0 0">旅の記録</div></div>
+            <div class="cards" id="cards">
+              <article class="rc">
+                <div class="q">試験に間に合う？</div>
+                <div class="a">このままなら<em>1月26日</em>ごろ全問に届きます。試験まで40日の余裕。</div>
+                <svg viewBox="0 0 280 170" role="img" aria-label="理解できた数の推移と見通し">
+                  <line x1="30" y1="140" x2="270" y2="140" stroke="var(--hair)"/>
+                  <line x1="30" y1="20" x2="270" y2="20" stroke="var(--hair)" stroke-dasharray="2 4"/>
+                  <text x="26" y="24" font-size="10" fill="var(--muted)" text-anchor="end">100</text>
+                  <text x="26" y="143" font-size="10" fill="var(--muted)" text-anchor="end">0</text>
+                  <path d="M30 140 L45 136 L58 130 L66 124 L72 112" fill="none" stroke="var(--verm)" stroke-width="3" stroke-linecap="round"/>
+                  <path d="M72 112 L171 20" fill="none" stroke="var(--verm)" stroke-width="2" stroke-dasharray="4 4" opacity=".7"/>
+                  <circle cx="72" cy="112" r="4.5" fill="var(--verm)"/>
+                  <line x1="270" y1="14" x2="270" y2="140" stroke="var(--moss)" stroke-width="1.5"/>
+                  <text x="72" y="156" font-size="10" fill="var(--muted)" text-anchor="middle">今日</text>
+                  <text x="171" y="156" font-size="10" fill="var(--verm)" text-anchor="middle">1/26</text>
+                  <text x="268" y="156" font-size="10" fill="var(--moss)" text-anchor="end">試験 3/6</text>
+                  <text x="80" y="108" font-size="10.5" fill="var(--ink)" font-weight="700">23問</text>
+                </svg>
+                <button class="btn" type="button">出発する →</button>
+                <div class="per">理解できた問題（全期間）と、今のペースの見通し</div>
+              </article>
+              <article class="rc">
+                <div class="q">今週はどれだけ解いた？</div>
+                <div class="a">今週<em>12問</em>。先週は8問。</div>
+                <svg viewBox="0 0 280 160" role="img" aria-label="曜日ごとの問題数">
+                  <g id="bars"></g>
+                </svg>
+                <div class="seg" role="group" aria-label="期間" style="margin-top:6px"><button type="button" aria-pressed="true" data-seg>週</button><button type="button" aria-pressed="false" data-seg>月</button></div>
+                <div class="per">濃い棒＝今週（朱は理解できた）、薄い棒＝先週</div>
+              </article>
+              <article class="rc">
+                <div class="q">SNSに流されなかった？</div>
+                <div class="a">目的を決めて開いた<em>6回</em>のうち、時間内に戻れたのは<em>4回</em>。</div>
+                <div class="nums">
+                  <div>目的を決めて開いた<b>6</b></div>
+                  <div>時間内に戻れた<b>4</b></div>
+                  <div>延長した<b>1</b></div>
+                  <div class="new">1問から勉強に戻った<b>2</b></div>
+                </div>
+                <div class="applist"><div><span>YouTube</span><span>1時間12分</span></div><div><span>X</span><span>38分</span></div><div><span>Instagram</span><span>9分</span></div></div>
+                <div class="per">今週・点線の枠は新しく記録が必要な数</div>
+              </article>
+              <article class="rc">
+                <div class="q">どこが苦手？</div>
+                <div class="a">もう一度解きたい問題が<em>4問</em>あります。</div>
+                <div style="margin-top:2px">
+                  <div class="rowl"><span>模擬試験問題集</span><span class="v">3問</span></div>
+                  <div class="rowl"><span>初期問題冊子</span><span class="v">1問</span></div>
+                </div>
+                <button class="btn" type="button" style="margin-top:14px">4問をまとめて解く</button>
+                <div class="per">いま（直近の答えが不正解の問題）</div>
+              </article>
+            </div>
+            <div class="dots" id="dots"><i class="on"></i><i></i><i></i><i></i></div>
+          </div>
+          <div class="tabs">
+            <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15 9-2 4-4 2 2-4z"/></svg>ホーム</div>
+            <div><svg viewBox="0 0 24 24"><path d="M5 4h3v16H5zM10 4h3v16h-3zM15.5 5l2.8-.7 3.2 15-2.8.7z"/></svg>本棚</div>
+            <div class="on"><svg viewBox="0 0 24 24"><path d="M2 19 9 8l4 6 3-4 6 9z"/></svg>記録</div>
+            <div><svg viewBox="0 0 24 24"><path d="M12 3v18M6 6h11l2 2.5L17 11H6zM18 13H8l-2 2.5L8 18h10z"/></svg>守り方</div>
+          </div>
+        </div>
+        <figcaption><b>横にスワイプしてみてください</b>順番は「間に合う？→今週→流されなかった？→苦手」。合格がこのアプリを使う一番の理由なので、1枚目に置く。</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ===================== 5 守り方 ===================== -->
+  <section class="part" id="rules">
+    <div class="eyebrow">指摘5　設定 → 守り方</div>
+    <h2>設定は、今のルールを1つの文で見せる</h2>
+    <div class="compare">
+      <div><h3>今</h3><ul><li>7区分・約17行。見出しが作り手の言葉（旅／アプリを開く時／行動ジャンル管理…）</li><li>「Checkpointを使用」と「一時停止」が別の行で同じことを扱う</li><li>アプリ名「Checkpoint」と用語「チェックポイント」が混ざる</li></ul></div>
+      <div><h3>こう変える</h3><ul><li>今の守り方を文で書く。下線の語を押すとその場で変わる。文そのものが説明になる</li><li>止める操作は［休む］1つ（ホームの「✓ 動作中」からも）</li><li>試験日・使う本・目的の候補は、それぞれ効く画面へ移す</li><li>許可が切れた時だけ、一番上に［直す］</li></ul></div>
+    </div>
+    <div class="strip">
+      <figure>
+        <div class="phone">
+          <div class="scr" id="ruleScr"><div class="pad">
+            <div class="hero" style="font-size:24px;margin:2px 0 0">守り方</div>
+            <div class="rule" id="ruleText">
+              <button class="chip" type="button" data-sheet="apps">YouTube・X ほか2つ</button> を開く前に、<span id="freqPart"><button class="chip" type="button" data-sheet="freq" id="freqChip">毎回</button> 1問。<br>そのあと</span> <button class="chip" type="button" data-sheet="purpose">目的と時間</button> を決めてから開く。
+            </div>
+            <div class="state" id="state"><span class="s"><i></i><span id="stateText">動いています</span></span><button type="button" id="restBtn">休む</button></div>
+            <div class="other">
+              <div class="cap">その他</div>
+              <div class="rowl"><span>データとプライバシー</span><span class="v">→</span></div>
+              <div class="rowl"><span>利用履歴を削除</span><span class="v">→</span></div>
+              <div class="rowl"><span>すべてのデータを削除</span><span class="v">→</span></div>
+              <div class="rowl" style="border:0"><span class="cap">版 0.3.0</span><span></span></div>
+            </div>
+          </div>
+          <div class="sheetwrap" id="sheet" hidden><div class="sheet" role="dialog" aria-label="変更"><div class="grab"></div><h4 id="sheetTitle"></h4><div id="sheetBody"></div></div></div>
+          </div>
+          <div class="tabs">
+            <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15 9-2 4-4 2 2-4z"/></svg>ホーム</div>
+            <div><svg viewBox="0 0 24 24"><path d="M5 4h3v16H5zM10 4h3v16h-3zM15.5 5l2.8-.7 3.2 15-2.8.7z"/></svg>本棚</div>
+            <div><svg viewBox="0 0 24 24"><path d="M2 19 9 8l4 6 3-4 6 9z"/></svg>記録</div>
+            <div class="on"><svg viewBox="0 0 24 24"><path d="M12 3v18M6 6h11l2 2.5L17 11H6zM18 13H8l-2 2.5L8 18h10z"/></svg>守り方</div>
+          </div>
+        </div>
+        <figcaption><b>下線の語と［休む］を押してみてください</b>「毎回」を「出さない」にすると、文から1問の部分が消える。</figcaption>
+      </figure>
+    </div>
+    <div class="flow">
+      <div><b>めざす検定・試験日</b>ホームの「試験まであと106日」、本棚の見出しを押して変える</div>
+      <div><b>使う問題冊子</b>本棚の本の画面で「使う／休ませる」</div>
+      <div><b>目的・戻る場所の候補</b>目的と時間の画面で、その場で足す・消す</div>
+      <div><b>許可・動作診断</b>問題がある時だけ、ホームと守り方の一番上に出る</div>
+    </div>
+  </section>
+
+  <section class="part">
+    <div class="eyebrow">作る順（提案）</div>
+    <h2>本棚 → 守り方 → ホームの山 → 記録</h2>
+    <div class="flow">
+      <div><b>F 本棚</b>本棚・本の画面・本を増やす。設定から「使う冊子」を外す</div>
+      <div><b>G 守り方</b>ルールの文と休むシート。試験日と目的の候補をそれぞれの画面へ移す</div>
+      <div><b>H ホームの山</b>足あと・旗・山小屋・木・登山者。今ある記録だけで作れる</div>
+      <div><b>I 記録</b>4枚のカード。「1問のあとの選択」と「時間内に戻れたか」を新しく記録する</div>
+    </div>
+  </section>
+
+  <footer>決まっていないこと：タブ名「本棚」「守り方」、山にチェックポイントの旗を描くこと（v0.2 では山は勉強だけを表す決まりだった）、木を「今週やった日」で数えること。設計書：design/ui/v0.3/UI_DESIGN.md</footer>
+</div>
+
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  function el(n,a,p){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
+  var svg=document.getElementById('mt');
+  // 山の層（固定の絵）
+  el('polygon',{points:'120,0 360,0 360,215 330,190 280,118 248,72',fill:'var(--teal)'},svg);
+  el('polygon',{points:'0,250 55,205 100,222 160,150 248,72 292,128 330,160 360,178 360,330 0,330',fill:'var(--m1)'},svg);
+  el('polygon',{points:'248,72 262,165 300,198 360,196 360,178 330,160 292,128',fill:'var(--m1b)'},svg);
+  el('polygon',{points:'0,258 50,236 100,256 160,212 212,232 262,202 322,222 360,212 360,330 0,330',fill:'var(--m2)'},svg);
+  el('polygon',{points:'0,292 70,278 140,296 220,272 292,288 360,278 360,330 0,330',fill:'var(--m3)'},svg);
+  var roadD='M 58 328 C 118 306 170 306 190 278 S 148 244 198 226 S 262 206 240 176 S 228 116 248 74';
+  var future=el('path',{d:roadD,fill:'none',stroke:'var(--line)','stroke-width':2.2,'stroke-dasharray':'1 6','stroke-linecap':'round'},svg);
+  var done=el('path',{d:roadD,fill:'none',stroke:'var(--verm)','stroke-width':3.2,'stroke-linecap':'round'},svg);
+  // 山頂の旗（試験日あり）
+  el('line',{x1:248,y1:74,x2:248,y2:40,stroke:'var(--ink)','stroke-width':2},svg);
+  el('path',{d:'M249 41h22l-6 7 6 7h-22z',fill:'var(--verm)'},svg);
+  var layer=el('g',{},svg);
+  var len=done.getTotalLength();
+  var treeSpots=[[30,262],[322,236],[96,282],[300,270],[150,262],[18,300],[340,298]];
+  var st={u:23,steps:3,flags:2,week:3,active:true};
+  var prev={steps:0,flags:0,week:0,huts:0};
+  var first=true;
+  function pt(d){d=Math.max(0,Math.min(len,d));return done.getPointAtLength(d);}
+  function norm(d){var a=pt(d-1),b=pt(d+1),dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1;return {x:-dy/l,y:dx/l};}
+  function tree(x,y,cls){var g=el('g',{'class':cls||''},layer);el('rect',{x:x-1,y:y-2,width:2,height:8,fill:'var(--m1b)'},g);el('circle',{cx:x-4,cy:y-4,r:5,fill:'var(--moss)'},g);el('circle',{cx:x+4,cy:y-6,r:6,fill:'var(--moss)'},g);el('circle',{cx:x+1,cy:y-11,r:5,fill:'var(--moss)',opacity:.85},g);}
+  function hut(x,y,cls){var g=el('g',{'class':cls||''},layer);el('rect',{x:x-6,y:y-6,width:12,height:8,fill:'var(--card)',stroke:'var(--line)','stroke-width':1},g);el('path',{d:'M'+(x-8)+' '+(y-5)+' L'+x+' '+(y-13)+' L'+(x+8)+' '+(y-5)+'z',fill:'var(--verm)',opacity:.85},g);}
+  function flag(x,y,cls){var g=el('g',{'class':cls||''},layer);el('line',{x1:x,y1:y,x2:x,y2:y-15,stroke:'var(--ink)','stroke-width':1.3},g);el('path',{d:'M'+(x+.6)+' '+(y-15)+'h9l-2.6 3 2.6 3h-9z',fill:'var(--moss)'},g);}
+  function step(x,y,r,cls){el('ellipse',{cx:x,cy:y,rx:1.9,ry:2.6,fill:'var(--line)',transform:'rotate('+r+' '+x+' '+y+')','class':cls||''},layer);}
+  function draw(){
+    while(layer.firstChild)layer.removeChild(layer.firstChild);
+    var p=st.u/100, at=len*p;
+    done.setAttribute('stroke-dasharray',at+' '+len);
+    for(var i=0;i<st.week;i++){var s=treeSpots[i];tree(s[0],s[1],(!first&&i>=prev.week)?'pop':'');}
+    var huts=0;
+    for(var k=1;k<5;k++){var d=len*k/5;if(at>=d){huts++;var q=pt(d),n=norm(d);hut(q.x-n.x*16,q.y-n.y*16,(!first&&huts>prev.huts)?'pop':'');}}
+    for(var j=0;j<st.steps;j++){var dd=at-8-j*7;if(dd<2)dd=2+j*.5;var a=pt(dd),nn=norm(dd),side=(j%2?3:-3);step(a.x+nn.x*side,a.y+nn.y*side,0,(!first&&j>=prev.steps)?'pop':'');}
+    for(var f=0;f<st.flags;f++){var fd=at-6-f*13;if(fd<6)fd=6+f*3;var b=pt(fd),m=norm(fd);flag(b.x+m.x*11,b.y+m.y*11,(!first&&f>=prev.flags)?'pop':'');}
+    var c=pt(at);el('circle',{cx:c.x,cy:c.y,r:7,fill:'var(--verm)',stroke:'var(--paper)','stroke-width':2.5},layer);
+    document.getElementById('nSteps').textContent=st.steps;
+    document.getElementById('nFlags').textContent=st.flags;
+    document.getElementById('legend').textContent='道＝理解できた '+st.u+'／100問・山小屋＝越えたステージ '+huts+'・木＝今週やった日 '+st.week+'日';
+    prev={steps:st.steps,flags:st.flags,week:st.week,huts:huts};first=false;
+  }
+  function act(a){
+    if(a==='ok'||a==='ng'||a==='cp'){
+      if(!st.active){st.week=Math.min(7,st.week+1);st.active=true;}
+      if(a==='ok'){st.u=Math.min(100,st.u+1);st.steps++;}
+      if(a==='ng'){st.steps++;}
+      if(a==='cp'){st.flags++;}
+    }else if(a==='day'){st.steps=0;st.flags=0;st.active=false;prev.steps=0;prev.flags=0;}
+    else if(a==='week'){st.steps=0;st.flags=0;st.active=false;st.week=0;prev={steps:0,flags:0,week:0,huts:prev.huts};}
+    else if(a==='reset'){st={u:23,steps:3,flags:2,week:3,active:true};first=true;}
+    draw();
+  }
+  document.querySelectorAll('[data-act]').forEach(function(b){b.addEventListener('click',function(){act(b.dataset.act);});});
+  draw();
+
+  // 記録：棒グラフ
+  var bars=document.getElementById('bars');
+  var days=['月','火','水','木','金','土','日'],att=[0,4,2,0,6,0,0],und=[0,2,1,0,4,0,0],last=[2,3,0,1,2,0,0];
+  var H=110,base=130,scale=H/6;
+  days.forEach(function(d,i){
+    var x=14+i*38;
+    el('rect',{x:x-6,y:base-last[i]*scale,width:8,height:Math.max(1,last[i]*scale),rx:2,fill:'var(--hair)'},bars);
+    el('rect',{x:x+4,y:base-att[i]*scale,width:18,height:Math.max(2,att[i]*scale),rx:3,fill:'var(--line)'},bars);
+    if(und[i])el('rect',{x:x+4,y:base-und[i]*scale,width:18,height:und[i]*scale,rx:3,fill:'var(--verm)'},bars);
+    var t=el('text',{x:x+8,y:base+16,'font-size':11,fill:'var(--muted)','text-anchor':'middle'},bars);t.textContent=d;
+    if(att[i]){var v=el('text',{x:x+13,y:base-att[i]*scale-4,'font-size':10,fill:'var(--ink)','text-anchor':'middle'},bars);v.textContent=att[i];}
+  });
+  var cards=document.getElementById('cards'),dots=document.querySelectorAll('#dots i');
+  cards.addEventListener('scroll',function(){var w=cards.firstElementChild.offsetWidth+10;var i=Math.round(cards.scrollLeft/w);dots.forEach(function(d,k){d.classList.toggle('on',k===i);});},{passive:true});
+
+  // 切替ボタン
+  document.querySelectorAll('[data-seg]').forEach(function(b){b.addEventListener('click',function(){b.parentElement.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false');});});});
+
+  // 守り方：シート
+  var sheet=document.getElementById('sheet'),title=document.getElementById('sheetTitle'),body=document.getElementById('sheetBody');
+  var freq='毎回',paused=false;
+  function open(t,opts,cur,on){title.textContent=t;body.innerHTML='';opts.forEach(function(o){var b=document.createElement('button');b.type='button';b.className='opt';b.setAttribute('role','radio');b.setAttribute('aria-checked',o[0]===cur?'true':'false');b.innerHTML='<b></b><span></span>';b.firstChild.textContent=o[0];b.lastChild.textContent=o[1]||'';b.addEventListener('click',function(){on(o[0]);sheet.hidden=true;});body.appendChild(b);});sheet.hidden=false;}
+  sheet.addEventListener('click',function(e){if(e.target===sheet)sheet.hidden=true;});
+  function renderRule(){
+    var part=document.getElementById('freqPart');
+    if(freq==='出さない'){part.innerHTML='<button class="chip" type="button" data-sheet="freq">1問なしで</button>、';}
+    else{part.innerHTML='<button class="chip" type="button" data-sheet="freq">'+freq+'</button> 1問。<br>そのあと';}
+    bindChips();
+  }
+  function bindChips(){document.querySelectorAll('#ruleText [data-sheet]').forEach(function(c){c.onclick=function(){
+    var k=c.dataset.sheet;
+    if(k==='freq')open('開く前の1問',[['毎回','開くたびに1問'],['30分に1回まで','続けて開く時は出さない'],['出さない','目的と時間だけ決める']],freq,function(v){freq=v;renderRule();});
+    if(k==='apps')open('守るアプリ',[['YouTube・X ほか2つ','YouTube、X、Instagram、TikTok'],['YouTube と X だけ',''],['すべての SNS と動画','']],'YouTube・X ほか2つ',function(v){c.textContent=v;});
+    if(k==='purpose')open('目的と時間',[['目的と時間','候補：調べもの・連絡・休憩 ほか'],['候補を編集する','足す・消す・並べ替え']],'目的と時間',function(){});
+  };});}
+  bindChips();
+  document.getElementById('restBtn').addEventListener('click',function(){
+    var stEl=document.getElementById('state'),tx=document.getElementById('stateText'),btn=this;
+    if(paused){paused=false;stEl.classList.remove('paused');tx.textContent='動いています';btn.textContent='休む';return;}
+    open('どのくらい休みますか',[['15分','0:43 まで'],['1時間','1:28 まで'],['今日はもう休む','明日の朝に戻ります']],'',function(v){paused=true;stEl.classList.add('paused');tx.textContent=(v==='今日はもう休む'?'今日は休み中':v+'休み中');btn.textContent='再開';});
+  });
+})();
+</script>
