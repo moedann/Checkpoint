@@ -99,8 +99,11 @@ class FakeBridge extends NanishiniBridge {
   @override
   Future<void> openNotificationSettings() async {}
 
+  final pausedMinutes = <int>[];
   @override
-  Future<void> pauseForMinutes(int minutes) async {}
+  Future<void> pauseForMinutes(int minutes) async {
+    pausedMinutes.add(minutes);
+  }
 
   @override
   Future<void> pauseUntilNextAppOpen() async {}
@@ -376,11 +379,20 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('設定'));
     await tester.pumpAndSettle();
-    expect(find.text('30分に1回まで・アプリを開く前に1問'), findsOneWidget);
-    await tester.tap(find.text('頻度'));
-    await tester.pumpAndSettle();
+    // Digital Wellbeing 型（D-054）：状態カード・守るアプリ・その場の3択
+    expect(find.text('守っています'), findsOneWidget);
+    expect(find.text('一時停止'), findsOneWidget);
+    expect(find.text('続けて開く時は出さない'), findsOneWidget);
+    expect(find.text('めざす検定'), findsNothing);
+    expect(find.text('使用する問題冊子'), findsNothing);
     await tester.tap(find.text('毎回'));
     await tester.pumpAndSettle();
     expect(bridge.savedFrequencies, [ReviewFrequency.every]);
+    await tester.tap(find.byKey(const ValueKey('settings_pause')));
+    await tester.pumpAndSettle();
+    expect(find.text('どのくらい止めますか'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('pause_15')));
+    await tester.pumpAndSettle();
+    expect(bridge.pausedMinutes, [15]);
   });
 }
