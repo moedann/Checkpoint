@@ -30,4 +30,18 @@ class ForegroundEventFilterTest {
     @Test fun otherEventsDoNotCount() {
         assertFalse(ForegroundEventFilter.accept(AccessibilityEvent.TYPE_VIEW_CLICKED, active))
     }
+
+    @Test fun removedWindowNeverCounts() {
+        val removed = 0x02
+        assertFalse(ForegroundEventFilter.accept(AccessibilityEvent.TYPE_WINDOWS_CHANGED, removed or active))
+        assertFalse(ForegroundEventFilter.accept(AccessibilityEvent.TYPE_WINDOWS_CHANGED, removed or focused))
+    }
+
+    @Test fun activeWindowOfAnotherAppContradicts() {
+        val own = "com.example.nanisini"
+        assertTrue(ActiveWindowCheck.contradicts("com.google.android.youtube", "com.google.android.apps.nexuslauncher", own))
+        assertFalse(ActiveWindowCheck.contradicts("com.google.android.youtube", "com.google.android.youtube", own))
+        assertFalse(ActiveWindowCheck.contradicts("com.google.android.youtube", own, own))
+        assertFalse(ActiveWindowCheck.contradicts("com.google.android.youtube", null, own))
+    }
 }

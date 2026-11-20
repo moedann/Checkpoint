@@ -110,6 +110,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(bridge.deletedPacks, ['p-uuid']);
   });
+  testWidgets('自分で作った本は本の画面から問題を足せる。取り込んだ問題集には出さない', (tester) async {
+    await tester.pumpWidget(_app(BookScreen(bridge: FakeBridge(snapshot: _snapshot()), bookId: 'b1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('book_add')), findsOneWidget);
+    expect(find.text('この本で解く'), findsOneWidget);
+  });
+
 }
 
 class _DeleteBridge extends FakeBridge {

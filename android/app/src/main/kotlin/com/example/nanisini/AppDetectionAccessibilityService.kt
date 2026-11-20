@@ -188,6 +188,11 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             return
         }
 
+        val activeWindowPackage = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+        if (ActiveWindowCheck.contradicts(packageName, activeWindowPackage, this.packageName)) {
+            flowLog { "ignore $packageName: active window is $activeWindowPackage" }
+            return
+        }
         val previous = sessionManager.foregroundPackage()
         val decision = sessionManager.onForegroundAppChanged(packageName, info.label)
         decision.replacedSession?.let { replaced ->

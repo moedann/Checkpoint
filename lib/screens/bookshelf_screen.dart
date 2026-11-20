@@ -404,6 +404,13 @@ class _BookScreenState extends State<BookScreen> {
     await load();
   }
 
+  Future<void> addQuestion() async {
+    final r = await questionDialog(context, null);
+    if (r == null) return;
+    await widget.bridge.addReviewQuestion(widget.bookId, r.$1, r.$2);
+    await load();
+  }
+
   Future<void> menu(String v, BookProgress b) async {
     if (v == 'rename') {
       final s = await textDialog(context, '本の名前を変える', '名前', b.book.title);
@@ -478,12 +485,33 @@ class _BookScreenState extends State<BookScreen> {
                 const SizedBox(height: 10),
                 TwoToneBar(total: b.total, attempted: b.attempted, understood: b.understood),
                 const SizedBox(height: 18),
-                FilledButton(
-                  key: const ValueKey('book_solve'),
-                  onPressed: b.total == 0 ? null : () => solve(),
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                  child: Text(b.total == 0 ? 'まだ問題がありません' : 'この本で解く'),
-                ),
+                // 空の本は「問題を足す」が主役。問題がある本は「解く」が主役で、足すは横の控えめなボタン（2026-11-20 実機：足す場所が見つからない）。
+                if (b.total == 0 && !isPack)
+                  FilledButton.icon(
+                    key: const ValueKey('book_add'),
+                    onPressed: addQuestion,
+                    icon: const Icon(Icons.add),
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                    label: const Text('問題を足す'),
+                  )
+                else ...[
+                  FilledButton(
+                    key: const ValueKey('book_solve'),
+                    onPressed: b.total == 0 ? null : () => solve(),
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                    child: Text(b.total == 0 ? 'まだ問題がありません' : 'この本で解く'),
+                  ),
+                  if (!isPack) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      key: const ValueKey('book_add'),
+                      onPressed: addQuestion,
+                      icon: const Icon(Icons.add),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                      label: const Text('問題を足す'),
+                    ),
+                  ],
+                ],
                 const SizedBox(height: 12),
                 SegmentedButton<bool>(
                   key: const ValueKey('book_use'),
