@@ -56,9 +56,10 @@ class _BookshelfScreenState extends State<BookshelfScreen> {
     final using = progress.books.where((b) => b.inUse).toList();
     final resting = progress.books.where((b) => !b.inUse).toList();
     final days = daysUntilExam(d.journey, DateTime.now());
-    // 文字が大きい時と TalkBack では、縦書きの背表紙は読みにくいので行の一覧にする（§4）。
-    final mq = MediaQuery.of(context);
-    final asList = mq.textScaler.scale(10) > 13 || mq.accessibleNavigation;
+    // 文字が大きい時は、縦書きの背表紙は読みにくいので行の一覧にする（§4）。
+    // accessibleNavigation は使わない：このアプリ自身のユーザー補助サービスが有効だと常に true になり、
+    // 本棚が一覧になってしまった（2026-11-20 実機）。TalkBack では背表紙のラベルを読み上げる。
+    final asList = MediaQuery.textScalerOf(context).scale(10) > 13;
     return Scaffold(
       body: SafeArea(
         child: RefreshIndicator(

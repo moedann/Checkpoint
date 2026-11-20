@@ -466,7 +466,10 @@ class NativeSettingsRepository(context: Context) {
 
     private fun seedQuestionBooksIfNeeded() {
         val now = System.currentTimeMillis()
-        if (getQuestionBooks().isEmpty()) {
+        // 初期冊子は最初の1回だけ作る。ユーザーが全部消した後に作り直さない（2026-11-20 実機：削除しても戻った）。
+        val firstTime = !prefs.getBoolean(KEY_BOOKS_SEEDED, false)
+        prefs.edit().putBoolean(KEY_BOOKS_SEEDED, true).apply()
+        if (firstTime && getQuestionBooks().isEmpty()) {
             writeQuestionBooks(listOf(QuestionBookModel(DEFAULT_BOOK_ID, "初期問題冊子", now, now)))
             val migrated = getReviewQuestions().map { if (it.bookId.isBlank()) it.copy(bookId = DEFAULT_BOOK_ID, updatedAt = now) else it }
             if (migrated.isNotEmpty()) writeReviewQuestions(migrated)
@@ -633,6 +636,7 @@ class NativeSettingsRepository(context: Context) {
         private const val KEY_JOURNEY_EXAM_NAME = "journey_exam_name"
         private const val KEY_JOURNEY_EXAM_DATE = "journey_exam_date"
         private const val KEY_JOURNEY_STARTED_ON = "journey_started_on"
+        private const val KEY_BOOKS_SEEDED = "question_books_seeded"
         const val DEFAULT_BOOK_ID = "default-question-book"
     }
 }
