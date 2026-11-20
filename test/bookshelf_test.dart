@@ -83,4 +83,38 @@ void main() {
       expect(pickNextQuestion(s)!.bookId, 'b1');
     }
   });
+
+  testWidgets('取り込んだ問題集の本は問題集として削除する（2026-11-20 実機）', (tester) async {
+    final base = _snapshot();
+    final snap = AppSnapshot(
+      introAccepted: true,
+      permissionSummary: base.permissionSummary,
+      pauseSummary: base.pauseSummary,
+      purposeCategories: const [],
+      purposeItems: const [],
+      activityCategories: const [],
+      privacyConfiguration: base.privacyConfiguration,
+      questionPacks: const [QuestionPackSummary(id: 'p-uuid', title: '模擬試験問題集', exam: '', questionCount: 1, createdAt: 1)],
+      packBooks: const [QuestionBook(id: 'p-uuid', title: '模擬試験問題集', createdAt: 1, updatedAt: 1)],
+      selectedQuestionBookIds: const {'p-uuid'},
+    );
+    final bridge = _DeleteBridge(snap);
+    await tester.pumpWidget(_app(BookScreen(bridge: bridge, bookId: 'p-uuid')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('AIで作った本'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('book_menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('削除する'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('削除').last);
+    await tester.pumpAndSettle();
+    expect(bridge.deletedPacks, ['p-uuid']);
+  });
+}
+
+class _DeleteBridge extends FakeBridge {
+  _DeleteBridge(AppSnapshot s) : super(snapshot: s);
+  final deletedPacks = <String>[];
+  @override
+  Future<void> deleteQuestionPack(String id) async => deletedPacks.add(id);
 }

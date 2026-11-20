@@ -370,7 +370,8 @@ class _BookScreenState extends State<BookScreen> {
     if (mounted) setState(() => data = value);
   }
 
-  bool get isPack => isPackId(widget.bookId);
+  // 取り込んだ問題集の本の ID は問題集の ID そのもの（PackJourney.books）。isPackId は問題の ID 用なので使わない（2026-11-20 実機：削除できなかった）。
+  bool get isPack => data?.questionPacks.any((p) => p.id == widget.bookId) ?? false;
 
   Future<void> setUse(bool use) async {
     final ids = data!.selectedQuestionBookIds.toSet();
