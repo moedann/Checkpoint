@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
 import '../bridge.dart';
@@ -8,6 +9,7 @@ import '../widgets/journey_ui.dart';
 import 'journey_goal_editor.dart';
 import 'quiz_screen.dart';
 import 'settings_screen.dart' show showPauseSheet;
+import 'trail_demo_screen.dart';
 
 /// ホーム（UI設計 v0.2 §5.2、B-1／B-2）。
 class HomeScreen extends StatefulWidget {
@@ -205,7 +207,11 @@ class _HomeState extends State<HomeScreen> {
                         padding: EdgeInsets.only(top: status.healthy ? 112 : 170, bottom: 120),
                         child: Opacity(
                           opacity: status.healthy ? 1 : .35,
-                          child: JourneyTrailView(trail: trail),
+                          // デバッグ版だけ：長押しで架空データの山を開く
+                          child: GestureDetector(
+                            onLongPress: kDebugMode ? () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const TrailDemoScreen())) : null,
+                            child: JourneyTrailView(trail: trail),
+                          ),
                         ),
                       ),
                     ),
