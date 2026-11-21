@@ -172,7 +172,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                 ],
               ),
-              const _Group('開いたときの流れ'),
+              const SizedBox(height: 14),
               _Card(
                 children: [
                   Padding(
@@ -245,7 +245,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   _Row(
                     key: const ValueKey('settings_exam'),
-                    title: '試験',
+                    title: '目指す試験',
                     value:
                         !exam.hasExam
                             ? 'まだ決めていません'
@@ -433,7 +433,7 @@ class _StatusCard extends StatelessWidget {
             : c.line;
     final title =
         broken
-            ? 'いま守れていません'
+            ? 'アプリを見張れていません'
             : off
             ? '止めています'
             : paused

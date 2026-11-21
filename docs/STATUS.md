@@ -240,3 +240,4 @@
 - 実機の指摘（2026-11-21）：本棚の「休ませている本」は意味が通らない → 段の名前を「開く前の1問に出す本」「開く前の1問に出さない本」、本の画面の切替を「開く前に出す／出さない」に変更。→ 長いとの指摘で「出題する本」「出題しない本」、切替「出題する／出題しない」に短縮。flutter test 141件・analyze 既存11件。実機での再確認はまだ。
 - 設定 rev3（2026-11-21、D-056）：settings_screen.dart を用事から作り直し。状態カードに直す手順を統合（_FixCard と「許可と動作」の行を削除）、開いたときの流れの3段（_FlowStep・_Chips）、試験の行（showJourneyGoalEditor）、このアプリについて→動作診断。候補の編集画面は既存のまま（モックの並べ替えは未実装）。flutter test 142件・analyze 既存11件・APK ビルド成功。実機未確認。
 - 候補の編集画面（2026-11-21、D-056）：management_screens.dart を作り直し（_CandidateScreen を目的・時間が来たらで共用。ReorderableListView・×・行で名前の変更・下の入力欄で追加）。Kotlin に CandidateOrder（保存した順＋新しい候補は後ろ）、setPurposeOrder／setActivityOrder、戻る場所は displayOrder を並べ替え順で入れ直す。旧ダイアログ（PurposeEditorDialog／ActivityEditorDialog）は削除。flutter test 144件・Kotlin 82件・analyze 既存11件・APK ビルド成功。実機未確認（重ね表示に並べ替えた順で出るか）。
+- 設定の文言修正（D-056の続き）：状態カード「いま守れていません」→「アプリを見張れていません」、「開いたときの流れ」の見出しを削除、「試験」→「目指す試験」。

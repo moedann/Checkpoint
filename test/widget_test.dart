@@ -391,9 +391,9 @@ void main() {
     // 用事から作り直した設定（D-056）：状態カード・守るアプリ・開いたときの流れ（1問→目的→時間が来たら）・試験
     expect(find.text('守っています'), findsOneWidget);
     expect(find.text('一時停止'), findsOneWidget);
-    expect(find.text('開いたときの流れ'), findsOneWidget);
+    expect(find.text('開いたときの流れ'), findsNothing);
     expect(find.text('時間が来たら'), findsOneWidget);
-    expect(find.text('試験'), findsOneWidget);
+    expect(find.text('目指す試験'), findsOneWidget);
     expect(find.text('許可と動作'), findsNothing);
     expect(find.text('めざす検定'), findsNothing);
     expect(find.text('使用する問題冊子'), findsNothing);
@@ -432,7 +432,7 @@ void main() {
     );
     await tester.pumpWidget(MaterialApp(theme: buildAppTheme(), home: SettingsScreen(bridge: bridge, snapshot: bridge.snapshot, onRefresh: () async {})));
     await tester.pumpAndSettle();
-    expect(find.text('いま守れていません'), findsOneWidget);
+    expect(find.text('アプリを見張れていません'), findsOneWidget);
     expect(find.text('✓ 他のアプリの上に表示'), findsOneWidget);
     expect(find.text('ユーザー補助をオン'), findsOneWidget);
     expect(find.text('開く ›'), findsOneWidget);
