@@ -201,11 +201,24 @@ h2{font-family:var(--display);font-size:20px;margin:0 0 8px}
   var MT=[[140,194],[196,112],[232,58],[262,102],[306,150],[340,194]], MS=[[232,58],[262,102],[306,150],[340,194],[244,194],[238,120]];
   var RIDGE=[[0,176],[34,150],[70,162],[118,128],[160,156],[196,140],[214,150],[280,122],[330,150],[360,140],[360,200],[0,200]];
   var P,fp=document.getElementById('fp');
-  function bz(t){var u=1-t;return[u*u*u*P[0][0]+3*u*u*t*P[1][0]+3*u*t*t*P[2][0]+t*t*t*P[3][0],u*u*u*P[0][1]+3*u*u*t*P[1][1]+3*u*t*t*P[2][1]+t*t*t*P[3][1]]}
-  function w(t){return 150*Math.pow(1-t,1.9)+2}
+  // P = {end:[x,y], pos:歩いた日数(小数), climb:0..1}
+  function tri(x){x=x-Math.floor(x);return x<.5?4*x-1:3-4*x}
+  function bz(t){
+    var e=P.end, x0=175, y0=340;
+    var y=y0-(y0-e[1])*(1-Math.pow(1-t,1.25));
+    var x=x0+(e[0]-x0)*Math.pow(t,.85);
+    var far=Math.pow(1-t,1.2), near=Math.min(1,t*3); // 足元は真ん中に固定し、先ほど大きく曲げる
+    // 平地：ゆるい曲がり。位置は「世界の距離」で決めるので、歩くと曲がりが手前へ流れてくる
+    var dist=P.pos+ (1/(1-Math.min(t,.999))-1)*4;
+    x+= (1-P.climb)*far*near*(150*Math.sin(dist*.22+1.3)+50*Math.sin(dist*.61));
+    // 斜面：つづら折り。登るほど折り返しが手前へ降りてくる
+    x+= P.climb*near*(18+70*(1-t))*tri(t*3.5-P.pos*.35);
+    return[x,y];
+  }
+  function w(t){return (P?120-50*P.climb:120)*Math.pow(1-t,2.4)+2}
   function nrm(t){var a=bz(Math.max(0,t-.005)),b=bz(Math.min(1,t+.005));var dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[-dy/l,dx/l]}
   function at(t,side){var p=bz(t),n=nrm(t),h=w(t)/2*side;return[p[0]+n[0]*h,p[1]+n[1]*h]}
-  function tOf(d){return 1-1/(1+d/4)}
+  function tOf(d){return .1+.9*(1-1/(1+d/4))}
   function pts(a){return a.map(function(q){return q[0].toFixed(1)+','+q[1].toFixed(1)}).join(' ')}
   function txt(g,x,y,s,size,anchor,weight){var t=el('text',{x:x,y:y,'font-size':size,'text-anchor':anchor||'start',fill:'var(--ink)','font-family':'var(--body)','font-weight':weight||500},g);t.textContent=s;return t}
 
@@ -271,22 +284,34 @@ h2{font-family:var(--display);font-size:20px;margin:0 0 8px}
     var gnd=el('g',{opacity:ground.toFixed(3)},fp);
     el('path',{d:'M0 '+(226+tilt*.6)+' Q110 '+(206+tilt*.6)+' 200 '+(222+tilt*.6)+' T360 '+(214+tilt*.6)+' V300 H0Z',fill:'var(--m3)'},gnd);
     el('path',{d:'M0 262 Q80 246 160 258 T360 250 V300 H0Z',fill:'var(--m4)'},gnd);
-    [[40,232,11],[58,238,8],[318,214,9],[302,220,6],[96,208,5]].forEach(function(b){var y=b[1]+tilt*.6;el('circle',{cx:b[0],cy:y,r:b[2],fill:'var(--moss)'},gnd);el('circle',{cx:b[0]+b[2]*.7,cy:y+2,r:b[2]*.7,fill:'var(--moss2)'},gnd)});
     // 道：麓までは平地を、登り始めたら山の斜面を山頂へ向かう
     var base=Tt([236,194]);base[1]=Math.min(base[1],900);
     var need=base[1]>215?(base[1]-215)/(base[1]-pk[1]):0;
     var f=Math.min(.94,Math.max(climb*.94,need));
     var end=[lerp(base[0],pk[0],f),lerp(base[1],pk[1]+6,f)];
-    P=[[175,300],[lerp(55,90,climb),lerp(250,240,climb)],[lerp(310,320,climb),lerp(228,end[1]+60,climb)],end];
-    var L=[],R=[];for(var i=0;i<=60;i++){var t=i/60;L.push(at(t,-1));R.unshift(at(t,1))}
-    el('polygon',{points:pts(L.concat(R)),fill:'var(--path)',stroke:'var(--hair)','stroke-width':1},fp);
+    P={end:end,pos:st.day+shift,climb:climb};
+    var road=el('g',{'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'},fp), N=90, cs=[];
+    for(var i=0;i<=N;i++)cs.push(bz(i/N));
+    [['var(--hair)',3],['var(--path)',0]].forEach(function(c){
+      for(var i=N-1;i>=0;i--){el('line',{x1:cs[i][0].toFixed(1),y1:cs[i][1].toFixed(1),x2:cs[i+1][0].toFixed(1),y2:cs[i+1][1].toFixed(1),stroke:c[0],'stroke-width':(w(i/N)+c[1]).toFixed(1)},road)}
+    });
+    var side=el('g',{},fp), pos=st.day+shift;
+    for(var d0=Math.floor(pos)-1;d0<pos+40;d0+=1.7){
+      var tt0=tOf(d0-pos); if(tt0<0.01||tt0>.95) continue;
+      var r=Math.sin(d0*12.9898)*43758.5453; r=r-Math.floor(r);
+      var sd=r<.5?-1:1, q=at(tt0,sd*(1.5+r)), sz=Math.pow(1-tt0,1.4)*22+1.5;
+      if(climb<.5){ var go=el('g',{opacity:(1-climb*2).toFixed(2)},side);
+        el('circle',{cx:q[0],cy:q[1]-sz*.6,r:sz*.7,fill:'var(--moss)'},go);el('circle',{cx:q[0]+sz*.45,cy:q[1]-sz*.45,r:sz*.5,fill:'var(--moss2)'},go); }
+      else { var gr=el('g',{opacity:((climb-.5)*2).toFixed(2)},side);
+        el('polygon',{points:pts([[q[0]-sz*.8,q[1]],[q[0]-sz*.3,q[1]-sz*.7],[q[0]+sz*.5,q[1]-sz*.5],[q[0]+sz*.9,q[1]]]),fill:'var(--line)'},gr); }
+    }
     var layer=el('g',{},fp);
     var left=TOTAL-st.day;
     [[30,'1か月後'],[7,'1週間後'],[1,'明日']].forEach(function(m){if(m[0]<left)post(tOf(m[0]-shift),m[1],layer)});
     var n=Math.min(10,st.hist[st.day]||0), dt=-0.07*shift;
-    for(var i2=0;i2<n;i2++){var tf=.03+i2*.022+dt;if(tf>0.005)foot(tf,i2,layer,(popFoot&&i2===n-1)?'pop':'')}
+    for(var i2=0;i2<n;i2++){var tf=.27+i2*.018+dt;if(tf>0.2)foot(tf,i2,layer,(popFoot&&i2===n-1)?'pop':'')}
     var fl=Math.min(3,st.flags[st.day]||0);
-    for(var j=0;j<fl;j++){var tt=.10+j*.03+dt;if(tt>0.01)flag(tt,j,layer,(popFlag&&j===fl-1)?'pop':'')}
+    for(var j=0;j<fl;j++){var tt=.33+j*.03+dt;if(tt>0.2)flag(tt,j,layer,(popFlag&&j===fl-1)?'pop':'')}
   }
 
   /* ---------- 全体の道（三人称） ---------- */
