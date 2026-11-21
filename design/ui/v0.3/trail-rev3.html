@@ -269,7 +269,8 @@ h2{font-family:var(--display);font-size:20px;margin:0 0 8px}
     var T=function(q){return[236+(q[0]-236)*k,H+(q[1]-H)*k]};
     var peak=T([232,58]), tilt=Math.max(0,46-peak[1]);  // 山頂が画面から出ないよう、見上げる
     var Tt=function(q){var r=T(q);return[r[0],r[1]+tilt]};
-    var climb=sm(.6,.92,p), ground=1-sm(.5,.8,p);
+    // 山の麓の高さ。麓が手前に来るほど登り始める（日数ではなく見え方で決めるので、つなぎ目が出ない）
+    var baseY=H+(194-H)*k+tilt, climb=sm(245,350,baseY);
     el('rect',{x:0,y:0,width:360,height:300,fill:'url(#sky)'},fp);
     el('polygon',{points:pts(RIDGE.map(function(q){return[180+(q[0]-180)*k2,H+(q[1]-H)*k2+tilt]})),fill:'var(--m1b)'},fp);
     el('path',{d:'M0 '+(196+tilt)+' Q90 '+(182+tilt)+' 170 '+(192+tilt)+' T360 '+(188+tilt)+' V300 H0Z',fill:'var(--m2)'},fp);
@@ -281,14 +282,16 @@ h2{font-family:var(--display);font-size:20px;margin:0 0 8px}
     var lb=el('g',{},fp);el('rect',{x:pk[0]-86,y:pk[1]-30,width:78,height:18,rx:9,fill:'var(--card)',opacity:.92},lb);
     txt(lb,pk[0]-47,pk[1]-17,'試験 1月10日',10,'middle');
     // 手前の平地は、登り始めると消える
-    var gnd=el('g',{opacity:ground.toFixed(3)},fp);
-    el('path',{d:'M0 '+(226+tilt*.6)+' Q110 '+(206+tilt*.6)+' 200 '+(222+tilt*.6)+' T360 '+(214+tilt*.6)+' V300 H0Z',fill:'var(--m3)'},gnd);
-    el('path',{d:'M0 262 Q80 246 160 258 T360 250 V300 H0Z',fill:'var(--m4)'},gnd);
+    // 手前の平地は麓より手前（下）にだけ描く。麓が画面の下へ抜けると平地も無くなる
+    var gnd=el('g',{},fp), gy=function(y){return Math.max(y+tilt,baseY-4).toFixed(1)};
+    el('path',{d:'M0 '+gy(226)+' Q110 '+gy(206)+' 200 '+gy(222)+' T360 '+gy(214)+' V340 H0Z',fill:'var(--m3)'},gnd);
+    el('path',{d:'M0 '+gy(262)+' Q80 '+gy(246)+' 160 '+gy(258)+' T360 '+gy(250)+' V340 H0Z',fill:'var(--m4)'},gnd);
     // 道：麓までは平地を、登り始めたら山の斜面を山頂へ向かう
-    var base=Tt([236,194]);base[1]=Math.min(base[1],900);
+    var base=[236,Math.min(baseY,900)];
     var need=base[1]>215?(base[1]-215)/(base[1]-pk[1]):0;
     var f=Math.min(.94,Math.max(climb*.94,need));
     var end=[lerp(base[0],pk[0],f),lerp(base[1],pk[1]+6,f)];
+    climb=f/.94;
     P={end:end,pos:st.day+shift,climb:climb};
     var road=el('g',{'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'},fp), N=90, cs=[];
     for(var i=0;i<=N;i++)cs.push(bz(i/N));
