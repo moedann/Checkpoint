@@ -216,3 +216,9 @@ Dart 3.7.2でも同じ31件をpackage:testの一時ハーネスで先行実行�
 - `flutter test`：142件成功（widget_test の設定テストを新しい並びに更新、動いていない時に直す手順を並べるテストを追加）。最初の実行で流れの段の左列が13pxはみ出し、描き方を変えて解消。
 - テスト内で通常時・動いていない時を画像にして配置を確認（幅400で「30分に1回」が2行になるため「30分おき」に変更）。確認用の画像とテストは消した。
 - `flutter analyze` 既存11件、`flutter build apk --debug` 成功。Kotlin は変更なし（未実行）。実機未確認（V14 を差し替え）。
+
+## 候補の編集画面（2026-11-21、D-056）
+- `flutter test`：144件成功（新規 candidates_test 2件：ドラッグで並べ替えて順番を保存、追加、削除、初期の候補に×が無い、空の名前は足さない）。
+- `gradlew :app:testDebugUnitTest`：82件成功（新規 CandidateOrderTest 3件）。
+- `flutter analyze` 既存11件、`flutter build apk --debug` 成功。
+- 実機未確認：DEVICE_CHECK V18。

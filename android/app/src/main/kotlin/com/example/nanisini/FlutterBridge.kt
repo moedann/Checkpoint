@@ -144,6 +144,14 @@ class FlutterBridge(
                     val item = call.arguments as? Map<String, Any?>
                     result.success(repository.updateActivityCategory(item?.toActivityCategoryModel() ?: error("missing item")))
                 }
+                "setPurposeOrder" -> {
+                    repository.setPurposeOrder(call.argument<List<String>>("ids").orEmpty())
+                    result.success(null)
+                }
+                "setActivityOrder" -> {
+                    repository.setActivityOrder(call.argument<List<String>>("ids").orEmpty())
+                    result.success(null)
+                }
                 "deleteActivityCategory" -> {
                     result.success(repository.deleteActivityCategory(call.argument<String>("id").orEmpty()))
                 }
