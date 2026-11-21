@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:nanisini/bridge.dart';
 import 'package:nanisini/main.dart';
+import 'package:nanisini/screens/settings_screen.dart';
+import 'package:nanisini/theme/app_theme.dart';
 
 class FakeBridge extends NanishiniBridge {
   FakeBridge({required this.snapshot});
@@ -373,6 +375,7 @@ void main() {
           serviceRunning: true,
           lastDetectedApp: '',
           exclusionStatus: '成功',
+          timerNotificationsEnabled: true,
         ),
         pauseSummary: const FeaturePauseSummary(description: '一時停止はありません。'),
         purposeCategories: const [],
@@ -385,10 +388,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('設定'));
     await tester.pumpAndSettle();
-    // Digital Wellbeing 型（D-054）：状態カード・守るアプリ・その場の3択
+    // 用事から作り直した設定（D-056）：状態カード・守るアプリ・開いたときの流れ（1問→目的→時間が来たら）・試験
     expect(find.text('守っています'), findsOneWidget);
     expect(find.text('一時停止'), findsOneWidget);
-    expect(find.text('続けて開く時は出さない'), findsOneWidget);
+    expect(find.text('開いたときの流れ'), findsOneWidget);
+    expect(find.text('時間が来たら'), findsOneWidget);
+    expect(find.text('試験'), findsOneWidget);
+    expect(find.text('許可と動作'), findsNothing);
     expect(find.text('めざす検定'), findsNothing);
     expect(find.text('使用する問題冊子'), findsNothing);
     await tester.tap(find.text('毎回'));
@@ -400,5 +406,36 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('pause_15')));
     await tester.pumpAndSettle();
     expect(bridge.pausedMinutes, [15]);
+  });
+
+  testWidgets('動いていない時は、状態カードに直す手順を並べる（D-056）', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final bridge = FakeBridge(
+      snapshot: AppSnapshot(
+        introAccepted: true,
+        permissionSummary: const PermissionSummary(
+          accessibilityEnabled: false,
+          overlayEnabled: true,
+          serviceRunning: false,
+          lastDetectedApp: '',
+          exclusionStatus: '',
+          timerNotificationsEnabled: true,
+        ),
+        pauseSummary: const FeaturePauseSummary(description: '一時停止はありません。'),
+        purposeCategories: const [],
+        purposeItems: const [],
+        activityCategories: const [],
+        privacyConfiguration: const PrivacyConfiguration(summary: ''),
+      ),
+    );
+    await tester.pumpWidget(MaterialApp(theme: buildAppTheme(), home: SettingsScreen(bridge: bridge, snapshot: bridge.snapshot, onRefresh: () async {})));
+    await tester.pumpAndSettle();
+    expect(find.text('いま守れていません'), findsOneWidget);
+    expect(find.text('✓ 他のアプリの上に表示'), findsOneWidget);
+    expect(find.text('ユーザー補助をオン'), findsOneWidget);
+    expect(find.text('開く ›'), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings_pause')), findsNothing);
   });
 }
