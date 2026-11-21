@@ -171,6 +171,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                 ],
               ),
+              // よく開いているアプリの提案（D-057）。守るかは本人が決める
+              if (s.suggestedApps.isNotEmpty) ...[
+                const _Group('よく開いているアプリ', right: '直近7日'),
+                _Card(
+                  children: [
+                    for (final app in s.suggestedApps)
+                      ListTile(
+                        key: ValueKey('suggest_${app.packageName}'),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(9),
+                          child: app.iconBytes == null
+                              ? const SizedBox(width: 34, height: 34, child: Icon(Icons.apps_rounded))
+                              : Image.memory(app.iconBytes!, width: 34, height: 34),
+                        ),
+                        title: Text(app.label, style: const TextStyle(fontSize: 15)),
+                        subtitle: Text(
+                          '${app.opens}回・${formatUsage(app.minutes * 60)}',
+                          style: TextStyle(fontSize: 12.5, color: c.muted),
+                        ),
+                        trailing: FilledButton.tonal(
+                          key: ValueKey('suggest_add_${app.packageName}'),
+                          onPressed: _busy
+                              ? null
+                              : () {
+                                  final ids = s.targetApps.where((a) => a.enabled).map((a) => a.packageName).toSet()
+                                    ..add(app.packageName);
+                                  _run(() => widget.bridge.setEnabledTargetPackages(ids));
+                                },
+                          child: const Text('守る'),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 14),
               _Card(
                 children: [
@@ -650,6 +685,8 @@ class DataPrivacyScreen extends StatelessWidget {
               Text(summary, style: Theme.of(context).textTheme.bodyLarge),
               const SizedBox(height: 12),
               const Text('保存期間：無期限（端末内のみ）'),
+              const SizedBox(height: 6),
+              const Text('よく開いているアプリの提案に使う、アプリごとの回数と時間は14日分だけ残します（利用履歴の削除で消えます）。'),
             ],
           ),
         ),

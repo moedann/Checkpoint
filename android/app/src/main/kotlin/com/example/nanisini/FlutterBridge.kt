@@ -4,6 +4,7 @@ import android.app.Activity
 import android.Manifest
 import android.os.Build
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.provider.Settings
 import android.graphics.Bitmap
@@ -21,18 +22,18 @@ class FlutterBridge(
     val packFilePicker = QuestionPackFilePicker(activity)
     // App enumeration and icon PNG conversion are expensive. Reuse the result
     // instead of rebuilding and retransferring it on every activity resume.
-    private val installedTargetAppsCache: List<Map<String, Any?>> by lazy(LazyThreadSafetyMode.NONE) {
-        loadInstalledTargetApps()
+    private val launcherApps: Map<String, android.content.pm.ResolveInfo> by lazy(LazyThreadSafetyMode.NONE) {
+        activity.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .associateBy { it.activityInfo.packageName }
     }
+    private val appEntryCache = mutableMapOf<String, Map<String, Any?>>()
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         try {
             when (call.method) {
                 "getAppState" -> result.success(repository.loadState(permissionChecker(), AppDetectionAccessibilityService.isRunning, repository.getLastDetectedApp(), repository.getExclusionStatus(), AppDetectionAccessibilityService::class.java.name).toMap() + mapOf(
-                    "targetApps" to installedTargetAppsCache.map { app ->
-                        val packageName = app["packageName"] as String
-                        app + ("enabled" to (packageName in repository.getEnabledTargetPackages()))
-                    },
+                    "targetApps" to targetAppEntries(),
+                    "suggestedApps" to suggestedApps(),
                     "activeSession" to AppDetectionAccessibilityService.current()?.activeSessionSummary(),
                 ))
                 "getMonthlyDashboard" -> {
@@ -58,6 +59,7 @@ class FlutterBridge(
                 }
                 "deleteUsageHistory" -> historyRepository.deleteHistory {
                     repository.clearReturnLog()
+                    repository.usageTally.clear()
                     activity.runOnUiThread { result.success(null) }
                 }
                 "deleteAllData" -> historyRepository.deleteHistory {
@@ -111,8 +113,7 @@ class FlutterBridge(
                 "setReviewCaptchaEnabled" -> { repository.setReviewCaptchaEnabled(call.argument<Boolean>("enabled") ?: true); result.success(null) }
                 "setEnabledTargetPackages" -> {
                     val packages = call.argument<List<String>>("packageNames").orEmpty().toSet()
-                    val installedPackages = installedTargetAppsCache
-                        .mapNotNullTo(hashSetOf()) { it["packageName"] as? String }
+                    val installedPackages = launcherApps.keys
                     // The UI intentionally omits uninstalled candidates. Preserve their
                     // existing defaults/settings when the user edits visible switches.
                     val enabled = (repository.getEnabledTargetPackages() - installedPackages) +
@@ -197,22 +198,33 @@ class FlutterBridge(
 
     private fun permissionChecker(): PermissionChecker = PermissionChecker(activity.applicationContext)
 
-    private fun loadInstalledTargetApps(): List<Map<String, Any?>> {
-        val packageManager = activity.packageManager
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val installedByPackage = packageManager.queryIntentActivities(intent, 0)
-            .associateBy { it.activityInfo.packageName }
-        return SupportedTargetApps.all.asSequence()
-            .mapNotNull { target -> installedByPackage[target.packageName]?.let { target to it } }
-            .map {
-                mapOf<String, Any?>(
-                    "packageName" to it.first.packageName,
-                    "label" to it.second.loadLabel(packageManager).toString().ifBlank { it.first.displayName },
-                    "icon" to drawableToPng(it.second.loadIcon(packageManager)),
-                )
-            }
+    private fun appEntry(packageName: String): Map<String, Any?>? = appEntryCache[packageName] ?: run {
+        val info = launcherApps[packageName] ?: return null
+        val pm = activity.packageManager
+        val fallback = SupportedTargetApps.all.firstOrNull { it.packageName == packageName }?.displayName ?: packageName
+        mapOf<String, Any?>(
+            "packageName" to packageName,
+            "label" to info.loadLabel(pm).toString().ifBlank { fallback },
+            "icon" to drawableToPng(info.loadIcon(pm)),
+        ).also { appEntryCache[packageName] = it }
+    }
+
+    /** 守るアプリ：固定の一覧と、提案から足したアプリのうち端末に入っているもの（D-057）。 */
+    private fun targetAppEntries(): List<Map<String, Any?>> {
+        val enabled = repository.getEnabledTargetPackages()
+        return (SupportedTargetApps.packageNames + enabled).mapNotNull { pkg -> appEntry(pkg)?.plus("enabled" to (pkg in enabled)) }
             .sortedBy { (it["label"] as String).lowercase() }
-            .toList()
+    }
+
+    /** よく開いているアプリの提案（D-057）。守っているもの・このアプリ・用事のアプリ（地図・仕事効率化）は出さない。 */
+    private fun suggestedApps(): List<Map<String, Any?>> {
+        val enabled = repository.getEnabledTargetPackages()
+        val pm = activity.packageManager
+        fun utility(pkg: String) = runCatching { pm.getApplicationInfo(pkg, 0).category }.getOrNull()
+            ?.let { it == ApplicationInfo.CATEGORY_MAPS || it == ApplicationInfo.CATEGORY_PRODUCTIVITY } ?: false
+        return repository.usageTally.suggest(java.time.LocalDate.now().toEpochDay(), exclude = { pkg ->
+            pkg in enabled || pkg == activity.packageName || pkg !in launcherApps || utility(pkg)
+        }).mapNotNull { s -> appEntry(s.packageName)?.plus(mapOf("opens" to s.opens, "minutes" to s.minutes)) }
     }
 
     private fun drawableToPng(drawable: Drawable): ByteArray {

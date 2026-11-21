@@ -10,6 +10,8 @@ class NativeSettingsRepository(context: Context) {
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     /** 取り込んだ問題集（JSON v2、D-Q10〜D-Q18）。 */
     val questionPacks = QuestionPackStore(appContext)
+    /** よく開いているアプリの提案用の集計（D-057）。 */
+    val usageTally = AppUsageTally({ prefs.getString(KEY_USAGE_TALLY, null) }, { prefs.edit().putString(KEY_USAGE_TALLY, it).apply() })
 
     init {
         recordVersionInfo()
@@ -145,14 +147,13 @@ class NativeSettingsRepository(context: Context) {
         if (!prefs.contains(KEY_ENABLED_TARGET_PACKAGES)) {
             return SupportedTargetApps.defaultEnabledPackageNames
         }
-        return prefs.getStringSet(KEY_ENABLED_TARGET_PACKAGES, emptySet())
-            ?.intersect(SupportedTargetApps.packageNames)
-            ?: emptySet()
+        // 固定の一覧以外も、提案から本人が足したものは守る（D-057）
+        return prefs.getStringSet(KEY_ENABLED_TARGET_PACKAGES, emptySet())?.toSet() ?: emptySet()
     }
 
     fun setEnabledTargetPackages(packageNames: Set<String>) {
         prefs.edit()
-            .putStringSet(KEY_ENABLED_TARGET_PACKAGES, packageNames.intersect(SupportedTargetApps.packageNames))
+            .putStringSet(KEY_ENABLED_TARGET_PACKAGES, packageNames.filter { it.isNotBlank() }.toSet())
             .apply()
     }
 
@@ -613,6 +614,7 @@ class NativeSettingsRepository(context: Context) {
         private const val KEY_LAST_DETECTED_APP = "last_detected_app"
         private const val KEY_EXCLUSION_STATUS = "exclusion_status"
         private const val KEY_ENABLED_TARGET_PACKAGES = "enabled_target_packages"
+        private const val KEY_USAGE_TALLY = "app_usage_tally"
         private const val KEY_RECENT_ACTIVITY_DETAILS = "recent_activity_details"
         private const val KEY_USER_PURPOSE_ITEMS = "user_purpose_items"
         private const val KEY_USER_ACTIVITY_CATEGORIES = "user_activity_categories"

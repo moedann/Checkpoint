@@ -173,6 +173,9 @@ class AppDetectionAccessibilityService : AccessibilityService() {
         // Our own overlay and an IME are transient windows layered over the real
         // foreground app. They must not replace/pause that app's session or timer UI.
         if (exclusion.reason == "self" || exclusion.reason == "ime") return
+        // よく開いているアプリの提案用に、除外されないアプリの回数と前面時間を数える（D-057）
+        if (exclusion.excluded) repository.usageTally.stop(System.currentTimeMillis())
+        else repository.usageTally.enter(packageName, System.currentTimeMillis(), java.time.LocalDate.now().toEpochDay())
         if (exclusion.excluded || !isTargetApp) {
             // 開く前の画面（1問・目的と時間）を、ホーム画面やほかのアプリの上に残さない。下書きは残し、次に開いた時に続きから出す
             if (coordinator.currentModal == ModalOverlay.START && overlayController.isStartOverlayShowing()) {
@@ -626,6 +629,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
 
     private fun enterSafetyState() {
         safeToShow = false
+        if (::repository.isInitialized) repository.usageTally.stop(System.currentTimeMillis())
         sessionManager.pauseForegroundSession()?.let { if (historyCoordinator.hasRecord(it.packageName)) historyCoordinator.checkpoint(it, sessionManager.elapsedMillis(it)) }
         if (::scheduler.isInitialized) scheduler.schedule()
         if (::timerNotifications.isInitialized) syncTimerNotifications()

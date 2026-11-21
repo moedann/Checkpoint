@@ -9,8 +9,11 @@ import 'package:nanisini/theme/app_theme.dart';
 class FakeBridge extends NanishiniBridge {
   FakeBridge({required this.snapshot});
 
+  final savedTargets = <Set<String>>[];
   @override
-  Future<void> setEnabledTargetPackages(Set<String> packageNames) async {}
+  Future<void> setEnabledTargetPackages(Set<String> packageNames) async {
+    savedTargets.add(packageNames);
+  }
 
   AppSnapshot snapshot;
   int introAcceptedCount = 0;
@@ -434,5 +437,38 @@ void main() {
     expect(find.text('ユーザー補助をオン'), findsOneWidget);
     expect(find.text('開く ›'), findsOneWidget);
     expect(find.byKey(const ValueKey('settings_pause')), findsNothing);
+  });
+
+  testWidgets('よく開いているアプリを提案し、［守る］で守るアプリに足す（D-057）', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final bridge = FakeBridge(
+      snapshot: AppSnapshot(
+        introAccepted: true,
+        permissionSummary: const PermissionSummary(
+          accessibilityEnabled: true,
+          overlayEnabled: true,
+          serviceRunning: true,
+          lastDetectedApp: '',
+          exclusionStatus: '',
+          timerNotificationsEnabled: true,
+        ),
+        pauseSummary: const FeaturePauseSummary(description: '一時停止はありません。'),
+        purposeCategories: const [],
+        purposeItems: const [],
+        activityCategories: const [],
+        privacyConfiguration: const PrivacyConfiguration(summary: ''),
+        targetApps: const [TargetApp(packageName: 'com.google.android.youtube', label: 'YouTube', enabled: true)],
+        suggestedApps: const [SuggestedApp(packageName: 'com.android.chrome', label: 'Chrome', opens: 23, minutes: 95)],
+      ),
+    );
+    await tester.pumpWidget(MaterialApp(theme: buildAppTheme(), home: SettingsScreen(bridge: bridge, snapshot: bridge.snapshot, onRefresh: () async {})));
+    await tester.pumpAndSettle();
+    expect(find.text('よく開いているアプリ'), findsOneWidget);
+    expect(find.text('Chrome'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('suggest_add_com.android.chrome')));
+    await tester.pumpAndSettle();
+    expect(bridge.savedTargets.single, {'com.google.android.youtube', 'com.android.chrome'});
   });
 }

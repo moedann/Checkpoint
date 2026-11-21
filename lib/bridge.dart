@@ -15,6 +15,7 @@ class AppSnapshot {
     required this.activityCategories,
     required this.privacyConfiguration,
     this.targetApps = const [],
+    this.suggestedApps = const [],
     this.reviewQuestions = const [],
     this.questionBooks = const [],
     this.selectedQuestionBookIds = const {},
@@ -71,6 +72,10 @@ class AppSnapshot {
                 (entry) => TargetApp.fromMap(entry as Map<dynamic, dynamic>),
               )
               .toList(),
+      suggestedApps:
+          (map['suggestedApps'] as List<dynamic>? ?? const [])
+              .map((entry) => SuggestedApp.fromMap(entry as Map<dynamic, dynamic>))
+              .toList(),
       reviewQuestions:
           (map['reviewQuestions'] as List<dynamic>? ?? const [])
               .map(
@@ -108,6 +113,9 @@ class AppSnapshot {
   final List<ActivityCategory> activityCategories;
   final PrivacyConfiguration privacyConfiguration;
   final List<TargetApp> targetApps;
+
+  /// よく開いているアプリの提案（D-057）。直近7日の回数と分。
+  final List<SuggestedApp> suggestedApps;
   final List<ReviewQuestion> reviewQuestions;
   final List<QuestionBook> questionBooks;
   final Set<String> selectedQuestionBookIds;
@@ -219,6 +227,24 @@ class TargetApp {
   final String packageName;
   final String label;
   final bool enabled;
+  final Uint8List? iconBytes;
+}
+
+class SuggestedApp {
+  const SuggestedApp({required this.packageName, required this.label, required this.opens, required this.minutes, this.iconBytes});
+
+  factory SuggestedApp.fromMap(Map<dynamic, dynamic> map) => SuggestedApp(
+    packageName: map['packageName'] as String? ?? '',
+    label: map['label'] as String? ?? '',
+    opens: (map['opens'] as num?)?.toInt() ?? 0,
+    minutes: (map['minutes'] as num?)?.toInt() ?? 0,
+    iconBytes: map['icon'] as Uint8List?,
+  );
+
+  final String packageName;
+  final String label;
+  final int opens;
+  final int minutes;
   final Uint8List? iconBytes;
 }
 

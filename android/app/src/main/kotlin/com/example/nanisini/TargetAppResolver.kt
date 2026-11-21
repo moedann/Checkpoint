@@ -23,7 +23,5 @@ object SupportedTargetApps {
 }
 
 class TargetAppResolver(private val repository: NativeSettingsRepository) {
-    fun isTargetApp(packageName: String): Boolean =
-        packageName in SupportedTargetApps.packageNames &&
-            packageName in repository.getEnabledTargetPackages()
+    fun isTargetApp(packageName: String): Boolean = packageName in repository.getEnabledTargetPackages()
 }
