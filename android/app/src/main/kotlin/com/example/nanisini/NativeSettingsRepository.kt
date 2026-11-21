@@ -194,20 +194,7 @@ class NativeSettingsRepository(context: Context) {
     }
 
     fun getPurposeItems(): List<PurposeItemModel> {
-        return CandidateOrder.apply(defaultPurposeItems + readUserPurposeItems(), readOrder(KEY_PURPOSE_ORDER)) { it.id }
-    }
-
-    fun setPurposeOrder(ids: List<String>) = writeOrder(KEY_PURPOSE_ORDER, ids)
-
-    fun setActivityOrder(ids: List<String>) = writeOrder(KEY_ACTIVITY_ORDER, ids)
-
-    private fun readOrder(key: String): List<String> = runCatching {
-        val a = org.json.JSONArray(prefs.getString(key, "[]") ?: "[]")
-        List(a.length()) { a.getString(it) }
-    }.getOrDefault(emptyList())
-
-    private fun writeOrder(key: String, ids: List<String>) {
-        prefs.edit().putString(key, org.json.JSONArray(ids).toString()).apply()
+        return defaultPurposeItems + readUserPurposeItems()
     }
 
     fun addPurposeItem(categoryId: String, label: String): Boolean {
@@ -252,9 +239,7 @@ class NativeSettingsRepository(context: Context) {
     }
 
     fun getActivityCategories(): List<ActivityCategoryModel> {
-        // 重ね表示は displayOrder で並べるので、並べ替えた順を displayOrder に入れ直す
-        return CandidateOrder.apply(defaultActivityCategories + readUserActivityCategories(), readOrder(KEY_ACTIVITY_ORDER)) { it.id }
-            .mapIndexed { i, c -> c.copy(displayOrder = i) }
+        return defaultActivityCategories + readUserActivityCategories()
     }
 
     fun addActivityCategory(name: String): Boolean {
@@ -631,8 +616,6 @@ class NativeSettingsRepository(context: Context) {
         private const val KEY_RECENT_ACTIVITY_DETAILS = "recent_activity_details"
         private const val KEY_USER_PURPOSE_ITEMS = "user_purpose_items"
         private const val KEY_USER_ACTIVITY_CATEGORIES = "user_activity_categories"
-        private const val KEY_PURPOSE_ORDER = "purpose_item_order"
-        private const val KEY_ACTIVITY_ORDER = "activity_category_order"
         private const val KEY_USER_PURPOSE_CATEGORIES = "user_purpose_categories"
         private const val KEY_VERSION_NAME = "version_name"
         private const val KEY_VERSION_CODE = "version_code"

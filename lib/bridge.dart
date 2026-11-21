@@ -701,10 +701,6 @@ abstract class NanishiniBridge {
   Future<void> addActivityCategory(ActivityCategoryDraft draft);
   Future<void> updateActivityCategory(ActivityCategory item);
   Future<void> deleteActivityCategory(String id);
-
-  /// 候補の並び（開いた時にこの順で出る、D-056）。
-  Future<void> setPurposeOrder(List<String> ids) => throw UnimplementedError();
-  Future<void> setActivityOrder(List<String> ids) => throw UnimplementedError();
   Future<void> addReviewQuestion(String bookId, String question, String answer) =>
       throw UnimplementedError();
   Future<int> addReviewQuestions(String bookId, List<ReviewQuestion> questions) =>
@@ -834,12 +830,6 @@ class MethodChannelNanishiniBridge extends NanishiniBridge {
   @override
   Future<void> deleteActivityCategory(String id) =>
       _channel.invokeMethod<void>('deleteActivityCategory', {'id': id});
-
-  @override
-  Future<void> setPurposeOrder(List<String> ids) => _channel.invokeMethod<void>('setPurposeOrder', {'ids': ids});
-
-  @override
-  Future<void> setActivityOrder(List<String> ids) => _channel.invokeMethod<void>('setActivityOrder', {'ids': ids});
 
   @override
   Future<void> addReviewQuestion(String bookId, String question, String answer) =>

@@ -224,3 +224,4 @@ Dart 3.7.2でも同じ31件をpackage:testの一時ハーネスで先行実行�
 - 実機未確認：DEVICE_CHECK V18。
 - 設定の文言修正：flutter test（全件）・flutter analyze を実行。実機未確認。
 - 設定の欄削除：flutter test 144件成功・flutter analyze 既存11件のみ。実機未確認。
+- 候補編集の削除：flutter test 142件成功・flutter analyze 既存11件・Gradle testDebugUnitTest 成功。実機未確認。DEVICE_CHECK V18 は対象外になった。
