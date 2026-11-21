@@ -213,9 +213,12 @@ double _tri(double x) {
 /// 一人称の道の中心線。平地はゆるく曲がり（世界の距離で決まるので、歩くと曲がりが手前へ流れる）、
 /// 斜面ではつづら折りになる（登るほど折り返しが手前へ降りてくる）。
 class _Road {
-  _Road(this.end, this.pos, this.climb);
+  _Road(this.end, this.pos, this.climb, this.last);
   final Offset end;
   final double pos, climb;
+
+  /// 最後の登り（0〜1）。山頂が目の前に来るほど 1。
+  final double last;
 
   Offset at(double t) {
     const x0 = 175.0, y0 = 340.0;
@@ -224,11 +227,11 @@ class _Road {
     final far = math.pow(1 - t, 1.2).toDouble(), near = math.min(1.0, t * 3);
     final dist = pos + (1 / (1 - math.min(t, .999)) - 1) * 4;
     x += (1 - climb) * far * near * (150 * math.sin(dist * .22 + 1.3) + 50 * math.sin(dist * .61));
-    x += climb * near * (18 + 70 * (1 - t)) * _tri(t * 3.5 - pos * .35);
+    x += climb * near * (18 + 70 * (1 - t)) * (1 - .6 * last) * _tri(t * _lerp(3.5, 1.2, last) - pos * .35);
     return Offset(x, y);
   }
 
-  double width(double t) => (120 - 50 * climb) * math.pow(1 - t, 2.4) + 2;
+  double width(double t) => (120 - 50 * climb) * math.pow(1 - t, 2.4) + _lerp(2, 22, last);
 
   Offset normal(double t) {
     final a = at(math.max(0, t - .005)), b = at(math.min(1, t + .005));
@@ -321,7 +324,7 @@ class FirstPersonPainter extends CustomPainter {
     canvas.drawPath(_poly(const [Offset(0, 300), Offset(0, 250), Offset(70, 232), Offset(150, 214), Offset(190, 206), Offset(230, 214), Offset(300, 236), Offset(360, 248), Offset(360, 300)]), Paint()..color = colors.m1);
     canvas.drawPath(_poly(const [Offset(190, 206), Offset(230, 214), Offset(300, 236), Offset(360, 248), Offset(360, 300), Offset(210, 300)]), Paint()..color = colors.m1b);
     canvas.drawLine(const Offset(190, 208), const Offset(190, 120), Paint()..color = colors.ink..strokeWidth = 3);
-    canvas.drawPath(_poly(const [Offset(190, 120), Offset(238, 134), Offset(190, 148)]), Paint()..color = colors.verm);
+    canvas.drawPath(_poly(const [Offset(190, 120), Offset(142, 134), Offset(190, 148)]), Paint()..color = colors.verm);
     canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(96, 248, 168, 34), const Radius.circular(17)), Paint()..color = colors.card);
     _text(canvas, '山頂・試験の日', const Offset(180, 265), 15, weight: FontWeight.w700);
   }
@@ -332,7 +335,12 @@ class FirstPersonPainter extends CustomPainter {
     final k = 1 / (1 - .82 * p), k2 = 1 / (1 - .3 * p);
     Offset tr(Offset q) => Offset(236 + (q.dx - 236) * k, _h + (q.dy - _h) * k);
     final peak = tr(const Offset(232, 58));
-    final tilt = math.max(0.0, 46 - peak.dy); // 山頂が画面から出ないよう、見上げる
+    // 最後の登り：残りが少なくなるほど山頂が目の高さへ降りてきて、旗が大きくなる（最終日の前日に旗の目の前）
+    final last = hasSummit ? _sm(.7, 1, p) : 0.0;
+    // 残り日数が1日・2日の差もはっきり出す（残りが少ないほど一気に近づく）
+    final leftDays = math.max(0.0, total - position);
+    final near = hasSummit ? last / (1 + leftDays) : 0.0;
+    final tilt = math.max(0.0, _lerp(46, 190, last) + 70 * near - peak.dy); // 山頂が画面から出ないよう、見上げる
     Offset tt(Offset q) => tr(q) + Offset(0, tilt);
     final baseY = _h + (194 - _h) * k + tilt;
 
@@ -348,16 +356,19 @@ class FirstPersonPainter extends CustomPainter {
         ..close(),
       Paint()..color = c.m2,
     );
+    if (last > 0) {
+      final cloudY = _lerp(330, 236, last);
+      final cloud = Paint()..color = c.m4.withValues(alpha: .95 * last);
+      canvas.drawRect(Rect.fromLTWH(0, cloudY, 360, 300), cloud);
+      for (final e in const [[30.0, -10.0, 80.0, 16.0], [150.0, -4.0, 100.0, 18.0], [290.0, -12.0, 90.0, 15.0]]) {
+        canvas.drawOval(Rect.fromCenter(center: Offset(e[0], cloudY + e[1]), width: e[2] * 2, height: e[3] * 2), cloud);
+      }
+    }
     final mt = _mt.map(tt).toList();
     canvas.drawPath(_poly([...mt, Offset(mt.last.dx, 900), Offset(mt.first.dx, 900)]), Paint()..color = c.m1);
     final ms = _ms.map(tt).toList();
     canvas.drawPath(_poly([...ms, Offset(ms[4].dx, 900)]), Paint()..color = c.m1b);
     final pk = peak + Offset(0, tilt);
-    if (hasSummit) {
-      canvas.drawLine(pk + const Offset(0, 2), pk - const Offset(0, 26), Paint()..color = c.ink..strokeWidth = 1.6);
-      canvas.drawPath(_poly([pk - const Offset(0, 26), pk + const Offset(18, -21), pk - const Offset(0, 15)]), Paint()..color = c.verm);
-      // 試験日は見出しに出ているので、絵の中には書かない（左上の札と重なるため）
-    }
     // 手前の平地は麓より手前（下）にだけ描く。麓が画面の下へ抜けると平地も無くなる
     double gy(double y) => math.max(y + tilt, baseY - 4);
     void ground(List<double> ys, List<double> xs, Color color) {
@@ -383,9 +394,11 @@ class FirstPersonPainter extends CustomPainter {
     final base = Offset(236, math.min(baseY, 900));
     final need = base.dy > 215 ? (base.dy - 215) / (base.dy - pk.dy) : 0.0;
     final f = math.min(.94, math.max(climb0 * .94, need));
-    final end = Offset(_lerp(base.dx, pk.dx, f), _lerp(base.dy, pk.dy + 6, f));
+    final end0 = Offset(_lerp(base.dx, pk.dx, f), _lerp(base.dy, pk.dy + 6, f));
+    final end = Offset.lerp(end0, pk + const Offset(0, 2), last)!;
+    final lastNear = near;
     final climb = f / .94;
-    final road = _Road(end, position, climb);
+    final road = _Road(end, position, climb, math.min(1.0, last * .7 + lastNear * .6));
     const n = 90;
     final pts = [for (var i = 0; i <= n; i++) road.at(i / n)];
     for (final pass in [(c.hair, 3.0), (_roadColor, 0.0)]) {
@@ -400,7 +413,8 @@ class FirstPersonPainter extends CustomPainter {
     }
 
     // 道ばたの木（平地）と岩（斜面）。世界の距離に置き、歩くと手前へ流れて通り過ぎる
-    for (var d0 = position.floorToDouble() - 1; d0 < position + 40; d0 += 1.7) {
+    final sideUntil = hasSummit ? math.min(position + 40, total - 0.8) : position + 40;
+    for (var d0 = position.floorToDouble() - 1; d0 < sideUntil; d0 += 1.7) {
       final t0 = _tOf(d0 - position);
       if (t0 < .2 || t0 > .95) continue;
       var r = math.sin(d0 * 12.9898) * 43758.5453;
@@ -417,6 +431,14 @@ class FirstPersonPainter extends CustomPainter {
           Paint()..color = c.line.withValues(alpha: (climb - .5) * 2),
         );
       }
+    }
+
+    if (hasSummit) {
+      final g = 1 + 2.6 * last + 3 * near;
+      canvas.drawLine(pk + const Offset(0, 2), pk - Offset(0, 26 * g), Paint()..color = c.ink..strokeWidth = 1.6 + 1.6 * last);
+      // 旗の向き：画面の上の方にある間は右（左上の札を避ける）、降りてきて大きくなったら左（右上の地図を避ける）
+      final dir = pk.dy - 26 * g > 44 ? -1.0 : 1.0;
+      canvas.drawPath(_poly([pk - Offset(0, 26 * g), pk + Offset(18 * g * dir, -21 * g), pk - Offset(0, 15 * g)]), Paint()..color = c.verm);
     }
 
     // 道しるべ：明日・1週間後・1か月後（試験より先のものは立てない）
