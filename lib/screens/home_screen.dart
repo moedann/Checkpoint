@@ -5,6 +5,7 @@ import '../bridge.dart';
 import '../journey.dart';
 import '../theme/app_theme.dart';
 import '../widgets/journey_art.dart';
+import '../widgets/trail_view.dart';
 import '../widgets/journey_ui.dart';
 import 'journey_goal_editor.dart';
 import 'quiz_screen.dart';
@@ -157,25 +158,6 @@ class _HomeState extends State<HomeScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 2),
-            Semantics(
-              label: '${japaneseDate(now)}、今日 足あと${trail.today.attempted}、旗${trail.today.checkpoints}',
-              child: ExcludeSemantics(
-                child: Row(
-                  children: [
-                    Caption(japaneseDate(now)),
-                    const SizedBox(width: 12),
-                    const _MarkIcon(flag: false),
-                    Text(' 足あと ', style: text.bodySmall),
-                    Text('${trail.today.attempted}', style: headline(17, color: c.ink)),
-                    const SizedBox(width: 12),
-                    const _MarkIcon(flag: true),
-                    Text(' 旗 ', style: text.bodySmall),
-                    Text('${trail.today.checkpoints}', style: headline(17, color: c.ink)),
-                  ],
-                ),
-              ),
-            ),
           ] else
             _StatusCard(
               status: status,
@@ -197,29 +179,26 @@ class _HomeState extends State<HomeScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.zero,
             children: [
-              // モック B-1 と同じく、切符は山の絵の下の方（手前の淡い層）に重ねる。
-              Stack(
-                children: [
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 480),
-                      child: Padding(
-                        padding: EdgeInsets.only(top: status.healthy ? 112 : 170, bottom: 120),
-                        child: Opacity(
-                          opacity: status.healthy ? 1 : .35,
-                          // デバッグ版だけ：長押しで架空データの山を開く
-                          child: GestureDetector(
-                            onLongPress: kDebugMode ? () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const TrailDemoScreen())) : null,
-                            child: JourneyTrailView(trail: trail),
-                          ),
-                        ),
+              header,
+              const SizedBox(height: 12),
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Opacity(
+                      opacity: status.healthy ? 1 : .35,
+                      // デバッグ版だけ：長押しで架空データの山を開く
+                      child: GestureDetector(
+                        onLongPress: kDebugMode ? () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const TrailDemoScreen())) : null,
+                        child: JourneyTrailView(trail: trail),
                       ),
                     ),
                   ),
-                  header,
-                  Positioned(left: 0, right: 0, bottom: 0, child: cards),
-                ],
+                ),
               ),
+              const SizedBox(height: 14),
+              cards,
             ],
           ),
         ),
@@ -418,32 +397,4 @@ class _ActiveSession extends StatelessWidget {
       ),
     );
   }
-}
-
-/// 見出しの行の小さな印。絵の足あと・旗と同じ形（凡例の文は置かない、v0.3 §3）。
-class _MarkIcon extends StatelessWidget {
-  const _MarkIcon({required this.flag});
-  final bool flag;
-  @override
-  Widget build(BuildContext context) => SizedBox(width: 14, height: 14, child: CustomPaint(painter: _MarkPainter(JourneyColors.of(context), flag)));
-}
-
-class _MarkPainter extends CustomPainter {
-  _MarkPainter(this.c, this.flag);
-  final JourneyColors c;
-  final bool flag;
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (flag) {
-      canvas.drawLine(const Offset(3, 13), const Offset(3, 1), Paint()..color = c.ink..strokeWidth = 1.4);
-      canvas.drawPath(Path()..moveTo(3.6, 1.5)..lineTo(11.6, 1.5)..lineTo(9.4, 4.1)..lineTo(11.6, 6.7)..lineTo(3.6, 6.7)..close(), Paint()..color = c.moss);
-    } else {
-      final p = Paint()..color = c.verm;
-      canvas.drawOval(Rect.fromCenter(center: const Offset(4.5, 9), width: 4.8, height: 6.4), p);
-      canvas.drawOval(Rect.fromCenter(center: const Offset(10, 5), width: 4.8, height: 6.4), p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_MarkPainter old) => old.c != c || old.flag != flag;
 }

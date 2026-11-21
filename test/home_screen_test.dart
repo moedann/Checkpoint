@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nanisini/bridge.dart';
 import 'package:nanisini/screens/home_screen.dart';
 import 'package:nanisini/theme/app_theme.dart';
-import 'package:nanisini/widgets/journey_art.dart';
+import 'package:nanisini/widgets/trail_view.dart';
 import 'widget_test.dart' show FakeBridge, copySnapshot;
 
 final today = DateTime(2026, 11, 14, 10);

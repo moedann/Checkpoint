@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nanisini/bridge.dart';
 import 'package:nanisini/journey.dart';
 import 'package:nanisini/theme/app_theme.dart';
-import 'package:nanisini/widgets/journey_art.dart';
+import 'package:nanisini/widgets/trail_view.dart';
 
 final now = DateTime(2026, 11, 20, 10);
 int ms(DateTime d) => d.millisecondsSinceEpoch;
@@ -67,5 +67,53 @@ void main() {
     expect(tester.hasRunningAnimations, isTrue);
     await tester.pumpAndSettle();
     expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('ふもとから山頂まで、どの日も絵が崩れずに描ける（rev3、D-055）', (tester) async {
+    for (final theme in [buildAppTheme(), buildAppTheme(brightness: Brightness.dark)]) {
+      for (final day in [0, 5, 20, 30, 34, 38, 42, 46, 50, 55, 59, 60]) {
+        final t = Trail(
+          start: DateTime(2026, 11, 11),
+          totalDays: 60,
+          todayIndex: day,
+          days: [for (var i = 0; i <= day; i++) TrailDay(DateTime(2026, 11, 11 + i), i % 4, i % 3 == 0 ? 1 : 0)],
+          hasSummit: true,
+        );
+        await tester.pumpWidget(MaterialApp(
+          theme: theme,
+          home: MediaQuery(data: const MediaQueryData(disableAnimations: true), child: Scaffold(body: JourneyTrailView(key: ValueKey(day), trail: t))),
+        ));
+        expect(tester.takeException(), isNull, reason: '$day日目');
+      }
+    }
+  });
+
+  testWidgets('いまの場所を札と読み上げで伝え、右上の地図から全体の道を開く', (tester) async {
+    final t = Trail(
+      start: DateTime(2026, 11, 11),
+      totalDays: 60,
+      todayIndex: 10,
+      days: [for (var i = 0; i <= 10; i++) TrailDay(DateTime(2026, 11, 11 + i), i.isEven ? 2 : 0, i == 10 ? 1 : 0)],
+      hasSummit: true,
+    );
+    await tester.pumpWidget(MaterialApp(theme: buildAppTheme(), home: Scaffold(body: SingleChildScrollView(child: JourneyTrailView(trail: t)))));
+    await tester.pumpAndSettle();
+    expect(find.text('いま 11日目 / 61日', findRichText: true), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('今日 足あと2、旗1')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('trail_map')));
+    await tester.pumpAndSettle();
+    expect(find.text('全体の道'), findsOneWidget);
+    expect(find.text('6日'), findsOneWidget); // 勉強した日
+    expect(find.text('1本'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('試験日が無い時は山頂・札・地図を出さない', (tester) async {
+    final t = Trail.of(const JourneyGoal(examName: 'X'), const [], const {}, now);
+    await tester.pumpWidget(MaterialApp(theme: buildAppTheme(), home: Scaffold(body: JourneyTrailView(trail: t))));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('trail_map')), findsNothing);
+    expect(find.textContaining('日目'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

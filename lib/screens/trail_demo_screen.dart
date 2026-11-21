@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../journey.dart';
-import '../widgets/journey_art.dart';
+import '../widgets/trail_view.dart';
 
 /// 開発用：ホームの山のアニメーションを架空のデータで試す画面（デバッグ版だけ、山の長押しで開く）。
 /// 本物の記録には書き込まない。

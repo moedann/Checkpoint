@@ -199,3 +199,11 @@ Dart 3.7.2でも同じ31件をpackage:testの一時ハーネスで先行実行�
 - `flutter build apk --debug`：成功。最終状態のコードでビルド。
 - 見本（design/ui/v0.3/mockups.html）：スクリプトの構文チェックと、Browser でのエラーなし・横スクロールなしを確認。
 - 実機未確認：docs/DEVICE_CHECK_PIXEL7A.md の V 節すべて。
+
+## ホームの道 rev3（2026-11-21、D-055）
+- `flutter test`：141件すべて成功（trail_test に3件追加：60日の0〜60日目を明暗両方で描いて例外なし、札・読み上げ・地図から全体の道を開く、試験日なしで山頂・札・地図を出さない。home_screen_test は新しい配置で成功）。
+- `flutter analyze`：既存の情報11件のみ。
+- `flutter build apk --debug`：成功。
+- 見た目：テスト内で 5・20・34・42・55・60日目を画像にして、モック（trail-rev3.html）と同じ流れ（平地→麓→つづら折り→山頂）になることを確認。左上の札と山頂の日付が重なったため、絵の中の日付をやめた。確認用の画像とテストは消した。
+- Kotlin は変更なし（未実行）。
+- 実機未確認：DEVICE_CHECK V1〜V4・V15〜V17。
