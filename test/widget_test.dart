@@ -392,14 +392,11 @@ void main() {
     expect(find.text('守っています'), findsOneWidget);
     expect(find.text('一時停止'), findsOneWidget);
     expect(find.text('開いたときの流れ'), findsNothing);
-    expect(find.text('時間が来たら'), findsOneWidget);
+    expect(find.text('時間が来たら'), findsNothing);
     expect(find.text('目指す試験'), findsOneWidget);
     expect(find.text('許可と動作'), findsNothing);
     expect(find.text('めざす検定'), findsNothing);
     expect(find.text('使用する問題冊子'), findsNothing);
-    await tester.tap(find.text('毎回'));
-    await tester.pumpAndSettle();
-    expect(bridge.savedFrequencies, [ReviewFrequency.every]);
     await tester.tap(find.byKey(const ValueKey('settings_pause')));
     await tester.pumpAndSettle();
     expect(find.text('どのくらい止めますか'), findsOneWidget);
@@ -432,7 +429,7 @@ void main() {
     );
     await tester.pumpWidget(MaterialApp(theme: buildAppTheme(), home: SettingsScreen(bridge: bridge, snapshot: bridge.snapshot, onRefresh: () async {})));
     await tester.pumpAndSettle();
-    expect(find.text('アプリを見張れていません'), findsOneWidget);
+    expect(find.text('許可が必要です'), findsOneWidget);
     expect(find.text('✓ 他のアプリの上に表示'), findsOneWidget);
     expect(find.text('ユーザー補助をオン'), findsOneWidget);
     expect(find.text('開く ›'), findsOneWidget);

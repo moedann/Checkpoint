@@ -4,7 +4,6 @@ import '../theme/app_theme.dart';
 import '../widgets/app_ui.dart';
 import '../widgets/journey_ui.dart';
 import 'journey_goal_editor.dart';
-import 'management_screens.dart';
 
 /// 設定（UI設計 v0.3 設定 rev3、D-056）。設定を開く人の用事から並びを決める：
 /// 困っている時（状態カード：直す手順・一時停止・再開）→ 守るアプリ → 開いたときの流れ（1問→目的→時間が来たら）
@@ -170,74 +169,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       onTap: () => setState(() => _allApps = true),
                     ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              _Card(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
-                    child: Column(
-                      children: [
-                        _FlowStep(
-                          n: 1,
-                          title: '1問',
-                          child: SegmentedButton<ReviewFrequency>(
-                            key: const ValueKey('settings_frequency'),
-                            segments: const [
-                              ButtonSegment(
-                                value: ReviewFrequency.every,
-                                label: Text('毎回'),
-                              ),
-                              ButtonSegment(
-                                value: ReviewFrequency.every30Min,
-                                label: Text('30分おき'),
-                              ),
-                              ButtonSegment(
-                                value: ReviewFrequency.never,
-                                label: Text('出さない'),
-                              ),
-                            ],
-                            selected: {s.reviewFrequency},
-                            showSelectedIcon: false,
-                            onSelectionChanged:
-                                _busy
-                                    ? null
-                                    : (v) => _run(
-                                      () => widget.bridge.setReviewFrequency(
-                                        v.first,
-                                      ),
-                                    ),
-                          ),
-                        ),
-                        _FlowStep(
-                          n: 2,
-                          title: '目的',
-                          editKey: const ValueKey('settings_purposes'),
-                          onEdit:
-                              () => _open(
-                                PurposeManagementScreen(bridge: widget.bridge),
-                              ),
-                          child: _Chips(
-                            s.purposeItems.map((e) => e.label).toList(),
-                          ),
-                        ),
-                        _FlowStep(
-                          n: 3,
-                          title: '時間が来たら',
-                          last: true,
-                          editKey: const ValueKey('settings_checkpoints'),
-                          onEdit:
-                              () => _open(
-                                ActivityManagementScreen(bridge: widget.bridge),
-                              ),
-                          child: _Chips(
-                            s.activityCategories.map((e) => e.name).toList(),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
               ),
               const SizedBox(height: 14),
@@ -433,7 +364,7 @@ class _StatusCard extends StatelessWidget {
             : c.line;
     final title =
         broken
-            ? 'アプリを見張れていません'
+            ? '許可が必要です'
             : off
             ? '止めています'
             : paused
@@ -606,113 +537,6 @@ class _Row extends StatelessWidget {
         ],
       ),
       onTap: onTap,
-    );
-  }
-}
-
-/// 開いたときの流れの1段。番号・名前・［編集］と、その段の中身。段の間は点線でつなぐ。
-class _FlowStep extends StatelessWidget {
-  const _FlowStep({
-    required this.n,
-    required this.title,
-    required this.child,
-    this.onEdit,
-    this.editKey,
-    this.last = false,
-  });
-  final int n;
-  final String title;
-  final Widget child;
-  final VoidCallback? onEdit;
-  final Key? editKey;
-  final bool last;
-  @override
-  Widget build(BuildContext context) {
-    final c = JourneyColors.of(context);
-    return Stack(
-      children: [
-        if (!last)
-          Positioned(
-            left: 13,
-            top: 42,
-            bottom: 0,
-            child: Container(width: 2, color: c.hair),
-          ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: CircleAvatar(
-                radius: 14,
-                backgroundColor: c.sand,
-                child: Text('$n', style: headline(12, color: c.ink)),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(top: 6, bottom: last ? 6 : 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        if (onEdit != null)
-                          TextButton(
-                            key: editKey,
-                            onPressed: onEdit,
-                            child: const Text('編集'),
-                          ),
-                      ],
-                    ),
-                    if (onEdit == null) const SizedBox(height: 6),
-                    child,
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _Chips extends StatelessWidget {
-  const _Chips(this.names);
-  final List<String> names;
-  @override
-  Widget build(BuildContext context) {
-    final c = JourneyColors.of(context);
-    if (names.isEmpty) return Caption('まだありません');
-    final shown = names.take(6).toList();
-    Widget chip(String s) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(
-        color: c.paper,
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: c.hair),
-      ),
-      child: Text(s, style: TextStyle(fontSize: 12.5, color: c.ink)),
-    );
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        for (final s in shown) chip(s),
-        if (names.length > shown.length)
-          chip('ほか${names.length - shown.length}つ'),
-      ],
     );
   }
 }
