@@ -86,13 +86,13 @@ class _BookshelfScreenState extends State<BookshelfScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              _ShelfLabel(left: '開く前の1問に出す本'),
+              _ShelfLabel(left: '出題する本'),
               asList
                   ? _BookList(books: using, onOpen: openBook, onAdd: openAdd)
                   : _Shelf(books: using, onOpen: openBook, onAdd: openAdd, height: 196),
               if (resting.isNotEmpty) ...[
                 const SizedBox(height: 20),
-                const _ShelfLabel(left: '開く前の1問に出さない本'),
+                const _ShelfLabel(left: '出題しない本'),
                 asList ? _BookList(books: resting, onOpen: openBook) : _Shelf(books: resting, onOpen: openBook, height: 150),
               ],
               if (progress.books.isEmpty) ...[
@@ -129,7 +129,7 @@ Color bookColor(BuildContext context, String id) {
 const _bookInk = Color(0xFFF7F0E2);
 
 String _bookLabel(BookProgress b) =>
-    '${b.book.title}、${b.total}問、理解できた${b.understood}、取り組んだ${b.attempted}、${b.inUse ? '開く前の1問に出す' : '開く前の1問に出さない'}';
+    '${b.book.title}、${b.total}問、理解できた${b.understood}、取り組んだ${b.attempted}、${b.inUse ? '出題する' : '出題しない'}';
 
 class _Shelf extends StatelessWidget {
   const _Shelf({required this.books, required this.onOpen, this.onAdd, required this.height});
@@ -515,8 +515,8 @@ class _BookScreenState extends State<BookScreen> {
                 SegmentedButton<bool>(
                   key: const ValueKey('book_use'),
                   segments: const [
-                    ButtonSegment(value: true, label: Text('開く前に出す')),
-                    ButtonSegment(value: false, label: Text('出さない')),
+                    ButtonSegment(value: true, label: Text('出題する')),
+                    ButtonSegment(value: false, label: Text('出題しない')),
                   ],
                   selected: {b.inUse},
                   showSelectedIcon: false,

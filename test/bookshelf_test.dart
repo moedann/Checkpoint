@@ -37,17 +37,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('情報処理検定1級の本棚'), findsOneWidget);
-    expect(find.text('開く前の1問に出す本'), findsOneWidget);
-    expect(find.text('開く前の1問に出さない本'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('模擬試験、2問、理解できた1、取り組んだ2、開く前の1問に出す')), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('初期問題冊子、1問、理解できた0、取り組んだ0、開く前の1問に出さない')), findsOneWidget);
+    expect(find.text('出題する本'), findsOneWidget);
+    expect(find.text('出題しない本'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('模擬試験、2問、理解できた1、取り組んだ2、出題する')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('初期問題冊子、1問、理解できた0、取り組んだ0、出題しない')), findsOneWidget);
     expect(find.byKey(const ValueKey('shelf_add')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('book_b2')));
     await tester.pumpAndSettle();
     expect(find.text('この本で解く'), findsOneWidget);
     expect(find.text('この本の問題は、開く前の1問に出ません。'), findsOneWidget);
-    await tester.tap(find.text('開く前に出す'));
+    await tester.tap(find.text('出題する'));
     await tester.pumpAndSettle();
     expect(bridge.snapshot.selectedQuestionBookIds, {'b1', 'b2'});
     expect(find.text('開く前の1問と［出発する］に、この本の問題が出ます。'), findsOneWidget);
