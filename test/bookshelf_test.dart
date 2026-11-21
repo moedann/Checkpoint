@@ -31,23 +31,23 @@ AppSnapshot _snapshot({Set<String> selected = const {'b1'}}) => AppSnapshot(
 Widget _app(Widget child) => MaterialApp(theme: buildAppTheme(), home: child);
 
 void main() {
-  testWidgets('使っている本と休ませている本を別の段に並べ、本の画面で切り替える（D-051）', (tester) async {
+  testWidgets('開く前の1問に出す本と出さない本を別の段に並べ、本の画面で切り替える（D-051）', (tester) async {
     final bridge = FakeBridge(snapshot: _snapshot());
     await tester.pumpWidget(_app(BookshelfScreen(bridge: bridge)));
     await tester.pumpAndSettle();
 
     expect(find.text('情報処理検定1級の本棚'), findsOneWidget);
-    expect(find.text('使っている本'), findsOneWidget);
-    expect(find.text('休ませている本'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('模擬試験、2問、理解できた1、取り組んだ2、使っている')), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('初期問題冊子、1問、理解できた0、取り組んだ0、休ませている')), findsOneWidget);
+    expect(find.text('開く前の1問に出す本'), findsOneWidget);
+    expect(find.text('開く前の1問に出さない本'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('模擬試験、2問、理解できた1、取り組んだ2、開く前の1問に出す')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('初期問題冊子、1問、理解できた0、取り組んだ0、開く前の1問に出さない')), findsOneWidget);
     expect(find.byKey(const ValueKey('shelf_add')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('book_b2')));
     await tester.pumpAndSettle();
     expect(find.text('この本で解く'), findsOneWidget);
     expect(find.text('この本の問題は、開く前の1問に出ません。'), findsOneWidget);
-    await tester.tap(find.text('使う'));
+    await tester.tap(find.text('開く前に出す'));
     await tester.pumpAndSettle();
     expect(bridge.snapshot.selectedQuestionBookIds, {'b1', 'b2'});
     expect(find.text('開く前の1問と［出発する］に、この本の問題が出ます。'), findsOneWidget);
@@ -76,7 +76,7 @@ void main() {
     expect(find.text('理解できた 1・取り組んだ 2／2問'), findsOneWidget);
   });
 
-  test('本を指定すると、使う／休ませるに関係なくその本から出す', () {
+  test('本を指定すると、出す／出さないに関係なくその本から出す', () {
     final s = _snapshot();
     for (var i = 0; i < 10; i++) {
       expect(pickNextQuestion(s, bookId: 'b2')!.id, 'q3');

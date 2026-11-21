@@ -11,7 +11,7 @@ import 'review_questions_screen.dart';
 
 /// 本棚（UI設計 v0.3 §4、D-051）。
 ///
-/// 上の段＝使っている本（開く前の1問と［出発する］に出る）、下の段＝休ませている本。
+/// 上の段＝開く前の1問に出す本（［出発する］にも出る）、下の段＝出さない本（2026-11-21：「休ませている」は意味が通らないとの指摘で改名）。
 /// 旧形式の冊子も AI で作った問題集も同じ本として並べる。追加の入口は「本を増やす」1つ。
 class BookshelfScreen extends StatefulWidget {
   const BookshelfScreen({super.key, required this.bridge});
@@ -86,13 +86,13 @@ class _BookshelfScreenState extends State<BookshelfScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              _ShelfLabel(left: '使っている本', right: using.isEmpty ? null : '開く前の1問はここから'),
+              _ShelfLabel(left: '開く前の1問に出す本'),
               asList
                   ? _BookList(books: using, onOpen: openBook, onAdd: openAdd)
                   : _Shelf(books: using, onOpen: openBook, onAdd: openAdd, height: 196),
               if (resting.isNotEmpty) ...[
                 const SizedBox(height: 20),
-                const _ShelfLabel(left: '休ませている本'),
+                const _ShelfLabel(left: '開く前の1問に出さない本'),
                 asList ? _BookList(books: resting, onOpen: openBook) : _Shelf(books: resting, onOpen: openBook, height: 150),
               ],
               if (progress.books.isEmpty) ...[
@@ -108,13 +108,12 @@ class _BookshelfScreenState extends State<BookshelfScreen> {
 }
 
 class _ShelfLabel extends StatelessWidget {
-  const _ShelfLabel({required this.left, this.right});
+  const _ShelfLabel({required this.left});
   final String left;
-  final String? right;
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 6),
-    child: Row(children: [Expanded(child: Caption(left)), if (right != null) Caption(right!)]),
+    child: Caption(left),
   );
 }
 
@@ -130,7 +129,7 @@ Color bookColor(BuildContext context, String id) {
 const _bookInk = Color(0xFFF7F0E2);
 
 String _bookLabel(BookProgress b) =>
-    '${b.book.title}、${b.total}問、理解できた${b.understood}、取り組んだ${b.attempted}、${b.inUse ? '使っている' : '休ませている'}';
+    '${b.book.title}、${b.total}問、理解できた${b.understood}、取り組んだ${b.attempted}、${b.inUse ? '開く前の1問に出す' : '開く前の1問に出さない'}';
 
 class _Shelf extends StatelessWidget {
   const _Shelf({required this.books, required this.onOpen, this.onAdd, required this.height});
@@ -347,7 +346,7 @@ class _BookList extends StatelessWidget {
   }
 }
 
-/// 本の画面（§4）。使う／休ませるはここで切り替える。
+/// 本の画面（§4）。開く前の1問に出す／出さないはここで切り替える。
 class BookScreen extends StatefulWidget {
   const BookScreen({super.key, required this.bridge, required this.bookId});
   final NanishiniBridge bridge;
@@ -516,8 +515,8 @@ class _BookScreenState extends State<BookScreen> {
                 SegmentedButton<bool>(
                   key: const ValueKey('book_use'),
                   segments: const [
-                    ButtonSegment(value: true, label: Text('使う')),
-                    ButtonSegment(value: false, label: Text('休ませる')),
+                    ButtonSegment(value: true, label: Text('開く前に出す')),
+                    ButtonSegment(value: false, label: Text('出さない')),
                   ],
                   selected: {b.inUse},
                   showSelectedIcon: false,
