@@ -48,14 +48,6 @@ h2{font-family:var(--display);font-size:20px;margin:0 0 8px}
 .mini{position:absolute;right:8px;top:8px;width:92px;background:color-mix(in srgb,var(--card) 92%,transparent);border-radius:12px;padding:5px 5px 2px;border:0;cursor:pointer;font:inherit;color:inherit;box-shadow:0 4px 12px -6px rgba(0,0,0,.45)}
 .mini:focus-visible,.ctl button:focus-visible{outline:2px solid var(--verm);outline-offset:2px}
 .mini span{display:block;font-size:9px;color:var(--muted);text-align:left;padding-left:2px}
-.came{padding:12px 18px 4px}
-.came h3{font-size:12px;color:var(--muted);font-weight:500;margin:0 0 6px;display:flex;justify-content:space-between}
-.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
-.d{border-radius:10px;padding:4px 0 6px;font-size:10px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px}
-.d.today{background:var(--card);color:var(--ink);font-weight:700;outline:1px solid var(--hair)}
-.dots{display:flex;flex-direction:column-reverse;gap:2px;height:34px;justify-content:flex-start}
-.dots s{width:7px;height:4px;border-radius:2px;background:var(--verm);display:block;text-decoration:none}
-.flagi{height:10px;font-size:9px;color:var(--moss)}
 .act{padding:10px 18px 20px;display:flex;flex-direction:column;gap:8px}
 .btn{background:var(--verm);color:var(--onverm);border-radius:16px;text-align:center;font-weight:700;padding:13px;font-family:var(--display)}
 .sub{display:flex;justify-content:space-between;font-size:13px;border-bottom:1px solid var(--hair);padding:9px 2px}
@@ -78,6 +70,10 @@ h2{font-family:var(--display);font-size:20px;margin:0 0 8px}
 .ctl button:hover{border-color:var(--line)}
 .ctl h4{margin:0;font-family:var(--display);font-size:16px}
 .ctl p{margin:0;font-size:12px;color:var(--muted)}
+.daybar{width:340px;max-width:100%;margin-top:10px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.daybar input{width:100%;accent-color:var(--verm)}
+.daybar button{font:inherit;font-weight:700;border:0;border-radius:14px;padding:10px;background:var(--ink);color:var(--paper);cursor:pointer}
+.daybar button:focus-visible{outline:2px solid var(--verm);outline-offset:2px}
 .pop{animation:pop .5s cubic-bezier(.3,1.8,.5,1) both;transform-box:fill-box;transform-origin:center}
 @keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.pop{animation:none}}
@@ -89,7 +85,7 @@ h2{font-family:var(--display);font-size:20px;margin:0 0 8px}
 
 <div class="wrap">
   <h1>試験までの道：一人称と全体図</h1>
-  <p class="lead">ホームの山を、自分の目線で道の先を見る絵（一人称）に変えます。いままでの山全体の絵（三人称）は右上の小さな地図にしまい、タップすると開きます。右の3台目のボタンで、動きを試せます。数字はすべて架空です。</p>
+  <p class="lead">ホームの山を、自分の目線で道の先を見る絵（一人称）に変えます。試験が近づくほど山に近づき、最後は山頂に登ります。開くと一度、ふもとから山頂までを通しで流します。いままでの山全体の絵（三人称）は右上の小さな地図にしまい、タップすると開きます。右の3台目のボタンで、動きを試せます。数字はすべて架空です。</p>
 
   <div class="layout">
     <div class="notes">
@@ -97,18 +93,18 @@ h2{font-family:var(--display);font-size:20px;margin:0 0 8px}
         <ul>
           <li>登山者が小さく、足あと・旗・点線に埋もれて、どこにいるか分からない</li>
           <li>60日を1枚に描くので、今日の1歩が数ピクセルしか動かない</li>
-          <li>足あとと旗を全部の日に描くため、記録が増えるほど汚くなる</li>
+          <li>足あとと旗を全部の日に描くため、記録が増えるほど汚くなる（一人称では今日の分だけ描く）</li>
         </ul>
       </section>
       <section><span class="tag">考え方</span>
         <ul>
           <li><b>一人称＝今日</b>。足元に今日の足あとと旗。道の先に「明日」「1週間後」「1か月後」の道しるべ、その奥に試験の山頂</li>
-          <li><b>来た道＝積み重ね</b>。前の日までは絵ではなく、直近7日の列で見せる</li>
+          <li><b>近づく＝残りの日数</b>。日が進むほど山が大きくなり、後半は斜面を登り、試験の日に山頂に着く</li>
           <li><b>三人称＝全体</b>。地図は線1本と「いまここ」の印だけ。勉強した日は点の大きさで表す</li>
         </ul>
       </section>
       <section><span class="tag">どこにいるか</span>
-        <p>3か所で同じ答えを出します。左下の「いま 10日目／60日」、右上の地図の朱色の点、来た道の「今日」の枠です。</p>
+        <p>絵の左上の「いま 10日目／60日」と、右上の地図の朱色の点の2か所で同じ答えを出します。山の大きさそのものも、残りの日数を表します。</p>
       </section>
       <section><span class="tag">動き</span>
         <ul>
@@ -132,10 +128,6 @@ h2{font-family:var(--display);font-size:20px;margin:0 0 8px}
             <button class="mini" id="miniBtn" aria-label="全体の道を開く"><svg id="mini" viewBox="0 0 360 420"></svg><span>全体を見る</span></button>
             <div class="here"><i></i>いま <b id="hereDay">10日目</b> / 60日</div>
           </div>
-          <div class="came">
-            <h3><span>来た道</span><span>足あと＝解いた問題　旗＝チェックポイント</span></h3>
-            <div class="week" id="week"></div>
-          </div>
           <div class="act">
             <div class="btn">問題を解く</div>
             <div class="sub"><span>もう一度解きたい問題</span><span>3 →</span></div>
@@ -143,6 +135,11 @@ h2{font-family:var(--display);font-size:20px;margin:0 0 8px}
           <div class="tabs"><span class="on">ホーム</span><span>本棚</span><span>記録</span><span>設定</span></div>
         </div>
         <div class="cap">① ホーム（一人称）</div>
+        <div class="daybar">
+          <label for="daySlider">日にち <b id="dayOut">10</b>日目 / 60日</label>
+          <input id="daySlider" type="range" min="0" max="60" value="10">
+          <button id="bPlay">▶ ふもとから山頂まで通しで見る</button>
+        </div>
       </div>
 
       <div>
@@ -173,11 +170,6 @@ h2{font-family:var(--display);font-size:20px;margin:0 0 8px}
             <button id="bFlag">チェックポイントした<small>道の脇に旗が立つ</small></button>
             <button id="bNext">次の日に開いた<small>道が手前に流れ、道しるべが1本近づく</small></button>
             <button id="bReset">最初に戻す<small>10日目・今日は足あと2つ</small></button>
-            <h4 style="margin-top:8px">山に近づく</h4>
-            <p>日にちを動かすと、山が近づき、麓から登り始め、試験の日に山頂に着きます。</p>
-            <label for="daySlider" style="font-size:13px">日にち：<b id="dayOut">10</b>日目 / 60日</label>
-            <input id="daySlider" type="range" min="0" max="60" value="10" style="width:100%;accent-color:var(--verm)">
-            <button id="bPlay">ふもとから山頂まで通しで見る<small>60日を約10秒で</small></button>
           </div>
         </div>
         <div class="cap">③ 操作（モック用）</div>
@@ -330,19 +322,6 @@ h2{font-family:var(--display);font-size:20px;margin:0 0 8px}
     }
   }
 
-  /* ---------- 来た道 ---------- */
-  var WD='日月火水木金土';
-  function week(){
-    var box=document.getElementById('week');box.innerHTML='';
-    for(var d=st.day-6;d<=st.day;d++){
-      var div=document.createElement('div');div.className='d'+(d===st.day?' today':'');
-      var date=new Date(START.getTime()+d*864e5);
-      var c=d<0?0:(st.hist[d]||0),fl=d<0?0:(st.flags[d]||0);
-      var dots='';for(var i=0;i<Math.min(6,c);i++)dots+='<s></s>';
-      div.innerHTML='<span>'+(d===st.day?'今日':WD[date.getDay()])+'</span><span class="dots" aria-label="足あと'+c+'">'+dots+'</span><span class="flagi">'+(fl?'⚑'+(fl>1?fl:''):'')+'</span><span>'+date.getDate()+'</span>';
-      box.appendChild(div);
-    }
-  }
   function texts(){
     document.getElementById('left').textContent=TOTAL-st.day;
     document.getElementById('dayOut').textContent=st.day;
@@ -352,7 +331,7 @@ h2{font-family:var(--display);font-size:20px;margin:0 0 8px}
     document.getElementById('sStudy').textContent=st.hist.slice(0,st.day+1).filter(function(x){return x>0}).length+'日';
     document.getElementById('sFlag').textContent=st.flags.slice(0,st.day+1).reduce(function(a,b){return a+b},0)+'本';
   }
-  function all(pf,pg){drawFP(0,pf,pg);mapScene(document.getElementById('map'),false);mapScene(document.getElementById('mini'),true);week();texts()}
+  function all(pf,pg){drawFP(0,pf,pg);mapScene(document.getElementById('map'),false);mapScene(document.getElementById('mini'),true);texts()}
 
   all();
   document.getElementById('bSolve').onclick=function(){st.hist[st.day]=(st.hist[st.day]||0)+1;all(true,false)};
@@ -370,11 +349,12 @@ h2{font-family:var(--display);font-size:20px;margin:0 0 8px}
   document.getElementById('bPlay').onclick=function(){
     if(walking)return;
     if(reduce){st.day=TOTAL;all();return}
-    walking=true;st.day=0;all();var t0=performance.now(),D=10000,last=0;
+    walking=true;st.day=0;all();var t0=performance.now(),D=8000,last=0;
     (function step(now){var x=Math.min(1,(now-t0)/D)*TOTAL,d=Math.floor(x);
       if(d!==last){st.day=d;last=d;all()}
-      if(d<TOTAL){drawFP(x-d);requestAnimationFrame(step)}else{st.day=TOTAL;all();walking=false}})(t0);
+      if(d<TOTAL){drawFP(x-d);requestAnimationFrame(step)}else{st.day=TOTAL;all();walking=false;if(window.__back){window.__back=false;setTimeout(function(){reset();all()},1800)}}})(t0);
   };
+  if(!reduce){window.__back=true;setTimeout(function(){document.getElementById('bPlay').click()},600)}
   document.getElementById('miniBtn').onclick=function(){var m=document.getElementById('map');m.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'})};
 })();
 </script>
