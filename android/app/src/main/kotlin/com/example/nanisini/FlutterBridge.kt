@@ -66,6 +66,9 @@ class FlutterBridge(
                     repository.clearAllSettings()
                     activity.runOnUiThread { result.success(null) }
                 }
+                "loadStartApps" -> result.success(loadStartApps())
+                "openUsageAccessSettings" -> { openUsageAccessSettings(); result.success(null) }
+                "setGoalKind" -> { repository.setGoalKind(call.argument<String>("kind").orEmpty()); result.success(null) }
                 "acceptIntro" -> {
                     repository.markIntroAccepted()
                     result.success(null)
@@ -227,6 +230,39 @@ class FlutterBridge(
         }).mapNotNull { s -> appEntry(s.packageName)?.plus(mapOf("opens" to s.opens, "minutes" to s.minutes)) }
     }
 
+    private fun hasUsageAccess(): Boolean {
+        val ops = activity.getSystemService(android.content.Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+        @Suppress("DEPRECATION")
+        val mode = ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), activity.packageName)
+        return mode == android.app.AppOpsManager.MODE_ALLOWED
+    }
+
+    private fun openUsageAccessSettings() {
+        val withPackage = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${activity.packageName}"))
+        if (runCatching { activity.startActivity(withPackage) }.isFailure) activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+    }
+
+    /** はじめの画面の守るアプリ（D-058）。使用状況を読めれば直近7日の前面時間で並べる。 */
+    private fun loadStartApps(): Map<String, Any?> {
+        val access = hasUsageAccess()
+        val minutes: Map<String, Int> = if (!access) emptyMap() else runCatching {
+            val usm = activity.getSystemService(android.content.Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
+            val end = System.currentTimeMillis()
+            usm.queryAndAggregateUsageStats(end - 7L * 24 * 60 * 60_000L, end)
+                .mapValues { (it.value.totalTimeInForeground / 60_000L).toInt() }
+        }.getOrDefault(emptyMap())
+        val pm = activity.packageManager
+        val candidates = launcherApps.keys.map { pkg ->
+            val category = runCatching { pm.getApplicationInfo(pkg, 0).category }.getOrDefault(ApplicationInfo.CATEGORY_UNDEFINED)
+            StartAppPicker.Candidate(pkg, if (access) minutes[pkg] ?: 0 else null, category)
+        }
+        val picks = StartAppPicker.pick(candidates, activity.packageName, SupportedTargetApps.packageNames)
+        return mapOf(
+            "usageAccess" to access,
+            "apps" to picks.mapNotNull { p -> appEntry(p.packageName)?.plus(mapOf("minutes" to p.minutes, "selected" to p.selected)) },
+        )
+    }
+
     private fun drawableToPng(drawable: Drawable): ByteArray {
         // The Flutter list displays these at 38dp; 48dp retains headroom while
         // reducing bitmap allocation, PNG encoding, and platform-channel IO.
@@ -262,7 +298,7 @@ class FlutterBridge(
             "selectedQuestionBookIds" to selectedQuestionBookIds.toList(),
             "reviewQuestionCount" to reviewQuestionCount,
             "privacyConfiguration" to privacyConfiguration.toMap(),
-            "journey" to mapOf("examName" to journey.examName, "examDate" to journey.examDate, "startedOn" to journey.startedOn),
+            "journey" to mapOf("examName" to journey.examName, "examDate" to journey.examDate, "startedOn" to journey.startedOn, "goalKind" to repository.getGoalKind()),
             "returnedAt" to returnedAt,
             "studyChosenAt" to studyChosenAt,
             "studyLog" to studyLog.map { listOf(it.answeredAt, it.questionId, it.correct) },

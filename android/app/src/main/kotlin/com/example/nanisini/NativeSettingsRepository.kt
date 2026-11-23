@@ -447,6 +447,10 @@ class NativeSettingsRepository(context: Context) {
             .apply()
     }
 
+    /** 伸ばしたいこと（D-058）：exam・school・language・brain。未選択は空。 */
+    fun getGoalKind(): String = prefs.getString(KEY_GOAL_KIND, "") ?: ""
+    fun setGoalKind(kind: String) { prefs.edit().putString(KEY_GOAL_KIND, kind.takeIf { it in setOf("exam", "school", "language", "brain") }.orEmpty()).apply() }
+
     fun getQuestionBooks(): List<QuestionBookModel> = runCatching {
         val array = JSONArray(prefs.getString(KEY_QUESTION_BOOKS, "[]") ?: "[]")
         buildList { for (i in 0 until array.length()) { val o = array.getJSONObject(i); add(QuestionBookModel(o.getString("id"), o.getString("title"), o.optLong("createdAt"), o.optLong("updatedAt"))) } }
@@ -615,6 +619,7 @@ class NativeSettingsRepository(context: Context) {
         private const val KEY_EXCLUSION_STATUS = "exclusion_status"
         private const val KEY_ENABLED_TARGET_PACKAGES = "enabled_target_packages"
         private const val KEY_USAGE_TALLY = "app_usage_tally"
+        private const val KEY_GOAL_KIND = "journey_goal_kind"
         private const val KEY_RECENT_ACTIVITY_DETAILS = "recent_activity_details"
         private const val KEY_USER_PURPOSE_ITEMS = "user_purpose_items"
         private const val KEY_USER_ACTIVITY_CATEGORIES = "user_activity_categories"

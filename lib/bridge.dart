@@ -163,12 +163,16 @@ enum ReviewFrequency {
 
 /// めざす検定と試験日（任意）。UI設計 v0.2 §2。
 class JourneyGoal {
-  const JourneyGoal({this.examName = '', this.examDate = '', this.startedOn = ''});
+  const JourneyGoal({this.examName = '', this.examDate = '', this.startedOn = '', this.goalKind = ''});
   factory JourneyGoal.fromMap(Map<dynamic, dynamic> map) => JourneyGoal(
     examName: map['examName'] as String? ?? '',
     examDate: map['examDate'] as String? ?? '',
     startedOn: map['startedOn'] as String? ?? '',
+    goalKind: map['goalKind'] as String? ?? '',
   );
+
+  /// 伸ばしたいこと（D-058）：exam・school・language・brain。未選択は空。
+  final String goalKind;
 
   /// 試験を決めた日（yyyy-MM-dd、Kotlin が保存する）。ホームの道のふもと（D-052）。
   final String startedOn;
@@ -246,6 +250,33 @@ class SuggestedApp {
   final int opens;
   final int minutes;
   final Uint8List? iconBytes;
+}
+
+/// はじめの画面の守るアプリの候補（D-058）。minutes は直近7日の分（使用状況を読めない時は null）。
+class StartApp {
+  const StartApp({required this.packageName, required this.label, this.minutes, this.selected = true, this.iconBytes});
+  factory StartApp.fromMap(Map<dynamic, dynamic> map) => StartApp(
+    packageName: map['packageName'] as String? ?? '',
+    label: map['label'] as String? ?? '',
+    minutes: (map['minutes'] as num?)?.toInt(),
+    selected: map['selected'] as bool? ?? true,
+    iconBytes: map['icon'] as Uint8List?,
+  );
+  final String packageName;
+  final String label;
+  final int? minutes;
+  final bool selected;
+  final Uint8List? iconBytes;
+}
+
+class StartApps {
+  const StartApps({required this.usageAccess, required this.apps});
+  factory StartApps.fromMap(Map<dynamic, dynamic> map) => StartApps(
+    usageAccess: map['usageAccess'] as bool? ?? false,
+    apps: (map['apps'] as List<dynamic>? ?? const []).map((e) => StartApp.fromMap(e as Map<dynamic, dynamic>)).toList(),
+  );
+  final bool usageAccess;
+  final List<StartApp> apps;
 }
 
 class PermissionSummary {
@@ -743,6 +774,9 @@ abstract class NanishiniBridge {
   Future<void> setReviewCaptchaEnabled(bool enabled) => throw UnimplementedError();
   Future<void> recordReviewAnswer(String id, bool correct) => throw UnimplementedError();
   Future<void> setJourneyGoal(JourneyGoal goal) => throw UnimplementedError();
+  Future<StartApps> loadStartApps() async => const StartApps(usageAccess: false, apps: []);
+  Future<void> openUsageAccessSettings() async {}
+  Future<void> setGoalKind(String kind) async {}
 
   /// 問題集ファイルを選ぶ（TASK-005）。やめた時は null。上限を超えたら PlatformException(too_large)。
   Future<PickedPackFile?> pickQuestionPackFile(int maxBytes) => throw UnimplementedError();
@@ -895,6 +929,11 @@ class MethodChannelNanishiniBridge extends NanishiniBridge {
   @override Future<void> setReviewCaptchaEnabled(bool enabled) => _channel.invokeMethod<void>('setReviewCaptchaEnabled', {'enabled': enabled});
   @override Future<void> recordReviewAnswer(String id, bool correct) => _channel.invokeMethod<void>('recordReviewAnswer', {'id': id, 'correct': correct});
   @override Future<void> setReviewFrequency(ReviewFrequency frequency) => _channel.invokeMethod<void>('setReviewFrequency', {'frequency': frequency.wire});
+  @override
+  Future<StartApps> loadStartApps() async =>
+      StartApps.fromMap(await _channel.invokeMethod<Map<dynamic, dynamic>>('loadStartApps') ?? const {});
+  @override Future<void> openUsageAccessSettings() => _channel.invokeMethod<void>('openUsageAccessSettings');
+  @override Future<void> setGoalKind(String kind) => _channel.invokeMethod<void>('setGoalKind', {'kind': kind});
   @override Future<void> setJourneyGoal(JourneyGoal goal) => _channel.invokeMethod<void>('setJourneyGoal', {'examName': goal.examName, 'examDate': goal.examDate});
   @override Future<PickedPackFile?> pickQuestionPackFile(int maxBytes) async {
     final m = await _channel.invokeMapMethod<String, dynamic>('pickQuestionPackFile', {'maxBytes': maxBytes});

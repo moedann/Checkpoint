@@ -9,6 +9,16 @@ import 'package:nanisini/theme/app_theme.dart';
 class FakeBridge extends NanishiniBridge {
   FakeBridge({required this.snapshot});
 
+  StartApps startApps = const StartApps(usageAccess: false, apps: []);
+  int usageOpened = 0;
+  final goalKinds = <String>[];
+  @override
+  Future<StartApps> loadStartApps() async => startApps;
+  @override
+  Future<void> openUsageAccessSettings() async => usageOpened += 1;
+  @override
+  Future<void> setGoalKind(String kind) async => goalKinds.add(kind);
+
   final savedTargets = <Set<String>>[];
   @override
   Future<void> setEnabledTargetPackages(Set<String> packageNames) async {
@@ -134,11 +144,12 @@ AppSnapshot copySnapshot(
   List<ReviewQuestion>? reviewQuestions,
   List<StudyAnswer>? studyLog,
   ActiveSessionSummary? activeSession,
+  PermissionSummary? permissionSummary,
 }) => AppSnapshot(
   introAccepted: introAccepted ?? s.introAccepted,
   checkpointEnabled: s.checkpointEnabled,
   reviewCaptchaEnabled: s.reviewCaptchaEnabled,
-  permissionSummary: s.permissionSummary,
+  permissionSummary: permissionSummary ?? s.permissionSummary,
   pauseSummary: s.pauseSummary,
   purposeCategories: s.purposeCategories,
   purposeItems: s.purposeItems,
@@ -201,39 +212,71 @@ void main() {
       ),
     );
 
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    Future<void> tap(String key) async {
+      await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+    }
+
     await tester.pumpWidget(NanishiniApp(bridge: bridge));
     await tester.pumpAndSettle();
 
+    // ① ようこそ（D-058）
     expect(find.byType(NavigationBar), findsNothing);
-    expect(find.text('何の合格を\nめざしますか？'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('accept_intro_button')),
-      300,
-      scrollable: find.byType(Scrollable).first,
+    expect(find.text('チェックポイントへ\nようこそ'), findsOneWidget);
+    await tap('onb_start');
+    // ② 使用状況へのアクセス。断る選択肢はない
+    expect(find.text('「使用状況へのアクセス」で'), findsOneWidget);
+    expect(find.text('見せずに自分で選ぶ'), findsNothing);
+    await tap('onb_usage');
+    expect(bridge.usageOpened, 1);
+    // 設定でオンにして戻ると、使用時間から選んだ状態で守るアプリへ
+    bridge.startApps = const StartApps(
+      usageAccess: true,
+      apps: [
+        StartApp(packageName: 'com.google.android.youtube', label: 'YouTube', minutes: 320, selected: true),
+        StartApp(packageName: 'com.instagram.android', label: 'Instagram', minutes: 32, selected: false),
+      ],
     );
-    // めざす検定が空の間は先へ進めない
-    expect(
-      tester.widget<FilledButton>(find.byKey(const ValueKey('accept_intro_button'))).onPressed,
-      isNull,
-    );
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('exam_name_field')),
-      -300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.enterText(find.byKey(const ValueKey('exam_name_field')), '基本情報技術者試験');
-    await tester.pump();
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('accept_intro_button')),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.byKey(const ValueKey('accept_intro_button')));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
-    expect(bridge.introAcceptedCount, 0);
-    expect(bridge.savedGoals.single.examName, '基本情報技術者試験');
-    bridge.snapshot = AppSnapshot(
-      introAccepted: false,
+    expect(find.text('この1つを守る'), findsOneWidget);
+    expect(find.text('5時間20分'), findsOneWidget);
+    // ‹ で前の画面へ戻れる
+    await tap('onb_back');
+    expect(find.text('次へ'), findsOneWidget);
+    await tap('onb_usage');
+    await tap('pick_com.instagram.android');
+    expect(find.text('この2つを守る'), findsOneWidget);
+    await tap('onb_apps');
+    expect(bridge.savedTargets.single, {'com.google.android.youtube', 'com.instagram.android'});
+    // ④ 試してみる：押す→1問→時間→時間です→戻る
+    await tap('trial_app');
+    expect(find.text('日本で一番高い山は？'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('trial_answer_1')));
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pumpAndSettle();
+    await tap('trial_time_1');
+    expect(find.text('時間です'), findsOneWidget);
+    await tap('trial_back');
+    expect(find.text('戻ってこられました'), findsOneWidget);
+    await tap('trial_next');
+    // ⑤ 伸ばしたいこと → ⑥ こんな1問が出ます
+    expect(find.text('いま、何を\n伸ばしたい？'), findsOneWidget);
+    await tap('goal_language');
+    await tap('onb_goal');
+    expect(find.text('こんな1問が出ます'), findsOneWidget);
+    await tap('onb_sample');
+    expect(bridge.goalKinds, ['language']);
+    // ⑦ 許可：残っている通知だけ。許可して戻ると完了へ
+    expect(find.text('「通知」で'), findsOneWidget);
+    await tap('onb_perm');
+    bridge.snapshot = copySnapshot(
+      bridge.snapshot,
       permissionSummary: const PermissionSummary(
         accessibilityEnabled: true,
         overlayEnabled: true,
@@ -242,31 +285,12 @@ void main() {
         exclusionStatus: '成功',
         timerNotificationsEnabled: true,
       ),
-      pauseSummary: bridge.snapshot.pauseSummary,
-      purposeCategories: bridge.snapshot.purposeCategories,
-      purposeItems: bridge.snapshot.purposeItems,
-      activityCategories: bridge.snapshot.activityCategories,
-      privacyConfiguration: bridge.snapshot.privacyConfiguration,
-      journey: bridge.snapshot.journey,
     );
-    for (final state in [
-      AppLifecycleState.inactive,
-      AppLifecycleState.hidden,
-      AppLifecycleState.paused,
-      AppLifecycleState.hidden,
-      AppLifecycleState.inactive,
-      AppLifecycleState.resumed,
-    ]) {
-      tester.binding.handleAppLifecycleStateChanged(state);
-    }
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('accept_intro_button')),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.byKey(const ValueKey('accept_intro_button')));
-    await tester.pumpAndSettle();
+    // ⑧ 完了
+    expect(find.text('準備できました'), findsOneWidget);
+    await tap('accept_intro_button');
     expect(bridge.introAcceptedCount, 1);
     expect(find.byType(NavigationBar), findsOneWidget);
   });

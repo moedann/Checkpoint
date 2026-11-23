@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'bridge.dart';
 import 'question_pack/gate_app.dart';
 import 'screens/app_shell.dart';
-import 'screens/intro_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'theme/app_theme.dart';
 import 'widgets/journey_art.dart';
 
@@ -80,11 +80,10 @@ class _NanishiniAppState extends State<NanishiniApp>
           if (!value.hasData) return const _LoadingScreen();
           final snapshot = value.data!;
           if (!snapshot.introAccepted) {
-            return IntroScreen(
+            return OnboardingScreen(
               bridge: widget.bridge,
               permissions: snapshot.permissionSummary,
-              journey: snapshot.journey,
-              onAccepted: _refresh,
+              onDone: _refresh,
             );
           }
           return AppShell(

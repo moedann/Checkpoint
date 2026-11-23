@@ -1,0 +1,1117 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../bridge.dart';
+import '../theme/app_theme.dart';
+import '../widgets/journey_art.dart';
+
+/// はじめの画面（D-058、`design/ui/v0.3/onboarding-rev3.html`）。
+/// ①ようこそ ②あなたを知る（使用状況へのアクセス）③守るアプリ ④試してみる ⑤伸ばしたいこと
+/// ⑥こんな1問が出ます ⑦許可 ⑧完了。説明文に頼らず、絵と動きと実際の操作で伝える。
+class OnboardingScreen extends StatefulWidget {
+  const OnboardingScreen({super.key, required this.bridge, required this.permissions, required this.onDone});
+  final NanishiniBridge bridge;
+  final PermissionSummary permissions;
+  final Future<void> Function() onDone;
+
+  @override
+  State<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+/// 伸ばしたいことと、その見本の1問。
+class _Kind {
+  const _Kind(this.id, this.label, this.icon, this.badge, this.question, this.choices, this.answer, {this.subjects = false});
+  final String id, label, badge, question;
+  final IconData icon;
+  final List<String> choices;
+  final int answer;
+  final bool subjects;
+}
+
+const _kinds = [
+  _Kind('exam', '資格・検定', Icons.workspace_premium_rounded, '運転免許 問12', '一般道の法定速度は？', ['50km', '60km', '80km'], 1),
+  _Kind('school', '受験・学校', Icons.school_rounded, '', '2kgに4Nの力。加速度は？', ['2m/s²', '8m/s²'], 0, subjects: true),
+  _Kind('language', '語学', Icons.translate_rounded, '', 'apple', ['りんご', 'なし'], 0),
+  _Kind('brain', '頭の回転', Icons.calculate_rounded, '', '17 × 3 = ?', ['51', '54'], 0),
+];
+
+class _OnboardingScreenState extends State<OnboardingScreen> with WidgetsBindingObserver {
+  // 設定画面へ行って戻ると画面が作り直されることがあるので、進み具合はアプリが動いている間だけ覚えておく
+  static int _savedStep = 0;
+  static Set<String>? _savedChosen;
+  static String _savedKind = 'exam';
+
+  late int _step = _savedStep;
+  StartApps? _apps;
+  late Set<String> _chosen = _savedChosen ?? {};
+  late String _kind = _savedKind;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _loadApps();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _loadApps();
+  }
+
+  @override
+  void didUpdateWidget(covariant OnboardingScreen old) {
+    super.didUpdateWidget(old);
+    // 許可を全部オンにして戻ってきたら、次の画面へ
+    if (_step == 6 && _permsDone(widget.permissions) && !_permsDone(old.permissions)) _go(7);
+  }
+
+  bool _permsDone(PermissionSummary p) => p.accessibilityEnabled && p.overlayEnabled && p.timerNotificationsEnabled;
+
+  Future<void> _loadApps() async {
+    try {
+      final apps = await widget.bridge.loadStartApps();
+      if (!mounted) return;
+      final hadAccess = _apps?.usageAccess ?? false;
+      setState(() {
+        _apps = apps;
+        if (_savedChosen == null || (apps.usageAccess && !hadAccess)) {
+          _chosen = {for (final a in apps.apps) if (a.selected) a.packageName};
+          _savedChosen = _chosen;
+        }
+      });
+      // 使用状況をオンにして戻ってきたら、守るアプリへ
+      if (_step == 1 && apps.usageAccess && !hadAccess) _go(2);
+    } catch (_) {}
+  }
+
+  void _go(int step) {
+    setState(() => _step = step);
+    _savedStep = step;
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('うまくいきませんでした。もう一度押してください')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  List<StartApp> get _chosenApps => [for (final a in _apps?.apps ?? const <StartApp>[]) if (_chosen.contains(a.packageName)) a];
+  int get _chosenMinutes => _chosenApps.fold(0, (s, a) => s + (a.minutes ?? 0));
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = <Widget>[
+      _welcome(),
+      _usage(),
+      _appsPage(),
+      _TrialPage(apps: _chosenApps, onDone: () => _go(4)),
+      _goal(),
+      _SamplePage(kind: _kind, onKind: (k) => setState(() => _kind = _savedKind = k), onOk: () => _run(() async {
+        await widget.bridge.setGoalKind(_kind);
+        _go(6);
+      })),
+      _perms(),
+      _done(),
+    ];
+    final canBack = _step > 0 && _step < 7;
+    return PopScope(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && canBack) _go(_step - 1);
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(24, canBack ? 56 : 24, 24, 20),
+                      child: KeyedSubtree(key: ValueKey('onb_step_$_step'), child: pages[_step]),
+                    ),
+                  ),
+                  if (canBack)
+                    Positioned(
+                      left: 8,
+                      top: 6,
+                      child: IconButton(
+                        key: const ValueKey('onb_back'),
+                        tooltip: '前の画面へ',
+                        icon: const Icon(Icons.chevron_left_rounded, size: 30),
+                        onPressed: () => _go(_step - 1),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ① ようこそ
+  Widget _welcome() {
+    final c = JourneyColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Spacer(),
+        const Center(child: PeakMark(width: 150)),
+        const SizedBox(height: 22),
+        Text('チェックポイントへ\nようこそ', textAlign: TextAlign.center, style: headline(26, color: c.ink, height: 1.45)),
+        const Spacer(),
+        FilledButton(key: const ValueKey('onb_start'), onPressed: () => _go(1), child: const Text('はじめる')),
+      ],
+    );
+  }
+
+  // ② あなたを知る
+  Widget _usage() {
+    final c = JourneyColors.of(context);
+    final granted = _apps?.usageAccess ?? false;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('あなたのことを知るために、', style: TextStyle(fontSize: 14, color: c.muted)),
+        const SizedBox(height: 6),
+        Text('アプリを使った時間を\n見せてください', style: headline(23, color: c.ink, height: 1.5)),
+        const Spacer(),
+        _SwitchPill(name: '使用状況へのアクセス', on: granted),
+        const Spacer(),
+        const _Promises(['見るのは、アプリごとの時間だけ', '画面の中身は読みません', 'スマホの外に出しません']),
+        const SizedBox(height: 22),
+        FilledButton(
+          key: const ValueKey('onb_usage'),
+          onPressed: _busy ? null : () => granted ? _go(2) : _run(widget.bridge.openUsageAccessSettings),
+          child: Text(granted ? '次へ' : '設定を開く'),
+        ),
+      ],
+    );
+  }
+
+  // ③ 守るアプリ
+  Widget _appsPage() {
+    final c = JourneyColors.of(context);
+    final apps = _apps;
+    if (apps == null) return const Center(child: CircularProgressIndicator());
+    final n = _chosen.length;
+    final maxMin = apps.apps.fold<int>(1, (m, a) => math.max(m, a.minutes ?? 0));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (apps.apps.isEmpty) ...[
+          Text('守るアプリは\nあとで選べます', style: headline(24, color: c.ink, height: 1.4)),
+          const Spacer(),
+        ] else ...[
+          Text.rich(
+            TextSpan(children: [
+              TextSpan(text: apps.usageAccess ? '先週、この$nつに\n' : 'この$nつを\n'),
+              TextSpan(text: apps.usageAccess ? _hours(_chosenMinutes) : '守ります', style: TextStyle(color: apps.usageAccess ? c.verm : c.ink)),
+            ]),
+            style: headline(24, color: c.ink, height: 1.4),
+          ),
+          const SizedBox(height: 6),
+          Text('外したいものだけ押してください', style: TextStyle(fontSize: 13, color: c.muted)),
+          const SizedBox(height: 14),
+          Expanded(
+            child: ListView(
+              children: [
+                Material(
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(18),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    children: [
+                      for (final a in apps.apps)
+                        _AppPickRow(
+                          app: a,
+                          share: (a.minutes ?? 0) / maxMin,
+                          selected: _chosen.contains(a.packageName),
+                          onTap: () => setState(() {
+                            _chosen.contains(a.packageName) ? _chosen.remove(a.packageName) : _chosen.add(a.packageName);
+                            _savedChosen = _chosen;
+                          }),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        FilledButton(
+          key: const ValueKey('onb_apps'),
+          onPressed: _busy
+              ? null
+              : () => _run(() async {
+                  if (apps.apps.isNotEmpty) await widget.bridge.setEnabledTargetPackages(_chosen);
+                  _go(3);
+                }),
+          child: Text(apps.apps.isEmpty || n == 0 ? '次へ' : 'この$nつを守る'),
+        ),
+      ],
+    );
+  }
+
+  // ⑤ 伸ばしたいこと
+  Widget _goal() {
+    final c = JourneyColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('いま、何を\n伸ばしたい？', style: headline(24, color: c.ink, height: 1.4)),
+        const SizedBox(height: 22),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.25,
+          children: [
+            for (final k in _kinds)
+              _ChoiceCard(
+                key: ValueKey('goal_${k.id}'),
+                selected: _kind == k.id,
+                onTap: () => setState(() => _kind = _savedKind = k.id),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(k.icon, size: 36, color: _kind == k.id ? c.verm : c.ink),
+                    const SizedBox(height: 8),
+                    Text(k.label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        const Spacer(),
+        FilledButton(key: const ValueKey('onb_goal'), onPressed: () => _go(5), child: const Text('これにする')),
+      ],
+    );
+  }
+
+  // ⑦ 許可（1つずつ）
+  Widget _perms() {
+    final c = JourneyColors.of(context);
+    final p = widget.permissions;
+    final steps = [
+      ('ユーザー補助', p.accessibilityEnabled, widget.bridge.openAccessibilitySettings, '同意して設定を開く'),
+      ('他のアプリの上に表示', p.overlayEnabled, widget.bridge.openOverlaySettings, '設定を開く'),
+      ('通知', p.timerNotificationsEnabled, widget.bridge.requestNotificationPermission, '許可する'),
+    ];
+    final current = steps.indexWhere((s) => !s.$2);
+    final n = _chosen.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(n > 0 ? 'この$nつを開いた時に\n気づけるようにします' : '守るアプリを開いた時に\n気づけるようにします', style: headline(22, color: c.ink, height: 1.45)),
+        const SizedBox(height: 10),
+        Row(children: [for (final a in _chosenApps.take(6)) Padding(padding: const EdgeInsets.only(right: 6), child: _AppIcon(app: a, size: 26))]),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            for (var i = 0; i < steps.length; i++)
+              Expanded(
+                child: Container(
+                  margin: EdgeInsets.only(left: i == 0 ? 0 : 6),
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  decoration: BoxDecoration(
+                    color: steps[i].$2 ? c.moss.withValues(alpha: .2) : i == current ? c.verm : c.sand,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    steps[i].$2 ? '✓' : steps[i].$1,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: steps[i].$2 ? c.moss : i == current ? c.onVerm : c.muted),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const Spacer(),
+        if (current >= 0) _SwitchPill(name: steps[current].$1, on: false),
+        const Spacer(),
+        const _Promises(['見るのは、どのアプリを開いたかだけ', '画面の文字や入力は読みません']),
+        const SizedBox(height: 22),
+        FilledButton(
+          key: const ValueKey('onb_perm'),
+          onPressed: _busy ? null : () => current < 0 ? _go(7) : _run(steps[current].$3),
+          child: Text(current < 0 ? '次へ' : steps[current].$4),
+        ),
+      ],
+    );
+  }
+
+  // ⑧ 完了
+  Widget _done() {
+    final c = JourneyColors.of(context);
+    final kind = _kinds.firstWhere((k) => k.id == _kind);
+    final usage = _apps?.usageAccess ?? false;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Spacer(),
+        Center(
+          child: CircleAvatar(radius: 36, backgroundColor: c.moss.withValues(alpha: .2), child: Icon(Icons.check_rounded, size: 40, color: c.moss)),
+        ),
+        const SizedBox(height: 14),
+        Text('準備できました', textAlign: TextAlign.center, style: headline(24, color: c.ink)),
+        const SizedBox(height: 20),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(16)),
+          child: Column(
+            children: [
+              _SummaryRow('守るアプリ', Row(mainAxisSize: MainAxisSize.min, children: [for (final a in _chosenApps.take(6)) Padding(padding: const EdgeInsets.only(left: 4), child: _AppIcon(app: a, size: 20))])),
+              if (usage && _chosenMinutes > 0) _SummaryRow('先週', Text(_hours(_chosenMinutes))),
+              _SummaryRow('1問', Text(kind.label)),
+            ],
+          ),
+        ),
+        const Spacer(),
+        FilledButton(
+          key: const ValueKey('accept_intro_button'),
+          onPressed: _busy
+              ? null
+              : () => _run(() async {
+                  await widget.bridge.acceptIntro();
+                  _savedStep = 0;
+                  _savedChosen = null;
+                  await widget.onDone();
+                }),
+          child: const Text('ホームへ'),
+        ),
+      ],
+    );
+  }
+}
+
+String _hours(int minutes) => minutes >= 60 ? '${(minutes / 60).round()}時間' : '$minutes分';
+String _duration(int minutes) => minutes >= 60 ? '${minutes ~/ 60}時間${(minutes % 60).toString().padLeft(2, '0')}分' : '$minutes分';
+
+bool _still(BuildContext context) => MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+
+class _AppIcon extends StatelessWidget {
+  const _AppIcon({required this.app, this.size = 34});
+  final StartApp app;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * .28),
+      child: app.iconBytes != null
+          ? Image.memory(app.iconBytes!, width: size, height: size)
+          : Container(
+              width: size,
+              height: size,
+              color: c.teal,
+              alignment: Alignment.center,
+              child: Text(app.label.isEmpty ? '?' : app.label.characters.first, style: TextStyle(color: c.card, fontWeight: FontWeight.w900, fontSize: size * .4)),
+            ),
+    );
+  }
+}
+
+class _AppPickRow extends StatelessWidget {
+  const _AppPickRow({required this.app, required this.share, required this.selected, required this.onTap});
+  final StartApp app;
+  final double share;
+  final bool selected;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    return InkWell(
+      key: ValueKey('pick_${app.packageName}'),
+      onTap: onTap,
+      child: Semantics(
+        checked: selected,
+        label: app.label,
+        child: Opacity(
+          opacity: selected ? 1 : .55,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                _AppIcon(app: app, size: 32),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(app.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14)),
+                      if (app.minutes != null) ...[
+                        const SizedBox(height: 4),
+                        FractionallySizedBox(
+                          widthFactor: share.clamp(.04, 1.0),
+                          child: Container(height: 5, decoration: BoxDecoration(color: selected ? c.verm : c.hair, borderRadius: BorderRadius.circular(3))),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (app.minutes != null) ...[
+                  const SizedBox(width: 10),
+                  Text(_duration(app.minutes!), style: TextStyle(fontSize: 12.5, color: c.muted, fontFeatures: const [FontFeature.tabularFigures()])),
+                ],
+                const SizedBox(width: 10),
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: selected ? c.verm : Colors.transparent,
+                    border: selected ? null : Border.all(color: c.hair, width: 2),
+                  ),
+                  child: selected ? Icon(Icons.check_rounded, size: 15, color: c.onVerm) : null,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Promises extends StatelessWidget {
+  const _Promises(this.lines);
+  final List<String> lines;
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final l in lines)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 9),
+            child: Row(
+              children: [
+                Icon(Icons.check_rounded, size: 16, color: c.moss),
+                const SizedBox(width: 8),
+                Expanded(child: Text(l, style: TextStyle(fontSize: 13, color: c.muted))),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// 設定でオンにする切り替えを、機種によらない形で見せる（権限の名前＋アプリ名＋切り替えが入る動き）。
+class _SwitchPill extends StatefulWidget {
+  const _SwitchPill({required this.name, required this.on});
+  final String name;
+  final bool on;
+  @override
+  State<_SwitchPill> createState() => _SwitchPillState();
+}
+
+class _SwitchPillState extends State<_SwitchPill> with SingleTickerProviderStateMixin {
+  late final _a = AnimationController(vsync: this, duration: const Duration(seconds: 3));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_still(context) || widget.on) {
+      _a.value = 1;
+    } else if (!_a.isAnimating) {
+      _a.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    return Column(
+      children: [
+        Text('「${widget.name}」で', style: TextStyle(fontSize: 13, color: c.muted)),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 12, 16, 12),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(99),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .12), blurRadius: 20, offset: const Offset(0, 8))],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(color: c.sand, borderRadius: BorderRadius.circular(11)),
+                alignment: Alignment.center,
+                child: const PeakMark(width: 24),
+              ),
+              const SizedBox(width: 12),
+              Text('チェックポイント', style: headline(16, color: c.ink)),
+              const SizedBox(width: 14),
+              AnimatedBuilder(
+                animation: _a,
+                builder: (context, _) {
+                  final t = Curves.easeInOut.transform(((_a.value - .3) / .15).clamp(0.0, 1.0));
+                  return Container(
+                    width: 52,
+                    height: 30,
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(color: Color.lerp(c.hair, c.verm, t), borderRadius: BorderRadius.circular(15)),
+                    alignment: Alignment.lerp(Alignment.centerLeft, Alignment.centerRight, t),
+                    child: Container(width: 22, height: 22, decoration: BoxDecoration(color: c.card, shape: BoxShape.circle)),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ChoiceCard extends StatelessWidget {
+  const _ChoiceCard({super.key, required this.selected, required this.onTap, required this.child});
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    return Material(
+      color: c.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: selected ? c.verm : c.hair, width: selected ? 2 : 1),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: onTap, child: Semantics(selected: selected, button: true, child: child)),
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow(this.label, this.value);
+  final String label;
+  final Widget value;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(children: [Text(label, style: TextStyle(color: JourneyColors.of(context).muted, fontSize: 13)), const Spacer(), value]),
+  );
+}
+
+// ④ 試してみる：ホーム画面に見立てた面で、押す→1問→時間→使う→時間です→戻る を一度通す
+enum _Phase { home, question, time, using, up, done }
+
+class _TrialPage extends StatefulWidget {
+  const _TrialPage({required this.apps, required this.onDone});
+  final List<StartApp> apps;
+  final VoidCallback onDone;
+  @override
+  State<_TrialPage> createState() => _TrialPageState();
+}
+
+class _TrialPageState extends State<_TrialPage> with SingleTickerProviderStateMixin {
+  _Phase _phase = _Phase.home;
+  int? _picked;
+  String _minutes = '15分';
+  late final _ring = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200))
+    ..addStatusListener((s) {
+      if (s == AnimationStatus.completed && mounted) setState(() => _phase = _Phase.up);
+    });
+
+  @override
+  void dispose() {
+    _ring.dispose();
+    super.dispose();
+  }
+
+  void _answer(int i) {
+    if (_picked != null) return;
+    setState(() => _picked = i);
+    Future.delayed(Duration(milliseconds: i == 1 ? 600 : 1100), () {
+      if (mounted) setState(() => _phase = _Phase.time);
+    });
+  }
+
+  void _use(String m) {
+    setState(() {
+      _minutes = m;
+      _phase = _Phase.using;
+    });
+    if (_still(context)) {
+      _ring.value = 1;
+      setState(() => _phase = _Phase.up);
+    } else {
+      _ring.forward(from: 0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    final first = widget.apps.isEmpty ? null : widget.apps.first;
+    final others = widget.apps.skip(1).take(3).toList();
+    final appColor = c.verm;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(26),
+      child: Stack(
+        children: [
+          // ホーム画面
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(c.paper, c.teal, .3)!, c.paper])),
+              padding: const EdgeInsets.fromLTRB(18, 28, 18, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_phase == _Phase.home)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(12)),
+                      child: Text('ためしに押してみて', style: TextStyle(color: c.paper, fontSize: 13, fontWeight: FontWeight.w700)),
+                    )
+                  else
+                    const SizedBox(height: 46),
+                  Row(
+                    children: [
+                      _HomeApp(
+                        key: const ValueKey('trial_app'),
+                        label: first?.label ?? 'アプリ',
+                        icon: first == null ? null : _AppIcon(app: first, size: 50),
+                        pulse: _phase == _Phase.home,
+                        onTap: _phase == _Phase.home ? () => setState(() => _phase = _Phase.question) : null,
+                      ),
+                      for (final a in others) _HomeApp(label: a.label, icon: _AppIcon(app: a, size: 50)),
+                    ],
+                  ),
+                  const Spacer(),
+                  Container(
+                    height: 64,
+                    decoration: BoxDecoration(color: c.card.withValues(alpha: .7), borderRadius: BorderRadius.circular(22)),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [for (final i in [Icons.call_rounded, Icons.mail_rounded, Icons.map_rounded, Icons.photo_camera_rounded]) Icon(i, color: c.muted)],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          // アプリを使っている間（数秒に縮める）
+          if (_phase == _Phase.using || _phase == _Phase.up)
+            Positioned.fill(
+              child: Container(
+                color: appColor,
+                alignment: Alignment.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedBuilder(
+                      animation: _ring,
+                      builder: (context, _) => SizedBox(
+                        width: 120,
+                        height: 120,
+                        child: CircularProgressIndicator(value: 1 - _ring.value, strokeWidth: 9, color: Colors.white, backgroundColor: Colors.white24),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(_minutes, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+            ),
+          // 下から出るシート
+          if (_phase == _Phase.question || _phase == _Phase.time || _phase == _Phase.up)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(18, 22, 18, 24),
+                decoration: BoxDecoration(
+                  color: c.card,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .25), blurRadius: 30)],
+                ),
+                child: switch (_phase) {
+                  _Phase.question => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('日本で一番高い山は？', style: headline(17, color: c.ink)),
+                      const SizedBox(height: 14),
+                      _ChoiceRow(
+                        labels: const ['北岳', '富士山', '槍ヶ岳'],
+                        keyPrefix: 'trial_answer',
+                        correct: _picked == null ? null : 1,
+                        wrong: _picked != null && _picked != 1 ? _picked : null,
+                        onTap: _answer,
+                      ),
+                    ],
+                  ),
+                  _Phase.time => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.timer_outlined, size: 34, color: c.ink),
+                      const SizedBox(height: 14),
+                      _ChoiceRow(labels: const ['5分', '15分', '30分'], keyPrefix: 'trial_time', onTap: (i) => _use(const ['5分', '15分', '30分'][i])),
+                    ],
+                  ),
+                  _ => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Icon(Icons.alarm_rounded, size: 34, color: c.ink),
+                      const SizedBox(height: 8),
+                      Text('時間です', textAlign: TextAlign.center, style: headline(18, color: c.ink)),
+                      const SizedBox(height: 14),
+                      FilledButton(key: const ValueKey('trial_back'), onPressed: () => setState(() => _phase = _Phase.done), child: const Text('戻る')),
+                    ],
+                  ),
+                },
+              ),
+            ),
+          // 戻ってこられた
+          if (_phase == _Phase.done)
+            Positioned.fill(
+              child: Container(
+                color: c.paper.withValues(alpha: .94),
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Icon(Icons.flag_rounded, size: 52, color: c.verm),
+                    const SizedBox(height: 12),
+                    Text('戻ってこられました', textAlign: TextAlign.center, style: headline(22, color: c.ink)),
+                    const SizedBox(height: 22),
+                    FilledButton(key: const ValueKey('trial_next'), onPressed: widget.onDone, child: const Text('次へ')),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HomeApp extends StatefulWidget {
+  const _HomeApp({super.key, required this.label, this.icon, this.pulse = false, this.onTap});
+  final String label;
+  final Widget? icon;
+  final bool pulse;
+  final VoidCallback? onTap;
+  @override
+  State<_HomeApp> createState() => _HomeAppState();
+}
+
+class _HomeAppState extends State<_HomeApp> with SingleTickerProviderStateMixin {
+  late final _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(covariant _HomeApp old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  void _sync() {
+    if (widget.pulse && !_still(context)) {
+      if (!_a.isAnimating) _a.repeat();
+    } else {
+      _a.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    return Expanded(
+      child: Semantics(
+        button: widget.onTap != null,
+        label: widget.onTap != null ? '${widget.label}を開く' : widget.label,
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: Column(
+            children: [
+              SizedBox(
+                width: 64,
+                height: 64,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (widget.pulse)
+                      AnimatedBuilder(
+                        animation: _a,
+                        builder: (context, _) => Container(
+                          width: 54 + 14 * _a.value,
+                          height: 54 + 14 * _a.value,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: c.verm.withValues(alpha: 1 - _a.value), width: 3),
+                          ),
+                        ),
+                      ),
+                    widget.icon ?? Container(width: 50, height: 50, decoration: BoxDecoration(color: c.verm, borderRadius: BorderRadius.circular(14))),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: c.ink)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChoiceRow extends StatelessWidget {
+  const _ChoiceRow({required this.labels, required this.keyPrefix, required this.onTap, this.correct, this.wrong});
+  final List<String> labels;
+  final String keyPrefix;
+  final ValueChanged<int> onTap;
+  final int? correct, wrong;
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    return Row(
+      children: [
+        for (var i = 0; i < labels.length; i++)
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(left: i == 0 ? 0 : 8),
+              child: OutlinedButton(
+                key: ValueKey('${keyPrefix}_$i'),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: i == correct ? c.moss : null,
+                  foregroundColor: i == correct ? c.onVerm : c.ink,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                onPressed: () => onTap(i),
+                child: Opacity(opacity: i == wrong ? .4 : 1, child: Text(labels[i])),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+// ⑥ こんな1問が出ます：選んだ目標の形の1問で、押す→1問→正解→開く の動きを流す。下の見本で選び直せる
+class _SamplePage extends StatefulWidget {
+  const _SamplePage({required this.kind, required this.onKind, required this.onOk});
+  final String kind;
+  final ValueChanged<String> onKind;
+  final VoidCallback onOk;
+  @override
+  State<_SamplePage> createState() => _SamplePageState();
+}
+
+class _SamplePageState extends State<_SamplePage> with SingleTickerProviderStateMixin {
+  late final _a = AnimationController(vsync: this, duration: const Duration(seconds: 5));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_still(context)) {
+      _a.value = .5;
+    } else if (!_a.isAnimating) {
+      _a.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _SamplePage old) {
+    super.didUpdateWidget(old);
+    if (old.kind != widget.kind && !_still(context)) _a.forward(from: 0).then((_) => _a.repeat());
+  }
+
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    final k = _kinds.firstWhere((e) => e.id == widget.kind);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('こんな1問が出ます', style: headline(22, color: c.ink)),
+        const SizedBox(height: 14),
+        SizedBox(
+          height: 170,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: AnimatedBuilder(
+              animation: _a,
+              builder: (context, _) {
+                final v = _a.value;
+                final cardIn = Curves.easeOut.transform(((v - .22) / .08).clamp(0.0, 1.0)) * (1 - Curves.easeIn.transform(((v - .62) / .08).clamp(0.0, 1.0)));
+                final ok = v > .48;
+                final open = ((v - .64) / .1).clamp(0.0, 1.0) * (1 - ((v - .94) / .06).clamp(0.0, 1.0));
+                return Stack(
+                  children: [
+                    Positioned.fill(child: Container(color: c.sand)),
+                    Positioned.fill(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          for (final col in [c.verm, c.ink, c.teal]) Container(margin: const EdgeInsets.symmetric(horizontal: 5), width: 40, height: 40, decoration: BoxDecoration(color: col, borderRadius: BorderRadius.circular(11))),
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      left: 12,
+                      right: 12,
+                      bottom: 12 - 170 * (1 - cardIn),
+                      child: _QuestionCard(kind: k, highlight: ok, big: true),
+                    ),
+                    Positioned.fill(child: IgnorePointer(child: Opacity(opacity: open, child: Container(color: c.verm)))),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Expanded(
+          child: GridView.count(
+            crossAxisCount: 2,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 1.35,
+            children: [
+              for (final s in _kinds)
+                _ChoiceCard(
+                  key: ValueKey('sample_${s.id}'),
+                  selected: s.id == widget.kind,
+                  onTap: () => widget.onKind(s.id),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                    child: Column(
+                      children: [
+                        Expanded(child: _QuestionCard(kind: s, flat: true)),
+                        const SizedBox(height: 4),
+                        Text(s.id == 'brain' ? '計算・脳トレ' : s.label, style: TextStyle(fontSize: 11.5, color: s.id == widget.kind ? c.ink : c.muted, fontWeight: s.id == widget.kind ? FontWeight.w700 : FontWeight.w400)),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        FilledButton(key: const ValueKey('onb_sample'), onPressed: widget.onOk, child: const Text('これでいい')),
+      ],
+    );
+  }
+}
+
+class _QuestionCard extends StatelessWidget {
+  const _QuestionCard({required this.kind, this.highlight = false, this.big = false, this.flat = false});
+  final _Kind kind;
+  final bool highlight, big, flat;
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    final fs = big ? 13.0 : 11.0;
+    final choices = big ? kind.choices : kind.choices.take(2).toList();
+    return Container(
+      padding: EdgeInsets.all(big ? 12 : 4),
+      decoration: flat
+          ? null
+          : BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(14), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .18), blurRadius: 16, offset: const Offset(0, 6))]),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (kind.badge.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              decoration: BoxDecoration(border: Border.all(color: c.verm), borderRadius: BorderRadius.circular(5)),
+              child: Text(kind.badge, style: TextStyle(fontSize: fs - 2, color: c.verm, fontWeight: FontWeight.w700)),
+            ),
+          if (kind.subjects)
+            Row(
+              children: [
+                for (final sj in ['国', '数', '英', '理'])
+                  Container(
+                    margin: const EdgeInsets.only(right: 3),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    decoration: BoxDecoration(color: sj == '理' ? c.teal : c.sand, borderRadius: BorderRadius.circular(5)),
+                    child: Text(sj, style: TextStyle(fontSize: fs - 2, color: sj == '理' ? c.card : c.ink)),
+                  ),
+              ],
+            ),
+          const SizedBox(height: 3),
+          Text(kind.question, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: fs + (kind.id == 'language' || kind.id == 'brain' ? 2 : 0), fontWeight: FontWeight.w700, color: c.ink)),
+          const SizedBox(height: 5),
+          Row(
+            children: [
+              for (var i = 0; i < choices.length; i++)
+                Expanded(
+                  child: Container(
+                    margin: EdgeInsets.only(left: i == 0 ? 0 : 5),
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: highlight && i == kind.answer ? c.moss : null,
+                      border: Border.all(color: highlight && i == kind.answer ? c.moss : c.hair),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(choices[i], maxLines: 1, style: TextStyle(fontSize: fs - 1, color: highlight && i == kind.answer ? c.onVerm : c.ink)),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
