@@ -245,3 +245,4 @@
 - 目的・戻る場所の候補の編集画面と並び順の保存を削除（ユーザー指示）。理由：今のオーバーレイ（showQuickStartOverlay）は目的の細かい候補も戻る場所の候補も使っておらず（分類＋自由入力、ReturnPointPresets の固定3つ）、編集しても反映されなかった。1問の頻度を変える画面も今はない（既定のまま）。
 - D-057 対象アプリの提案：除外されないアプリの前面回数・時間を日付ごとに端末内14日分数える（`AppUsageTally.kt`、サービスの handleForegroundCandidate／enterSafetyState）。設定の守るアプリの下に「よく開いているアプリ」（直近7日・最大4つ）と［守る］。固定一覧以外のアプリも守れるよう `getEnabledTargetPackages` の一覧での絞り込みを外した。利用履歴の削除で集計も消える。
 - D-058 はじめの画面8枚を実装（`lib/screens/onboarding_screen.dart`、旧 `intro_screen.dart` は削除）。Kotlin：`PACKAGE_USAGE_STATS`（使用状況へのアクセス）、`StartAppPicker`（使用時間の長い順・用事アプリ除外・週1時間以上を選んだ状態・使用時間がない時は一覧と分類）、`loadStartApps`／`openUsageAccessSettings`／`setGoalKind`（`journey_goal_kind`）。未実装：受験・学校／語学／頭の回転の問題（選んでも今は従来の問題集から出る）、1問を止める手段（設定から頻度の欄を消したため）、D-057 の自前集計を使用状況で置き換えること。
+- D-058 修正：はじめの画面の「試してみる」を本物の画面と同じ並びに作り直した（1問はゲートと同じ `UnitPlayer`、このあとは？、何しに開く？、どれくらい使う？、終わったらどこに戻る？、使う（残り時間を数秒で減らす）、時間切れの確認、戻ろう）。「こんな1問が出ます」の動きは1問のカードをすぐ出す。

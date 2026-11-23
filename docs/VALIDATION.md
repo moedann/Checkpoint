@@ -227,3 +227,4 @@ Dart 3.7.2でも同じ31件をpackage:testの一時ハーネスで先行実行�
 - 候補編集の削除：flutter test 142件成功・flutter analyze 既存11件・Gradle testDebugUnitTest 成功。実機未確認。DEVICE_CHECK V18 は対象外になった。
 - D-057：Gradle testDebugUnitTest 成功（AppUsageTallyTest 3件追加）、flutter test 143件成功、flutter analyze 既存11件、flutter build apk --debug 成功。実機未確認：数日使って提案が出るか、［守る］で足したアプリ（例 Chrome）で開く前の確認が出るか、HOME・ロックで時間が止まるか。
 - D-058：Gradle testDebugUnitTest 成功（StartAppPickerTest 3件）、flutter test 143件成功（はじめの画面の通しテストを置き換え）、flutter analyze 既存11件、flutter build apk --debug 成功。実機未確認：使用状況の設定画面が開くか（機種差）、オンにして戻ると守るアプリへ進むか、使用時間の数字が端末の Digital Wellbeing と大きくずれないか、試してみるの動き、許可から戻った時の自動の進み、戻るキー。
+- D-058 修正（試してみる）：flutter test 143件成功、flutter analyze 既存11件、APK ビルド成功。実機未確認。本物の開く前の1問が出るまでの待ち（ゲートの起動）は未調査。

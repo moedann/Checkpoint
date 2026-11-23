@@ -254,16 +254,27 @@ void main() {
     expect(find.text('この2つを守る'), findsOneWidget);
     await tap('onb_apps');
     expect(bridge.savedTargets.single, {'com.google.android.youtube', 'com.instagram.android'});
-    // ④ 試してみる：押す→1問→時間→時間です→戻る
+    // ④ 試してみる：本物と同じ画面を順に通す
     await tap('trial_app');
-    expect(find.text('日本で一番高い山は？'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('trial_answer_1')));
-    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('YouTube の前に、1問'), findsOneWidget);
+    await tester.tap(find.text('富士山'));
     await tester.pumpAndSettle();
-    await tap('trial_time_1');
-    expect(find.text('時間です'), findsOneWidget);
-    await tap('trial_back');
-    expect(find.text('戻ってこられました'), findsOneWidget);
+    await tester.tap(find.text('解答する'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '次へ'));
+    await tester.pumpAndSettle();
+    expect(find.text('このあとは？'), findsOneWidget);
+    await tap('trial_use');
+    expect(find.text('何しに開く？'), findsOneWidget);
+    await tap('trial_purpose_調べ事');
+    await tap('trial_time_15');
+    await tap('trial_time_ok');
+    expect(find.text('終わったらどこに戻る？'), findsOneWidget);
+    await tap('trial_open');
+    expect(find.text('15分たちました'), findsOneWidget);
+    expect(find.text('チェックポイント：勉強'), findsOneWidget);
+    await tap('trial_achieved');
+    expect(find.text('勉強に戻ろう'), findsOneWidget);
     await tap('trial_next');
     // ⑤ 伸ばしたいこと → ⑥ こんな1問が出ます
     expect(find.text('いま、何を\n伸ばしたい？'), findsOneWidget);
