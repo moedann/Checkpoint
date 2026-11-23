@@ -7,6 +7,8 @@ data class PackUnitRef(val packId: String, val questionIds: List<String>)
 sealed class GateItem {
     data class Legacy(val question: ReviewQuestionModel) : GateItem()
     data class Pack(val unit: PackUnitRef) : GateItem()
+    /** その場で作った問題（頭の回転の計算、D-059）。payload は問題集の1単位と同じ形の JSON。 */
+    data class Generated(val payload: String) : GateItem()
 }
 
 object PackUnits {

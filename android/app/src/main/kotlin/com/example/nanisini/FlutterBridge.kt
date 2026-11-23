@@ -68,6 +68,7 @@ class FlutterBridge(
                 }
                 "loadStartApps" -> result.success(loadStartApps())
                 "openUsageAccessSettings" -> { openUsageAccessSettings(); result.success(null) }
+                "shareText" -> { result.success(shareText(call.argument<String>("text").orEmpty())) }
                 "setGoalKind" -> { repository.setGoalKind(call.argument<String>("kind").orEmpty()); result.success(null) }
                 "acceptIntro" -> {
                     repository.markIntroAccepted()
@@ -236,6 +237,16 @@ class FlutterBridge(
         val mode = ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), activity.packageName)
         return mode == android.app.AppOpsManager.MODE_ALLOWED
     }
+
+    /**
+     * 作問プロンプトを、ユーザーが選んだアプリ（ChatGPT・Gemini・Claude など）へ渡す（D-059）。
+     * Android 標準の共有画面を開くだけで、このアプリから外へ送ることはしない。開けなければ false。
+     */
+    private fun shareText(text: String): Boolean = runCatching {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        activity.startActivity(Intent.createChooser(send, "問題を作るAIを選ぶ"))
+        true
+    }.getOrDefault(false)
 
     private fun openUsageAccessSettings() {
         val withPackage = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${activity.packageName}"))

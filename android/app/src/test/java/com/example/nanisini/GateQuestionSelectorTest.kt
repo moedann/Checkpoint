@@ -40,6 +40,7 @@ class GateQuestionSelectorTest {
             when (val item = selector.select(listOf(legacy("x")), listOf(PackUnitRef("p", listOf("a"))), 1).single()) {
                 is GateItem.Legacy -> seen += item.question.id
                 is GateItem.Pack -> seen += item.unit.questionIds.single()
+                is GateItem.Generated -> Unit
             }
         }
         assertEquals(setOf("x", "a"), seen)

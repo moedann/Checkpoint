@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:nanisini/bridge.dart';
@@ -18,6 +19,19 @@ class FakeBridge extends NanishiniBridge {
   Future<void> openUsageAccessSettings() async => usageOpened += 1;
   @override
   Future<void> setGoalKind(String kind) async => goalKinds.add(kind);
+  final shared = <String>[];
+  @override
+  Future<bool> shareText(String text) async {
+    shared.add(text);
+    return true;
+  }
+
+  final addedPacks = <Map<String, Object>>[];
+  @override
+  Future<String> addQuestionPack({required String title, required String exam, required int questionCount, required String json}) async {
+    addedPacks.add({'title': title, 'exam': exam, 'questionCount': questionCount});
+    return 'pack-1';
+  }
 
   final savedTargets = <Set<String>>[];
   @override
@@ -212,6 +226,13 @@ void main() {
       ),
     );
 
+    final clipboard = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') clipboard.add((call.arguments as Map)['text'] as String);
+      if (call.method == 'Clipboard.getData') return clipboard.isEmpty ? null : {'text': clipboard.last};
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
     tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     tester.view.physicalSize = const Size(1080, 2280);
@@ -276,13 +297,40 @@ void main() {
     await tap('trial_achieved');
     expect(find.text('勉強に戻ろう'), findsOneWidget);
     await tap('trial_next');
-    // ⑤ 伸ばしたいこと → ⑥ こんな1問が出ます
+    // ⑤ 伸ばしたいこと → ⑥ 問題を作る（D-059）
     expect(find.text('いま、何を\n伸ばしたい？'), findsOneWidget);
-    await tap('goal_language');
+    await tap('goal_exam');
     await tap('onb_goal');
+    expect(bridge.goalKinds, ['exam']);
+    expect(find.text('どの試験の\n問題を作る？'), findsOneWidget);
+    expect(find.text('あとで作る'), findsNothing);
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('onb_make'))).onPressed, isNull, reason: '試験名がないと頼めない');
+    await tap('make_pick_ITパスポート');
+    await tap('onb_make');
+    expect(bridge.shared.single, contains('ITパスポート'));
+    expect(clipboard.single, bridge.shared.single);
+    // AIの答えでないもの（プロンプトのまま）を貼ると案内する
+    await tap('onb_paste');
+    expect(find.text('AIの答えをコピーしてから押してください'), findsOneWidget);
+    // 壊れた答えは直してもらう
+    clipboard.add('{"format": "checkpoint-question-pack", "version": 2, "questions": [');
+    await tap('onb_paste');
+    expect(find.text('答えが途中で切れています'), findsOneWidget);
+    await tap('onb_fix');
+    expect(bridge.shared.length, 2);
+    // 正しい答えを貼ると登録して、作った1問目を解く
+    clipboard.add(_madePack);
+    await tap('onb_paste');
+    expect(bridge.addedPacks.single['exam'], 'ITパスポート');
+    expect(bridge.savedGoals.last.examName, 'ITパスポート');
     expect(find.text('こんな1問が出ます'), findsOneWidget);
-    await tap('onb_sample');
-    expect(bridge.goalKinds, ['language']);
+    expect(find.text('CPUの日本語名はどれか。'), findsOneWidget);
+    await tester.tap(find.text('中央処理装置'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('解答する'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '次へ'));
+    await tester.pumpAndSettle();
     // ⑦ 許可：残っている通知だけ。許可して戻ると完了へ
     expect(find.text('「通知」で'), findsOneWidget);
     await tap('onb_perm');
@@ -301,6 +349,7 @@ void main() {
     await tester.pumpAndSettle();
     // ⑧ 完了
     expect(find.text('準備できました'), findsOneWidget);
+    expect(find.text('ITパスポート・1問'), findsOneWidget);
     await tap('accept_intro_button');
     expect(bridge.introAcceptedCount, 1);
     expect(find.byType(NavigationBar), findsOneWidget);
@@ -507,3 +556,23 @@ void main() {
     expect(bridge.savedTargets.single, {'com.google.android.youtube', 'com.android.chrome'});
   });
 }
+
+const _madePack = '''{
+  "format": "checkpoint-question-pack",
+  "version": 2,
+  "title": "ITパスポート 基本",
+  "exam": "ITパスポート",
+  "questionCount": 1,
+  "questions": [
+    {
+      "id": "q1",
+      "type": "single",
+      "question": "CPUの日本語名はどれか。",
+      "explanation": "CPUは中央処理装置である。",
+      "options": [
+        { "text": "中央処理装置", "correct": true },
+        { "text": "主記憶装置", "correct": false }
+      ]
+    }
+  ]
+}''';

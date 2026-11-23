@@ -320,13 +320,18 @@ class AppDetectionAccessibilityService : AccessibilityService() {
                 onSkip = { afterQuestion("skip") },
             )
             is GateItem.Pack -> showPackQuestion(appInfo, item.unit) { action -> afterQuestion(action) }
+            is GateItem.Generated -> showGateQuestion(appInfo, item.payload) { action -> afterQuestion(action) }
         }
         if (!shown) { questionHandledDrafts -= draftSessionId; showPurposeStart(session, draftSessionId) }
     }
 
-    /** 開く前に出す1つ（文字問題か、取り込んだ問題集の出題単位）。1問だけ（D-039）。 */
+    /**
+     * 開く前に出す1つ（文字問題か、取り込んだ問題集の出題単位）。1問だけ（D-039）。
+     * どちらもなく「頭の回転」を選んでいる時は、計算の1問をその場で作る（D-059）。
+     */
     private fun nextGateItem(): GateItem? =
         gateQuestionSelector.select(repository.getEligibleReviewQuestions(), repository.getEligiblePackUnits(), 1).firstOrNull()
+            ?: if (repository.getGoalKind() == "brain") GateItem.Generated(BrainQuestions.payload()) else null
 
     /**
      * 取り込んだ問題集の出題単位を、オーバーレイ内の Flutter で出す（D-Q17）。
@@ -335,7 +340,11 @@ class AppDetectionAccessibilityService : AccessibilityService() {
      */
     private fun showPackQuestion(appInfo: AppDisplayInfo, unit: PackUnitRef, onDone: (String) -> Unit): Boolean {
         val payload = repository.questionPacks.unitPayload(unit) ?: return false
-        return flutterGate.show(
+        return showGateQuestion(appInfo, payload, onDone)
+    }
+
+    private fun showGateQuestion(appInfo: AppDisplayInfo, payload: String, onDone: (String) -> Unit): Boolean =
+        flutterGate.show(
             payload = payload,
             purposeText = "",
             appLabel = appInfo.label,
@@ -344,7 +353,6 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             onDone = onDone,
             onError = { reason -> flowLog { "pack question failed: $reason" }; onDone("use") },
         )
-    }
 
     private fun dismissAllOverlays() {
         if (::flutterGate.isInitialized) flutterGate.cancelCurrent()

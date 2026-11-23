@@ -776,6 +776,8 @@ abstract class NanishiniBridge {
   Future<void> setJourneyGoal(JourneyGoal goal) => throw UnimplementedError();
   Future<StartApps> loadStartApps() async => const StartApps(usageAccess: false, apps: []);
   Future<void> openUsageAccessSettings() async {}
+  /// 文字を Android の共有画面で他のアプリへ渡す（D-059）。開けなければ false。
+  Future<bool> shareText(String text) async => false;
   Future<void> setGoalKind(String kind) async {}
 
   /// 問題集ファイルを選ぶ（TASK-005）。やめた時は null。上限を超えたら PlatformException(too_large)。
@@ -933,6 +935,7 @@ class MethodChannelNanishiniBridge extends NanishiniBridge {
   Future<StartApps> loadStartApps() async =>
       StartApps.fromMap(await _channel.invokeMethod<Map<dynamic, dynamic>>('loadStartApps') ?? const {});
   @override Future<void> openUsageAccessSettings() => _channel.invokeMethod<void>('openUsageAccessSettings');
+  @override Future<bool> shareText(String text) async => await _channel.invokeMethod<bool>('shareText', {'text': text}) ?? false;
   @override Future<void> setGoalKind(String kind) => _channel.invokeMethod<void>('setGoalKind', {'kind': kind});
   @override Future<void> setJourneyGoal(JourneyGoal goal) => _channel.invokeMethod<void>('setJourneyGoal', {'examName': goal.examName, 'examDate': goal.examDate});
   @override Future<PickedPackFile?> pickQuestionPackFile(int maxBytes) async {

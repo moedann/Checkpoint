@@ -1,16 +1,21 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../bridge.dart';
 import '../question_pack/model.dart';
 import '../question_pack/player.dart';
+import '../question_pack/prompt_builder.dart';
+import '../question_pack/validator.dart';
 import '../theme/app_theme.dart';
 import '../widgets/journey_art.dart';
 
 /// はじめの画面（D-058、`design/ui/v0.3/onboarding-rev3.html`）。
 /// ①ようこそ ②あなたを知る（使用状況へのアクセス）③守るアプリ ④試してみる ⑤伸ばしたいこと
-/// ⑥こんな1問が出ます ⑦許可 ⑧完了。説明文に頼らず、絵と動きと実際の操作で伝える。
+/// ⑥問題を作る（D-059：AIに作ってもらい、その場で取り込む。頭の回転は飛ばす）
+/// ⑦こんな1問が出ます（作った問題の1問目） ⑧許可 ⑨完了。説明文に頼らず、絵と動きと実際の操作で伝える。
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
     super.key,
@@ -75,17 +80,50 @@ const _kinds = [
   ], 0),
 ];
 
+/// 問題を作る画面：見出し、押すだけで入る候補、入力欄の例、AIに伝える範囲と難しさ。
+const _makeCopy = <String, (String, List<String>, String, String, String)>{
+  'exam': (
+    'どの試験の\n問題を作る？',
+    ['運転免許', 'ITパスポート', '宅建', 'FP3級'],
+    '例：運転免許',
+    'よく出るところ',
+    '本番と同じくらい',
+  ),
+  'school': (
+    'どの教科の\n問題を作る？',
+    ['中学の数学', '高校の物理', '高校の英語', '大学受験の日本史'],
+    '例：中学の数学',
+    '教科書の基本',
+    '定期テストくらい',
+  ),
+  'language': (
+    '何語の\n問題を作る？',
+    ['英単語', '韓国語', '中国語', 'スペイン語'],
+    '例：英単語',
+    'よく使う単語',
+    'はじめて学ぶ人向け',
+  ),
+};
+
 class _OnboardingScreenState extends State<OnboardingScreen>
     with WidgetsBindingObserver {
   // 設定画面へ行って戻ると画面が作り直されることがあるので、進み具合はアプリが動いている間だけ覚えておく
   static int _savedStep = 0;
   static Set<String>? _savedChosen;
   static String _savedKind = 'exam';
+  static String _savedExam = '';
+  static bool _savedShared = false;
+  static QuestionPack? _savedMade;
 
   late int _step = _savedStep;
   StartApps? _apps;
   late Set<String> _chosen = _savedChosen ?? {};
   late String _kind = _savedKind;
+  late final _exam = TextEditingController(text: _savedExam);
+  late bool _shared = _savedShared;
+  QuestionPack? _made = _savedMade;
+  String? _makeError;
+  ValidationReport? _badReport;
   bool _busy = false;
 
   @override
@@ -98,6 +136,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _exam.dispose();
     super.dispose();
   }
 
@@ -110,11 +149,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   void didUpdateWidget(covariant OnboardingScreen old) {
     super.didUpdateWidget(old);
     // 許可を全部オンにして戻ってきたら、次の画面へ
-    if (_step == 6 &&
+    if (_step == 7 &&
         _permsDone(widget.permissions) &&
         !_permsDone(old.permissions)) {
-      _go(7);
-        }
+      _go(8);
+    }
   }
 
   bool _permsDone(PermissionSummary p) =>
@@ -144,6 +183,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     setState(() => _step = step);
     _savedStep = step;
   }
+
+  /// 頭の回転は問題を作らないので、見本から戻ると伸ばしたいことへ。
+  void _back() => _go(_step == 6 && _kind == 'brain' ? 4 : _step - 1);
 
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
@@ -175,23 +217,16 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       _appsPage(),
       _TrialPage(apps: _chosenApps, onDone: () => _go(4)),
       _goal(),
-      _SamplePage(
-        kind: _kind,
-        onKind: (k) => setState(() => _kind = _savedKind = k),
-        onOk:
-            () => _run(() async {
-              await widget.bridge.setGoalKind(_kind);
-              _go(6);
-            }),
-      ),
+      _make(),
+      _sample(),
       _perms(),
       _done(),
     ];
-    final canBack = _step > 0 && _step < 7;
+    final canBack = _step > 0 && _step < 8;
     return PopScope(
       canPop: _step == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && canBack) _go(_step - 1);
+        if (!didPop && canBack) _back();
       },
       child: Scaffold(
         body: SafeArea(
@@ -222,7 +257,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                         key: const ValueKey('onb_back'),
                         tooltip: '前の画面へ',
                         icon: const Icon(Icons.chevron_left_rounded, size: 30),
-                        onPressed: () => _go(_step - 1),
+                        onPressed: _back,
                       ),
                     ),
                 ],
@@ -421,14 +456,199 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         const Spacer(),
         FilledButton(
           key: const ValueKey('onb_goal'),
-          onPressed: () => _go(5),
+          onPressed:
+              _busy
+                  ? null
+                  : () => _run(() async {
+                    await widget.bridge.setGoalKind(_kind);
+                    _go(_kind == 'brain' ? 6 : 5);
+                  }),
           child: const Text('これにする'),
         ),
       ],
     );
   }
 
-  // ⑦ 許可（1つずつ）
+  String get _prompt {
+    final copy = _makeCopy[_kind] ?? _makeCopy['exam']!;
+    return buildGenerationPrompt(
+      PromptRequest(
+        exam: _exam.text.trim(),
+        scope: copy.$4,
+        count: 10,
+        level: copy.$5,
+        types: const ['single'],
+      ),
+    );
+  }
+
+  /// プロンプトをコピーし、共有画面でAIのアプリへ渡す。共有画面が開けなくても、貼り付ければ使える。
+  Future<void> _sendToAi(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    final opened = await widget.bridge.shareText(text);
+    if (!mounted) return;
+    setState(() => _shared = _savedShared = true);
+    if (!opened) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('コピーしました。使っているAIに貼り付けてください')),
+      );
+    }
+  }
+
+  /// AIの答えをクリップボードから読み、検査して、通れば登録して見本へ。
+  Future<void> _pasteFromAi() async {
+    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+    if (!mounted) return;
+    if (text.trim().isEmpty || text.trim() == _prompt.trim()) {
+      setState(() {
+        _makeError = 'AIの答えをコピーしてから押してください';
+        _badReport = null;
+      });
+      return;
+    }
+    final report = validateQuestionPackText(text);
+    if (!report.ok) {
+      setState(() {
+        _makeError = report.truncated ? '答えが途中で切れています' : 'うまく読めませんでした';
+        _badReport = report;
+      });
+      return;
+    }
+    final data = report.data!;
+    final pack = QuestionPack.fromJson(data);
+    final name = _exam.text.trim();
+    await widget.bridge.addQuestionPack(
+      title: pack.title.isEmpty ? name : pack.title,
+      exam: pack.exam.isEmpty ? name : pack.exam,
+      questionCount: pack.questions.length,
+      json: jsonEncode(data),
+    );
+    await widget.bridge.setJourneyGoal(JourneyGoal(examName: name));
+    if (!mounted) return;
+    setState(() {
+      _made = _savedMade = pack;
+      _makeError = null;
+      _badReport = null;
+    });
+    _go(6);
+  }
+
+  // ⑥ 問題を作る（D-059）
+  Widget _make() {
+    final c = JourneyColors.of(context);
+    final copy = _makeCopy[_kind] ?? _makeCopy['exam']!;
+    final hasName = _exam.text.trim().isNotEmpty;
+    final bad = _badReport;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(copy.$1, style: headline(24, color: c.ink, height: 1.4)),
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final s in copy.$2)
+              ChoiceChip(
+                key: ValueKey('make_pick_$s'),
+                label: Text(s),
+                selected: _exam.text.trim() == s,
+                onSelected: (_) {
+                  _exam.text = s;
+                  setState(() => _savedExam = s);
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const ValueKey('onb_exam'),
+          controller: _exam,
+          decoration: InputDecoration(hintText: copy.$3),
+          onChanged: (v) => setState(() => _savedExam = v),
+        ),
+        const Spacer(),
+        _AiRoute(returned: _shared),
+        const Spacer(),
+        if (_makeError != null) ...[
+          Text(
+            _makeError!,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: c.verm, fontWeight: FontWeight.w700),
+          ),
+          if (bad != null)
+            TextButton(
+              key: const ValueKey('onb_fix'),
+              onPressed:
+                  _busy ? null : () => _run(() => _sendToAi(bad.fixPrompt())),
+              child: const Text('AIに直してもらう'),
+            ),
+          const SizedBox(height: 8),
+        ],
+        if (_shared) ...[
+          FilledButton.icon(
+            key: const ValueKey('onb_paste'),
+            onPressed: _busy ? null : () => _run(_pasteFromAi),
+            icon: const Icon(Icons.content_paste_rounded),
+            label: const Text('AIの答えを貼り付ける'),
+          ),
+          TextButton(
+            key: const ValueKey('onb_reshare'),
+            onPressed:
+                _busy || !hasName ? null : () => _run(() => _sendToAi(_prompt)),
+            child: const Text('もう一度AIに頼む'),
+          ),
+        ] else
+          FilledButton.icon(
+            key: const ValueKey('onb_make'),
+            onPressed:
+                _busy || !hasName ? null : () => _run(() => _sendToAi(_prompt)),
+            icon: const Icon(Icons.auto_awesome_rounded),
+            label: const Text('AIに作ってもらう'),
+          ),
+      ],
+    );
+  }
+
+  // ⑦ こんな1問が出ます：作った問題の1問目を、そのまま解いてみる
+  Widget _sample() {
+    final made = _made;
+    if (_kind == 'brain' || made == null || made.questions.isEmpty) {
+      return _SamplePage(kind: _kind, onOk: () => _go(7));
+    }
+    final c = JourneyColors.of(context);
+    final q = made.questions.first;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('こんな1問が出ます', style: headline(22, color: c.ink)),
+        const SizedBox(height: 4),
+        Text(
+          '${made.exam.isEmpty ? made.title : made.exam}・${made.questions.length}問',
+          style: TextStyle(fontSize: 13, color: c.muted),
+        ),
+        const SizedBox(height: 10),
+        Expanded(
+          child: UnitPlayer(
+            key: const ValueKey('onb_made_player'),
+            unit: QuestionUnit(
+              questions: [q],
+              passage: q.passageId == null ? null : made.passages[q.passageId],
+            ),
+            finishLabel: '次へ',
+            onFinished: (_) => _go(7),
+          ),
+        ),
+        Text(
+          'AIの正解はまちがうこともあります。本棚で確かめられます',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 11.5, color: c.muted),
+        ),
+      ],
+    );
+  }
+
+  // ⑧ 許可（1つずつ）
   Widget _perms() {
     final c = JourneyColors.of(context);
     final p = widget.permissions;
@@ -518,7 +738,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           onPressed:
               _busy
                   ? null
-                  : () => current < 0 ? _go(7) : _run(steps[current].$3),
+                  : () => current < 0 ? _go(8) : _run(steps[current].$3),
           child: Text(current < 0 ? '次へ' : steps[current].$4),
         ),
       ],
@@ -571,7 +791,16 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               ),
               if (usage && _chosenMinutes > 0)
                 _SummaryRow('先週', Text(_hours(_chosenMinutes))),
-              _SummaryRow('1問', Text(kind.label)),
+              _SummaryRow(
+                '1問',
+                Text(
+                  _kind == 'brain'
+                      ? '計算'
+                      : _made == null
+                      ? kind.label
+                      : '${_made!.exam.isEmpty ? _made!.title : _made!.exam}・${_made!.questions.length}問',
+                ),
+              ),
             ],
           ),
         ),
@@ -585,6 +814,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     await widget.bridge.acceptIntro();
                     _savedStep = 0;
                     _savedChosen = null;
+                    _savedExam = '';
+                    _savedShared = false;
+                    _savedMade = null;
                     await widget.onDone();
                   }),
           child: const Text('ホームへ'),
@@ -1698,13 +1930,8 @@ class _HomeAppState extends State<_HomeApp>
 
 // ⑥ こんな1問が出ます：選んだ目標の形の1問で、押す→1問→正解→開く の動きを流す。下の見本で選び直せる
 class _SamplePage extends StatefulWidget {
-  const _SamplePage({
-    required this.kind,
-    required this.onKind,
-    required this.onOk,
-  });
+  const _SamplePage({required this.kind, required this.onOk});
   final String kind;
-  final ValueChanged<String> onKind;
   final VoidCallback onOk;
   @override
   State<_SamplePage> createState() => _SamplePageState();
@@ -1810,43 +2037,7 @@ class _SamplePageState extends State<_SamplePage>
             ),
           ),
         ),
-        const SizedBox(height: 16),
-        Expanded(
-          child: GridView.count(
-            crossAxisCount: 2,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            childAspectRatio: 1.35,
-            children: [
-              for (final s in _kinds)
-                _ChoiceCard(
-                  key: ValueKey('sample_${s.id}'),
-                  selected: s.id == widget.kind,
-                  onTap: () => widget.onKind(s.id),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-                    child: Column(
-                      children: [
-                        Expanded(child: _QuestionCard(kind: s, flat: true)),
-                        const SizedBox(height: 4),
-                        Text(
-                          s.id == 'brain' ? '計算・脳トレ' : s.label,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: s.id == widget.kind ? c.ink : c.muted,
-                            fontWeight:
-                                s.id == widget.kind
-                                    ? FontWeight.w700
-                                    : FontWeight.w400,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+        const Spacer(),
         const SizedBox(height: 10),
         FilledButton(
           key: const ValueKey('onb_sample'),
@@ -1863,10 +2054,9 @@ class _QuestionCard extends StatelessWidget {
     required this.kind,
     this.highlight = false,
     this.big = false,
-    this.flat = false,
   });
   final _Kind kind;
-  final bool highlight, big, flat;
+  final bool highlight, big;
   @override
   Widget build(BuildContext context) {
     final c = JourneyColors.of(context);
@@ -1874,20 +2064,17 @@ class _QuestionCard extends StatelessWidget {
     final choices = big ? kind.choices : kind.choices.take(2).toList();
     return Container(
       padding: EdgeInsets.all(big ? 12 : 4),
-      decoration:
-          flat
-              ? null
-              : BoxDecoration(
-                color: c.card,
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: .18),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: .18),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1971,6 +2158,52 @@ class _QuestionCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// このアプリ → AI → このアプリ の往復を絵で見せる。AIへ渡したあとは、戻る矢印を目立たせる。
+class _AiRoute extends StatelessWidget {
+  const _AiRoute({required this.returned});
+  final bool returned;
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    Widget node(Widget child, bool on) => Container(
+      width: 64,
+      height: 64,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: on ? c.verm : c.hair, width: on ? 2 : 1),
+      ),
+      child: child,
+    );
+    Widget arrow(bool on, String label) => Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.arrow_forward_rounded, color: on ? c.verm : c.hair),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              color: on ? c.verm : c.muted,
+              fontWeight: on ? FontWeight.w700 : FontWeight.w400,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Row(
+      children: [
+        node(const PeakMark(width: 34), !returned),
+        arrow(!returned, 'たのむ'),
+        node(Icon(Icons.auto_awesome_rounded, size: 30, color: c.teal), false),
+        arrow(returned, 'コピーして戻る'),
+        node(const PeakMark(width: 34), returned),
+      ],
     );
   }
 }

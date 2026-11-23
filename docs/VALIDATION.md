@@ -229,3 +229,4 @@ Dart 3.7.2でも同じ31件をpackage:testの一時ハーネスで先行実行�
 - D-058：Gradle testDebugUnitTest 成功（StartAppPickerTest 3件）、flutter test 143件成功（はじめの画面の通しテストを置き換え）、flutter analyze 既存11件、flutter build apk --debug 成功。実機未確認：使用状況の設定画面が開くか（機種差）、オンにして戻ると守るアプリへ進むか、使用時間の数字が端末の Digital Wellbeing と大きくずれないか、試してみるの動き、許可から戻った時の自動の進み、戻るキー。
 - D-058 修正（試してみる）：flutter test 143件成功、flutter analyze 既存11件、APK ビルド成功。実機未確認。本物の開く前の1問が出るまでの待ち（ゲートの起動）は未調査。
 - 試してみるの重なり表示：flutter test 143件成功、flutter analyze 既存11件、APK ビルド成功、一時ゴールデンで1問の重なりを目視（テスト用フォントで文字は箱）。実機未確認。
+- D-059：flutter test 143件成功（はじめの画面の通しテストに問題を作る・貼り付けの誤り・修正依頼・登録・1問目を解くを追加）、flutter analyze 既存11件、Gradle testDebugUnitTest 成功（BrainQuestionsTest 1件追加、GateQuestionSelectorTest 更新）、flutter build apk --debug 成功。実機未確認：共有画面に ChatGPT・Gemini・Claude などが出て文字が渡るか、AIアプリから戻って貼り付けられるか（Android のクリップボード通知）、10問の答えが途中で切れずに取り込めるか、頭の回転で開く前に計算が出るか。DEVICE_CHECK V21。
