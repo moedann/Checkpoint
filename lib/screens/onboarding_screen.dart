@@ -539,37 +539,71 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final copy = _makeCopy[_kind] ?? _makeCopy['exam']!;
     final hasName = _exam.text.trim().isNotEmpty;
     final bad = _badReport;
+    final name = _exam.text.trim();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(copy.$1, style: headline(24, color: c.ink, height: 1.4)),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final s in copy.$2)
-              ChoiceChip(
-                key: ValueKey('make_pick_$s'),
-                label: Text(s),
-                selected: _exam.text.trim() == s,
-                onSelected: (_) {
-                  _exam.text = s;
-                  setState(() => _savedExam = s);
-                },
+        if (_shared) ...[
+          // AIへ渡したあと：何をすればいいかを、AIの画面に見立てた絵で順に見せる
+          Text(
+            'AIの画面で\n3つだけやってください',
+            style: headline(24, color: c.ink, height: 1.4),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '$nameの問題・10問',
+                  style: TextStyle(fontSize: 13, color: c.muted),
+                ),
               ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          key: const ValueKey('onb_exam'),
-          controller: _exam,
-          decoration: InputDecoration(hintText: copy.$3),
-          onChanged: (v) => setState(() => _savedExam = v),
-        ),
-        const Spacer(),
-        _AiRoute(returned: _shared),
-        const Spacer(),
+              TextButton(
+                key: const ValueKey('onb_change'),
+                onPressed:
+                    _busy
+                        ? null
+                        : () => setState(() {
+                          _shared = _savedShared = false;
+                          _makeError = null;
+                          _badReport = null;
+                        }),
+                child: const Text('試験を変える'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const Expanded(child: _AiSteps()),
+        ] else ...[
+          Text(copy.$1, style: headline(24, color: c.ink, height: 1.4)),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final s in copy.$2)
+                ChoiceChip(
+                  key: ValueKey('make_pick_$s'),
+                  label: Text(s),
+                  selected: _exam.text.trim() == s,
+                  onSelected: (_) {
+                    _exam.text = s;
+                    setState(() => _savedExam = s);
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('onb_exam'),
+            controller: _exam,
+            decoration: InputDecoration(hintText: copy.$3),
+            onChanged: (v) => setState(() => _savedExam = v),
+          ),
+          const Spacer(),
+          const _AiRoute(),
+          const Spacer(),
+        ],
         if (_makeError != null) ...[
           Text(
             _makeError!,
@@ -2162,10 +2196,9 @@ class _QuestionCard extends StatelessWidget {
   }
 }
 
-/// このアプリ → AI → このアプリ の往復を絵で見せる。AIへ渡したあとは、戻る矢印を目立たせる。
+/// このアプリ → AI → このアプリ の往復を絵で見せる。
 class _AiRoute extends StatelessWidget {
-  const _AiRoute({required this.returned});
-  final bool returned;
+  const _AiRoute();
   @override
   Widget build(BuildContext context) {
     final c = JourneyColors.of(context);
@@ -2198,11 +2231,167 @@ class _AiRoute extends StatelessWidget {
     );
     return Row(
       children: [
-        node(const PeakMark(width: 34), !returned),
-        arrow(!returned, 'たのむ'),
+        node(const PeakMark(width: 34), true),
+        arrow(true, 'たのむ'),
         node(Icon(Icons.auto_awesome_rounded, size: 30, color: c.teal), false),
-        arrow(returned, 'コピーして戻る'),
-        node(const PeakMark(width: 34), returned),
+        arrow(false, 'コピーして戻る'),
+        node(const PeakMark(width: 34), false),
+      ],
+    );
+  }
+}
+
+/// AIへ渡したあとにやること3つ。AIの画面に見立てた小さな絵（送信ボタン、答えのコピー、このアプリのボタン）と並べる。
+class _AiSteps extends StatelessWidget {
+  const _AiSteps();
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    Widget mark(IconData icon) => Container(
+      width: 30,
+      height: 30,
+      decoration: BoxDecoration(color: c.verm, shape: BoxShape.circle),
+      child: Icon(icon, size: 17, color: c.onVerm),
+    );
+    Widget step(int n, String title, String sub, Widget picture) => Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 13,
+            backgroundColor: c.ink,
+            child: Text(
+              '$n',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: c.card,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: c.ink,
+                  ),
+                ),
+                Text(sub, style: TextStyle(fontSize: 12, color: c.muted)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(width: 92, height: 54, child: picture),
+        ],
+      ),
+    );
+    Widget frame(List<Widget> children) => Container(
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: c.paper,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: c.hair),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: children,
+      ),
+    );
+    Widget line(double w) => FractionallySizedBox(
+      alignment: Alignment.centerLeft,
+      widthFactor: w,
+      child: Container(
+        height: 5,
+        decoration: BoxDecoration(
+          color: c.hair,
+          borderRadius: BorderRadius.circular(3),
+        ),
+      ),
+    );
+    return ListView(
+      children: [
+        step(
+          1,
+          '送信する',
+          '頼む文はもう入っています',
+          frame([
+            Align(
+              alignment: Alignment.centerRight,
+              child: SizedBox(width: 50, child: line(1)),
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    height: 18,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: c.hair),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                mark(Icons.arrow_upward_rounded),
+              ],
+            ),
+          ]),
+        ),
+        const SizedBox(height: 8),
+        step(
+          2,
+          '答えの「コピー」を押す',
+          '{ } で始まる長い答えが出ます',
+          frame([
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    children: [
+                      line(.9),
+                      const SizedBox(height: 4),
+                      line(.7),
+                      const SizedBox(height: 4),
+                      line(.8),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 4),
+                mark(Icons.copy_rounded),
+              ],
+            ),
+          ]),
+        ),
+        const SizedBox(height: 8),
+        step(
+          3,
+          'ここに戻って貼り付ける',
+          '下の赤いボタンを押します',
+          Center(
+            child: Container(
+              height: 30,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: c.verm,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                Icons.content_paste_rounded,
+                size: 18,
+                color: c.onVerm,
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
