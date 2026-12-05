@@ -1,6 +1,10 @@
 # 現在地
-更新：2026-11-15／今回の検証基準：main・2852d33f9bf40906a5a980ba728093e4b8e204d2／リポジトリ：https://github.com/moedann/Checkpoint
-今回の作業担当：Work（設定・レビュー）／Codex Cloud（環境導入・検証）。製品実装の変更はなし。
+更新：2026-12-05／main 統合（UI v0.3 `ba912e1`＋`docs/AI_REBOOT_PROMPT.md`＋コンテキスト運用ルール `docs/CONTEXT_RULES.md`）
+- 2026-12-05：今後の再設計・開発の最上位指針として `docs/AI_REBOOT_PROMPT.md` を追加（UI v0.3 登山道ホーム・本棚タブを引き継ぎ、入口→時間→出口の2ステップ定着ループへ一本化する方針）。
+- 過去の履歴・検証記録の運用ルール：`docs/CONTEXT_RULES.md`（ログ追記先は `docs/log/STATUS_LOG.md`、`docs/log/VALIDATION_LOG.md`）。
+
+（以下は 2026-11-15〜11-23 の実装到達点の控え）
+更新：2026-11-15〜11-23／リポジトリ：https://github.com/moedann/Checkpoint
 
 ## 証拠区分
 - 資料報告：添付資料に記述があるが、コード・実行結果は未確認。
@@ -75,14 +79,14 @@
 ## 更新する欄
 参照ブランチ／コミット、作業担当、タスクID、変更要約、証拠リンク、未決定、次の一手。
 
-## GitHub接続（2026-10-12）
-- 作業担当：Codex／ブランチ：main／タスク：ユーザー依頼のGitHub初回保存。
-- リポジトリ：https://github.com/moedann/Checkpoint（非公開）。
-- 初回保存コミット：c094e0206a77c2c8e2e78148fb04be927116fe05。
-- git push -u origin main 成功。git ls-remoteでGitHub側mainと初回コミットの一致を確認。
-- .gitignoreで環境変数・署名鍵・JVMクラッシュダンプを除外。
-- 今回アプリの実装変更・テスト・ビルド・実機確認は行っていない。次の開発作業はTASK-001。
+## 開発運用の現状（詳細：log/STATUS_LOG.md）
+- GitHub：moedann/Checkpoint（非公開）のmainが正式版。初回保存c094e02。
+- 実行経路：Workがログイン済みCodexのブラウザ画面を操作し、現行クラウド環境Checkpointへ依頼（2026-10-12ユーザー承認）。Linear経由の起動は保留。
+- Codex Cloud環境：Flutter 3.44.0／JDK 17／Android SDK 36。Flutterテスト14件・Kotlin単体テスト32件・デバッグAPK成功、解析は情報16件で終了コード1（Codex報告）。
+- 未解決：Codex実行環境からの通常Git接続がproxy port 8080で失敗。Kotlin宣言1.8.22と実効2.0.0の差。Pixel 7a実機は未確認。
+- コンテキスト運用：2026-11-14にdocs/CONTEXT_RULES.mdを採用（D-009）。Claude Code用CLAUDE.md、タスク一覧tasks/README.mdを追加。
 
+<<<<<<< HEAD
 ## Codex Cloud環境セットアップ（2026-10-12）
 - 環境名：Checkpoint。対象：moedann/Checkpoint。利用範囲：自分のみ。
 - GitHubのmainにlib/・android/・test/・AGENTS.md・docs/・tasks/が保存済みであることをWorkが確認。古い添付文書での上書きは行っていない。
@@ -249,3 +253,6 @@
 - D-058 修正：試してみるをスマホの枠（黒い縁と時刻の帯）の中に入れ、守るアプリを押すとアプリの画面が開き、その上に暗い幕と下からのシートで1問・目的・時間・戻る先が重なって出るようにした（オーバーレイらしさ）。時間切れの確認もアプリの上に重なる。
 - D-059 はじめの画面で問題を作る：伸ばしたいことの次に「問題を作る」（候補か入力→作問プロンプトをコピーして共有画面でAIへ→答えを貼り付け→検査・登録・目指す試験に保存）、次に作った1問目を解く。「あとで作る」はない。頭の回転は作らず、問題がない時はゲートで計算の1問をその場で作る（`BrainQuestions.kt`、`GateItem.Generated`）。ブリッジに `shareText`（ACTION_SEND の共有画面）。未実装：1問を止める手段、D-057 の集計の置き換え。
 - D-059 修正：AIへ渡したあとの画面を「AIの画面で3つだけやってください」に変え、①送信する ②答えの「コピー」を押す ③ここに戻って貼り付ける を、AIの画面に見立てた小さな絵と並べた（実機で「次に何をすればいいかわからない」の指摘）。試験名は1行にまとめ［試験を変える］で戻れる。往復の絵は渡す前だけ出す。
+
+## 直近の次の一手（2026-12-05〜）
+`docs/AI_REBOOT_PROMPT.md` に沿って、入口1問 → 時間選択 → 出口再テスト1問の固定フロー設計と実装へ進む。
