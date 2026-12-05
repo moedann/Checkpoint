@@ -86,7 +86,6 @@
 - 未解決：Codex実行環境からの通常Git接続がproxy port 8080で失敗。Kotlin宣言1.8.22と実効2.0.0の差。Pixel 7a実機は未確認。
 - コンテキスト運用：2026-11-14にdocs/CONTEXT_RULES.mdを採用（D-009）。Claude Code用CLAUDE.md、タスク一覧tasks/README.mdを追加。
 
-<<<<<<< HEAD
 ## Codex Cloud環境セットアップ（2026-10-12）
 - 環境名：Checkpoint。対象：moedann/Checkpoint。利用範囲：自分のみ。
 - GitHubのmainにlib/・android/・test/・AGENTS.md・docs/・tasks/が保存済みであることをWorkが確認。古い添付文書での上書きは行っていない。
