@@ -1,0 +1,16 @@
+{
+  "format": "checkpoint-question-pack",
+  "version": 2,
+  "title": "警告だけの例",
+  "exam": "テスト",
+  "questionCount": 4,
+  "questions": [
+    { "id": "q1", "type": "multiple", "question": "日本の首都である東京について正しいものは？", "explanation": "x",
+      "options": [ { "text": "日本の首都である東京", "correct": true }, { "text": "B案", "correct": false } ] },
+    { "id": "q2", "type": "multiple", "question": "全部選べ", "explanation": "x",
+      "options": [ { "text": "A案", "correct": true }, { "text": "B案", "correct": true } ] },
+    { "id": "q3", "type": "input", "question": "首都は東京。首都は？", "explanation": "x",
+      "blanks": [ { "answers": ["東京"] }, { "number": 3 } ] },
+    { "id": "q4", "type": "fill", "question": "埋めよ", "explanation": "x", "text": "[[猫]]がいる。" }
+  ]
+}

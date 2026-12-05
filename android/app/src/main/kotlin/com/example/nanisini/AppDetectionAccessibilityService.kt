@@ -23,17 +23,20 @@ class AppDetectionAccessibilityService : AccessibilityService() {
     private lateinit var audioFocusController: ModalAudioFocusController
     private lateinit var scheduler: DeadlineScheduler
     private lateinit var timerNotifications: TimerNotificationController
-    private val reviewQuestionSelector = ReviewQuestionSelector()
+    private val gateQuestionSelector = GateQuestionSelector()
+    /** 取り込んだ問題集（JSON v2）の1問をオーバーレイ内の Flutter で出す（D-Q17）。 */
+    private lateinit var flutterGate: FlutterQuestionGate
     private val coordinator = OverlayCoordinator()
     private val handler = Handler(Looper.getMainLooper())
     private var safeToShow = true
     private var startProcessing = false
     private var returnOverlaySession: ActiveSession? = null
     private var overlayBackSystemUiGraceUntil = 0L
-    private var lastReviewQuestionId: String? = null
     private var runningCheckSystemUiGraceUntil = 0L
-    private val sessionReviewQuestions = linkedMapOf<String, List<ReviewQuestionModel>>()
-    private val replayedReviewSessions = hashSetOf<String>()
+    /** 開く前の1問を出し終えた下書きセッション。画面を出し直しても同じ回にもう一度出さない。 */
+    private val questionHandledDrafts = hashSetOf<String>()
+    /** 切替の確認（C-4）で［別の目的で使う］を選んだ下書き。もう確認を出さない。 */
+    private val switchHandledDrafts = hashSetOf<String>()
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -58,8 +61,12 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             // arrive just after our overlay consumes Back and must not suspend/rebuild it.
             overlayBackSystemUiGraceUntil = SystemElapsedClock.now() + 1_000L
         }
+        flutterGate = FlutterQuestionGate(applicationContext, overlayController)
+        // 問題集があるときだけ、最初の1問で待たせないよう Flutter を先に起動しておく
+        handler.postDelayed({ if (repository.questionPacks.ids().isNotEmpty()) flutterGate.prewarm() }, 2_000L)
         timerNotifications = TimerNotificationController(applicationContext)
         sessionManager = SessionManager(SystemElapsedClock)
+        restoreSessions()
         historyCoordinator = SessionHistoryCoordinator(UsageHistoryRepository.create(applicationContext))
         audioFocusController = ModalAudioFocusController(applicationContext)
         debouncer = ForegroundAppDebouncer()
@@ -82,6 +89,10 @@ class AppDetectionAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
         val eventPackage = event.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return
+        val changes = if (Build.VERSION.SDK_INT >= 28) event.windowChanges else 0
+        val accepted = Build.VERSION.SDK_INT < 28 || ForegroundEventFilter.accept(event.eventType, changes)
+        flowLog { "event pkg=$eventPackage type=${event.eventType} changes=$changes accepted=$accepted" }
+        if (!accepted) return
         debouncer.submit(ForegroundCandidate(eventPackage, event.className?.toString(), event.eventType, event.windowId, if (Build.VERSION.SDK_INT >= 28) event.windowChanges else 0), ::handleForegroundCandidate)
     }
     override fun onInterrupt() = Unit
@@ -99,7 +110,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             }
         }
         if (::overlayController.isInitialized && coordinator.currentModal == ModalOverlay.NONE) {
-            overlayController.dismissAll()
+            dismissAllOverlays()
         }
         if (::scheduler.isInitialized) scheduler.schedule()
     }
@@ -110,9 +121,10 @@ class AppDetectionAccessibilityService : AccessibilityService() {
         if (::sessionManager.isInitialized && ::historyCoordinator.isInitialized) {
             sessionManager.pauseForegroundSession()?.let { historyCoordinator.checkpoint(it, sessionManager.elapsedMillis(it)) }
             sessionManager.snapshot().values.forEach { if (historyCoordinator.hasRecord(it.packageName)) historyCoordinator.checkpoint(it, sessionManager.elapsedMillis(it)) }
+            persistSessions()
         }
         if (::debouncer.isInitialized) debouncer.clear()
-        if (::overlayController.isInitialized) overlayController.dismissAll()
+        dismissAllOverlays()
         if (::audioFocusController.isInitialized) audioFocusController.release()
         // The in-memory sessions cease to be authoritative when the service dies.
         if (::timerNotifications.isInitialized) timerNotifications.cancelAll()
@@ -161,13 +173,29 @@ class AppDetectionAccessibilityService : AccessibilityService() {
         // Our own overlay and an IME are transient windows layered over the real
         // foreground app. They must not replace/pause that app's session or timer UI.
         if (exclusion.reason == "self" || exclusion.reason == "ime") return
+        // よく開いているアプリの提案用に、除外されないアプリの回数と前面時間を数える（D-057）
+        if (exclusion.excluded) repository.usageTally.stop(System.currentTimeMillis())
+        else repository.usageTally.enter(packageName, System.currentTimeMillis(), java.time.LocalDate.now().toEpochDay())
         if (exclusion.excluded || !isTargetApp) {
+            // 開く前の画面（1問・目的と時間）を、ホーム画面やほかのアプリの上に残さない。下書きは残し、次に開いた時に続きから出す
+            if (coordinator.currentModal == ModalOverlay.START && overlayController.isStartOverlayShowing()) {
+                flowLog { "leave start overlay for $packageName (${exclusion.reason})" }
+                if (::flutterGate.isInitialized) flutterGate.cancelCurrent()
+                overlayController.hideStartOverlay()
+                audioFocusController.release()
+                coordinator.presentationFailed()
+            }
             sessionManager.pauseForegroundSession()?.let { historyCoordinator.checkpoint(it, sessionManager.elapsedMillis(it)) }
             scheduler.schedule()
             syncTimerNotifications()
             return
         }
 
+        val activeWindowPackage = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+        if (ActiveWindowCheck.contradicts(packageName, activeWindowPackage, this.packageName)) {
+            flowLog { "ignore $packageName: active window is $activeWindowPackage" }
+            return
+        }
         val previous = sessionManager.foregroundPackage()
         val decision = sessionManager.onForegroundAppChanged(packageName, info.label)
         decision.replacedSession?.let { replaced ->
@@ -239,6 +267,8 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             audioFocusController.acquire()
             sessionManager.suspendForegroundUsage()?.let { if (historyCoordinator.hasRecord(it.packageName)) historyCoordinator.checkpoint(it, sessionManager.elapsedMillis(it)) }
         }
+        // 前面時間方式（D-005）では、止める・再開するたびに最も近い締め切りが変わる
+        if (::scheduler.isInitialized) scheduler.schedule()
         syncTimerNotifications()
         when (plan.modal) {
             ModalOverlay.NONE -> { overlayController.hideStartOverlay(); overlayController.hideExpirationOverlay(); overlayController.hideExtensionOverlay(); overlayController.hideReturnPointOverlay() }
@@ -249,130 +279,254 @@ class AppDetectionAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * 開く前：まず1問（頻度と使える問題がある時だけ）→答え合わせ→［使う］なら目的と時間（D-018・D-021）。
+     * 同じ下書きセッションで画面を出し直す時は、もう問題を出さない。
+     */
     private fun showStart(draftSessionId: String) {
         val session = sessionManager.snapshot().values.firstOrNull { it.sessionId == draftSessionId } ?: return
         overlayController.hideExpirationOverlay(); overlayController.hideExtensionOverlay()
-        val shown = overlayController.showStartOverlay(session, appInfoResolver.resolve(session.packageName), repository.getPurposeCategories(), repository.getPurposeItems(), repository.getActivityCategories(), repository.getRecentActivityDetails(), sessionManager.currentReturnPoint(), onStart = { draft ->
+        // 別のアプリで利用中のセッションがある時は、問題より先に切替の確認を出す（C-4、CP-05）
+        if (draftSessionId !in switchHandledDrafts) {
+            sessionManager.continuationCandidate(session.packageName)?.let { showSwitch(session, it, draftSessionId); return }
+        }
+        val now = System.currentTimeMillis()
+        val item = if (draftSessionId !in questionHandledDrafts &&
+            repository.getReviewFrequency().shouldAsk(repository.getLastQuestionAskedAt(), now)
+        ) nextGateItem() else null
+        flowLog { "showStart draft=$draftSessionId item=${item?.javaClass?.simpleName} handled=${draftSessionId in questionHandledDrafts}" }
+        if (item == null) { showPurposeStart(session, draftSessionId); return }
+        repository.markQuestionAsked(now)
+        questionHandledDrafts += draftSessionId
+        fun leaveWithoutOpening() {
+            forgetDraft(draftSessionId)
+            sessionManager.closeSession(session.packageName)?.let { timerNotifications.cancel(it.sessionId) }
+            goHome()
+            showPlan(coordinator.modalResolved(draftSessionId))
+        }
+        fun afterQuestion(action: String) = when (action) {
+            "study" -> { repository.recordStudyChosen(); leaveWithoutOpening() }
+            "skip" -> leaveWithoutOpening()
+            else -> showPurposeStart(session, draftSessionId)
+        }
+        val appInfo = appInfoResolver.resolve(session.packageName)
+        val shown = when (item) {
+            is GateItem.Legacy -> overlayController.showQuestionFirstOverlay(
+                appInfo,
+                item.question,
+                repository::recordReviewAnswer,
+                onStudy = { afterQuestion("study") },
+                onUse = { afterQuestion("use") },
+                onSkip = { afterQuestion("skip") },
+            )
+            is GateItem.Pack -> showPackQuestion(appInfo, item.unit) { action -> afterQuestion(action) }
+            is GateItem.Generated -> showGateQuestion(appInfo, item.payload) { action -> afterQuestion(action) }
+        }
+        if (!shown) { questionHandledDrafts -= draftSessionId; showPurposeStart(session, draftSessionId) }
+    }
+
+    /**
+     * 開く前に出す1つ（文字問題か、取り込んだ問題集の出題単位）。1問だけ（D-039）。
+     * どちらもなく「頭の回転」を選んでいる時は、計算の1問をその場で作る（D-059）。
+     */
+    private fun nextGateItem(): GateItem? =
+        gateQuestionSelector.select(repository.getEligibleReviewQuestions(), repository.getEligiblePackUnits(), 1).firstOrNull()
+            ?: if (repository.getGoalKind() == "brain") GateItem.Generated(BrainQuestions.payload()) else null
+
+    /**
+     * 取り込んだ問題集の出題単位を、オーバーレイ内の Flutter で出す（D-Q17）。
+     * 1問 → 答え合わせ → このあとは？（勉強を続ける／使う／今は開かない）。
+     * 読み込めない・表示できない時は止めずに目的と時間へ進む（false を返す、または use で終える）。
+     */
+    private fun showPackQuestion(appInfo: AppDisplayInfo, unit: PackUnitRef, onDone: (String) -> Unit): Boolean {
+        val payload = repository.questionPacks.unitPayload(unit) ?: return false
+        return showGateQuestion(appInfo, payload, onDone)
+    }
+
+    private fun showGateQuestion(appInfo: AppDisplayInfo, payload: String, onDone: (String) -> Unit): Boolean =
+        flutterGate.show(
+            payload = payload,
+            purposeText = "",
+            appLabel = appInfo.label,
+            finishLabel = "このあとを選ぶ",
+            onResults = { packId, outcomes -> repository.recordQuestionPackResults(packId, outcomes) },
+            onDone = onDone,
+            onError = { reason -> flowLog { "pack question failed: $reason" }; onDone("use") },
+        )
+
+    private fun dismissAllOverlays() {
+        if (::flutterGate.isInitialized) flutterGate.cancelCurrent()
+        if (::overlayController.isInitialized) overlayController.dismissAll()
+    }
+
+    /**
+     * ホーム画面へ。ホームボタンの操作（GLOBAL_ACTION_HOME）を送ると、YouTube などは
+     * 「ユーザーが離れた」と受け取って小さい画面で再生を続けるため、ユーザー操作でない印を付けてホームを開く。
+     * 開けない時だけ従来の操作に戻す（実機確認 2026-11-17 の指摘2）。
+     */
+    private fun goHome() {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+        if (runCatching { startActivity(intent) }.isFailure) performGlobalAction(GLOBAL_ACTION_HOME)
+    }
+
+    /** デバッグ版だけ、流れを logcat に出す（パッケージ名・イベントの種類だけ。画面の文字は出さない）。 */
+    private val debuggable by lazy { applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 }
+    private fun flowLog(message: () -> String) {
+        if (debuggable) android.util.Log.d("CheckpointFlow", message())
+    }
+
+    private fun forgetDraft(draftSessionId: String) {
+        questionHandledDrafts -= draftSessionId
+        switchHandledDrafts -= draftSessionId
+    }
+
+    /**
+     * 切替の確認（C-4、CP-05〜07）。
+     * - 続きとして使う：セッションを開いたアプリへ移す。目的・戻る場所・残り時間を引き継ぎ、問題は出さない（CP-06）。
+     * - 別の目的で使う：前のセッションを終えてから、ふつうの開く前の流れ（1問→目的と時間）へ（CP-07）。
+     * - 今は開かない：HOME へ。前のセッションは止まったまま残る。
+     */
+    private fun showSwitch(draft: ActiveSession, running: ActiveSession, draftSessionId: String) {
+        val appInfo = appInfoResolver.resolve(draft.packageName)
+        val place = running.nextActionDetail?.takeIf { it.isNotBlank() } ?: running.currentActivityDetail?.takeIf { it.isNotBlank() }
+            ?: running.currentActivityCategoryName
+        val shown = overlayController.showSwitchOverlay(
+            appInfo, running, place, sessionManager.remainingMillis(running),
+            onContinue = {
+                val label = appInfo.label.ifBlank { draft.applicationLabel }
+                val moved = sessionManager.continueIn(running.sessionId, draft.packageName, label)
+                if (moved == null) {
+                    // 確認の間に前のセッションが終わっていた：ふつうの流れへ
+                    switchHandledDrafts += draftSessionId; showStart(draftSessionId); return@showSwitchOverlay
+                }
+                historyCoordinator.moveRecord(running.packageName, draft.packageName)
+                forgetDraft(draftSessionId)
+                showPlan(coordinator.modalResolved(draftSessionId))
+            },
+            onNewPurpose = {
+                sessionManager.completeSession(running.packageName)?.let { closed ->
+                    timerNotifications.cancel(closed.sessionId)
+                    if (historyCoordinator.hasRecord(running.packageName)) historyCoordinator.sessionFinished(closed, sessionManager.elapsedMillis(closed))
+                }
+                coordinator.removeSession(running.sessionId)
+                syncTimerNotifications()
+                switchHandledDrafts += draftSessionId
+                showStart(draftSessionId)
+            },
+            onSkip = {
+                forgetDraft(draftSessionId)
+                sessionManager.closeSession(draft.packageName)?.let { timerNotifications.cancel(it.sessionId) }
+                goHome()
+                showPlan(coordinator.modalResolved(draftSessionId))
+            },
+        )
+        if (!shown) { switchHandledDrafts += draftSessionId; showStart(draftSessionId) }
+    }
+
+    private fun showPurposeStart(session: ActiveSession, draftSessionId: String) {
+        val shown = overlayController.showStartOverlay(session, appInfoResolver.resolve(session.packageName), repository.getPurposeCategories(), repository.getPurposeItems(), repository.getActivityCategories(), repository.getRecentActivityDetails(), sessionManager.currentReturnPoint(), examName = repository.getJourneyGoal().examName, onStart = { draft ->
             if (startProcessing) return@showStartOverlay
             startProcessing = true
             try {
                 repository.recordActivityDetail(draft.currentActivityDetail.orEmpty())
-                showCaptchaForStart(draft, draftSessionId)
+                forgetDraft(draftSessionId)
+                startSessionFromDraft(draft, draftSessionId)
             } finally { startProcessing = false }
         }, onCancel = {
+            forgetDraft(draftSessionId)
             sessionManager.closeSession(session.packageName)?.let { timerNotifications.cancel(it.sessionId) }
-            performGlobalAction(GLOBAL_ACTION_HOME)
+            goHome()
             showPlan(coordinator.modalResolved(draftSessionId))
         })
-        if (!shown) { sessionManager.closeSession(session.packageName); showPlan(coordinator.modalResolved(draftSessionId)) }
+        if (!shown) { forgetDraft(draftSessionId); sessionManager.closeSession(session.packageName); showPlan(coordinator.modalResolved(draftSessionId)) }
     }
 
-    private fun nextReviewQuestion(): ReviewQuestionModel? =
-        reviewQuestionSelector.select(repository.getEligibleReviewQuestions(), lastReviewQuestionId)?.also {
-            lastReviewQuestionId = it.id
-        }
-
-    private fun showCaptchaForStart(draft: SessionDraft, draftSessionId: String) {
-        val selectedQuestions = selectReviewQuestionsForCheckpoint()
-        showQuestionSequence(draft.packageName, draft.purposeText.orEmpty(), questions = selectedQuestions, onComplete = {
-            val active = sessionManager.startSession(draft)
-            if (selectedQuestions.isEmpty()) sessionReviewQuestions.remove(active.sessionId)
-            else sessionReviewQuestions[active.sessionId] = selectedQuestions
-            replayedReviewSessions.remove(active.sessionId)
-            timerNotifications.cancelExpiration(active.sessionId)
-            if (!historyCoordinator.hasRecord(active.packageName)) historyCoordinator.sessionStarted(active)
-            showPlan(coordinator.modalResolved(draftSessionId))
-            scheduler.schedule()
-        }, onFailure = {
-            sessionManager.closeSession(draft.packageName)
-            coordinator.presentationFailed()
-            performGlobalAction(GLOBAL_ACTION_HOME)
-        })
-    }
-
-    private fun selectReviewQuestionsForCheckpoint(): List<ReviewQuestionModel> =
-        if (repository.isReviewCaptchaEnabled()) {
-            reviewQuestionSelector.selectMany(repository.getEligibleReviewQuestions(), repository.getReviewQuestionCount())
-        } else {
-            emptyList()
-        }
-
-    private fun showQuestionSequence(
-        packageName: String,
-        purposeText: String,
-        questions: List<ReviewQuestionModel>? = null,
-        onComplete: () -> Unit,
-        onFailure: () -> Unit,
-    ) {
-        if (!repository.isReviewCaptchaEnabled()) { onComplete(); return }
-        val selectedQuestions = questions ?: selectReviewQuestionsForCheckpoint()
-        fun show(index: Int) {
-            if (index >= selectedQuestions.size) { onComplete(); return }
-            val shown = overlayController.showReviewCaptchaOverlay(appInfoResolver.resolve(packageName), purposeText, selectedQuestions[index], repository::recordReviewAnswer) { show(index + 1) }
-            if (!shown) onFailure()
-        }
-        if (selectedQuestions.isEmpty()) {
-            val shown = overlayController.showReviewCaptchaOverlay(appInfoResolver.resolve(packageName), purposeText, null, repository::recordReviewAnswer, onComplete)
-            if (!shown) onFailure()
-        } else show(0)
+    /** 目的と時間が決まったらセッションを始める。問題は開く前（showStart）だけで出す。 */
+    private fun startSessionFromDraft(draft: SessionDraft, draftSessionId: String) {
+        val active = sessionManager.startSession(draft)
+        timerNotifications.cancelExpiration(active.sessionId)
+        if (!historyCoordinator.hasRecord(active.packageName)) historyCoordinator.sessionStarted(active)
+        showPlan(coordinator.modalResolved(draftSessionId))
+        scheduler.schedule()
     }
 
     private fun showExpired(sessionId: String) {
         val session = sessionManager.sessionById(sessionId) ?: run { showPlan(coordinator.modalResolved(sessionId)); return }
-        val originalQuestions = sessionReviewQuestions[sessionId].orEmpty()
-        if (originalQuestions.isNotEmpty() && sessionId !in replayedReviewSessions) {
-            overlayController.hideRunningCheckOverlay()
-            showQuestionSequence(
-                packageName = session.packageName,
-                purposeText = session.purposeText.orEmpty(),
-                questions = originalQuestions,
-                onComplete = {
-                    replayedReviewSessions += sessionId
-                    showExpired(sessionId)
-                },
-                onFailure = {
-                    sessionManager.markExpiredPending(sessionId)
-                    coordinator.presentationFailed()
-                },
-            )
-            return
-        }
+        // 時間切れの時は問題を出さない（D-014後半、UI設計 v0.2 C-5）。
         overlayController.hideStartOverlay(); overlayController.hideRunningCheckOverlay(); overlayController.hideExtensionOverlay()
-        fun closeAndReturnHome() {
-            overlayController.dismissAll()
-            val closed = sessionManager.completeSession(session.packageName)
+        /** 達成・脱線：セッションを終え、チェックポイントに戻る画面へ（D-011・D-013）。 */
+        fun finishAndShowReturnPoint(achieved: Boolean) {
+            overlayController.hideExpirationOverlay()
+            val closed = if (achieved) sessionManager.completeSession(session.packageName) else sessionManager.abandonSession(session.packageName)
             timerNotifications.cancel(sessionId); syncTimerNotifications()
             closed?.let { historyCoordinator.sessionFinished(it, sessionManager.elapsedMillis(it)) }
+            repository.recordReturnChosen()
             coordinator.removeSession(sessionId)
-            sessionReviewQuestions.remove(sessionId)
-            replayedReviewSessions.remove(sessionId)
-            performGlobalAction(GLOBAL_ACTION_HOME)
-            showPlan(coordinator.modalResolved(sessionId)); scheduler.schedule()
+            returnOverlaySession = closed ?: session.copy(
+                purposeSessionState = if (achieved) PurposeSessionState.COMPLETED else PurposeSessionState.ABANDONED,
+            )
+            showPlan(coordinator.returnPointRequested(sessionId))
         }
-        val shown = overlayController.showExpirationOverlay(session, appInfoResolver.resolve(session.packageName), onReturn = {
-            closeAndReturnHome()
-        }, onExtend = {
-            sessionManager.setExtensionInput(session.packageName)
-            overlayController.hideExpirationOverlay()
-            showPlan(coordinator.extensionRequested(sessionId))
-        })
+        val shown = overlayController.showExpirationOverlay(
+            session,
+            appInfoResolver.resolve(session.packageName),
+            onAchieved = { finishAndShowReturnPoint(achieved = true) },
+            onExtend = { minutes ->
+                // まだ必要：同じ目的のまま延長する。問題は出さない（D-011・D-014後半）。
+                overlayController.hideExpirationOverlay()
+                val draft = SessionDraft(
+                    packageName = session.packageName,
+                    applicationLabel = session.applicationLabel,
+                    purposeCategoryId = session.purposeCategoryId,
+                    purposeItemId = session.purposeItemId,
+                    purposeText = session.purposeText,
+                    durationMillis = minutes * 60_000L,
+                    currentActivityCategoryId = session.currentActivityCategoryId,
+                    currentActivityCategoryName = session.currentActivityCategoryName,
+                    currentActivityDetail = session.currentActivityDetail,
+                    nextActionDetail = session.nextActionDetail,
+                )
+                historyCoordinator.extensionStarted(sessionManager.elapsedMillis(session), draft)
+                sessionManager.extendSession(draft)
+                timerNotifications.cancelExpiration(sessionId)
+                coordinator.removeSession(sessionId)
+                showPlan(coordinator.modalResolved(sessionId)); scheduler.schedule()
+            },
+            onDerailed = { finishAndShowReturnPoint(achieved = false) },
+        )
         if (shown) sessionManager.markExpiredPresented(sessionId) else { sessionManager.markExpiredPending(sessionId); coordinator.presentationFailed() }
     }
 
     private fun showReturnPoint(sessionId: String) {
-        val finished = returnOverlaySession ?: return
-        val shown = overlayController.showReturnPointOverlay(
-            ReturnPoint(finished.currentActivityCategoryId, finished.currentActivityCategoryName, finished.currentActivityDetail.orEmpty()),
-            finished.purposeSessionState == PurposeSessionState.COMPLETED,
-        ) {
+        val finished = returnOverlaySession ?: run { showPlan(coordinator.modalResolved(sessionId)); return }
+        fun done(openApp: Boolean) {
             returnOverlaySession = null
             sessionManager.clearReturnPoint()
-            overlayController.dismissAll()
+            dismissAllOverlays()
             coordinator.removeSession(sessionId)
-            performGlobalAction(GLOBAL_ACTION_HOME)
+            goHome()
+            if (openApp) {
+                // 戻って1問解く：このアプリのホームを開く（v0.2 §4.4）
+                packageManager.getLaunchIntentForPackage(packageName)?.let {
+                    it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    runCatching { startActivity(it) }
+                }
+            }
             showPlan(coordinator.modalResolved(sessionId))
         }
-        if (!shown) coordinator.presentationFailed()
+        val shown = overlayController.showReturnPointOverlay(
+            ReturnPoint(finished.currentActivityCategoryId, finished.currentActivityCategoryName, finished.nextActionDetail ?: finished.currentActivityDetail.orEmpty()),
+            finished.purposeSessionState == PurposeSessionState.COMPLETED,
+            onClose = { done(openApp = false) },
+            onSolve = { done(openApp = true) },
+        )
+        if (!shown) {
+            // 出せなかった時は戻る場所の提示を諦めて HOME へ（従来の「戻る」と同じ結果）
+            returnOverlaySession = null
+            coordinator.presentationFailed()
+            goHome()
+        }
     }
 
     private fun showExtension(sessionId: String) {
@@ -384,39 +538,50 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             repository.getPurposeCategories(),
             repository.getPurposeItems(),
             onExtend = { draft ->
-                val extensionQuestions = selectReviewQuestionsForCheckpoint()
-                showQuestionSequence(session.packageName, session.purposeText.orEmpty(), questions = extensionQuestions, onComplete = {
-                    historyCoordinator.extensionStarted(sessionManager.elapsedMillis(session), draft)
-                    sessionManager.extendSession(draft)
-                    if (extensionQuestions.isEmpty()) sessionReviewQuestions.remove(sessionId)
-                    else sessionReviewQuestions[sessionId] = extensionQuestions
-                    replayedReviewSessions.remove(sessionId)
-                    timerNotifications.cancelExpiration(sessionId)
-                    coordinator.removeSession(sessionId)
-                    showPlan(coordinator.modalResolved(sessionId)); scheduler.schedule()
-                }, onFailure = {
-                    sessionManager.markExpiredPending(sessionId)
-                    coordinator.presentationFailed()
-                })
+                // 延長は時間切れの続きなので問題を出さない（D-014後半）。
+                historyCoordinator.extensionStarted(sessionManager.elapsedMillis(session), draft)
+                sessionManager.extendSession(draft)
+                timerNotifications.cancelExpiration(sessionId)
+                coordinator.removeSession(sessionId)
+                showPlan(coordinator.modalResolved(sessionId)); scheduler.schedule()
             },
             onClose = {
                 val wasForeground = sessionManager.foregroundPackage() == session.packageName
-                overlayController.dismissAll()
+                dismissAllOverlays()
                 val closed = sessionManager.closeSession(session.packageName) ?: session
                 timerNotifications.cancel(closed.sessionId)
-                sessionReviewQuestions.remove(sessionId)
-                replayedReviewSessions.remove(sessionId)
                 syncTimerNotifications()
                 historyCoordinator.sessionFinished(closed, sessionManager.elapsedMillis(closed))
                 coordinator.removeSession(sessionId)
-                if (wasForeground) performGlobalAction(GLOBAL_ACTION_HOME)
+                if (wasForeground) goHome()
                 showPlan(coordinator.modalResolved(sessionId)); scheduler.schedule()
             },
         )
         if (!shown) { sessionManager.markExpiredPending(sessionId); coordinator.presentationFailed() }
     }
 
-    private fun syncTimerNotifications() = timerNotifications.sync(sessionManager.snapshot().values)
+    private fun syncTimerNotifications() {
+        timerNotifications.sync(sessionManager.snapshot().values)
+        persistSessions()
+    }
+
+    private fun bootWallClock(): Long = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()
+
+    /** 利用中のセッションと戻る場所を保存する（D-008）。状態が変わるたびに呼ばれる。 */
+    private fun persistSessions() {
+        if (!::sessionManager.isInitialized || !::repository.isInitialized) return
+        runCatching {
+            repository.saveSessionState(SessionPersistence.encode(
+                SessionPersistence.State(bootWallClock(), sessionManager.exportSessions(), sessionManager.currentReturnPoint()),
+            ))
+        }
+    }
+
+    /** サービスの作り直し後に戻す。再起動をまたいだ時はセッションを戻さず、戻る場所だけ戻す（D-008）。 */
+    private fun restoreSessions() {
+        val state = SessionPersistence.decode(repository.getSessionState()) ?: return
+        sessionManager.restore(SessionPersistence.sessionsToRestore(state, bootWallClock()), state.returnPoint)
+    }
 
     fun activeSessionSummary(): Map<String, Any?>? {
         if (!::sessionManager.isInitialized) return null
@@ -425,6 +590,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
             "applicationLabel" to session.applicationLabel,
             "purposeText" to session.purposeText.orEmpty(),
             "remainingMillis" to sessionManager.remainingMillis(session),
+            "returnPoint" to session.nextActionDetail.orEmpty(),
         )
     }
 
@@ -451,7 +617,7 @@ class AppDetectionAccessibilityService : AccessibilityService() {
                     coordinator.removeSession(sessionId)
                     syncTimerNotifications()
                     scheduler.schedule()
-                    performGlobalAction(GLOBAL_ACTION_HOME)
+                    goHome()
                 },
                 onContinue = {
                     overlayController.hideRunningCheckOverlay()
@@ -471,12 +637,13 @@ class AppDetectionAccessibilityService : AccessibilityService() {
 
     private fun enterSafetyState() {
         safeToShow = false
+        if (::repository.isInitialized) repository.usageTally.stop(System.currentTimeMillis())
         sessionManager.pauseForegroundSession()?.let { if (historyCoordinator.hasRecord(it.packageName)) historyCoordinator.checkpoint(it, sessionManager.elapsedMillis(it)) }
         if (::scheduler.isInitialized) scheduler.schedule()
         if (::timerNotifications.isInitialized) syncTimerNotifications()
         coordinator.suspendForSafety()
         audioFocusController.release()
-        overlayController.dismissAll()
+        dismissAllOverlays()
     }
     private fun leaveSafetyState() {
         val state = systemStateResolver.snapshot()

@@ -1,7 +1,18 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
-import '../bridge.dart';
-import '../theme/app_theme.dart';
 
+import '../bridge.dart';
+import '../journey.dart';
+import '../theme/app_theme.dart';
+import '../widgets/journey_art.dart';
+import '../widgets/trail_view.dart';
+import '../widgets/journey_ui.dart';
+import 'journey_goal_editor.dart';
+import 'quiz_screen.dart';
+import 'settings_screen.dart' show showPauseSheet;
+import 'trail_demo_screen.dart';
+
+/// ホーム（UI設計 v0.2 §5.2、B-1／B-2）。
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
@@ -9,35 +20,35 @@ class HomeScreen extends StatefulWidget {
     required this.snapshot,
     required this.onRefresh,
     required this.onOpenSettings,
-    required this.onOpenAnalytics,
+    required this.onOpenBooks,
+    this.now,
   });
   final NanishiniBridge bridge;
   final AppSnapshot snapshot;
   final Future<void> Function() onRefresh;
   final VoidCallback onOpenSettings;
-  final VoidCallback onOpenAnalytics;
+  final VoidCallback onOpenBooks;
+
+  /// テスト用の現在時刻。
+  final DateTime Function()? now;
   @override
   State<HomeScreen> createState() => _HomeState();
 }
 
 class _HomeState extends State<HomeScreen> {
-  late Future<TodayDashboard> today = widget.bridge.loadTodayDashboard();
   bool busy = false;
+  late ReviewQuestion? next = pickNextQuestion(widget.snapshot);
+
   @override
   void didUpdateWidget(covariant HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.snapshot != widget.snapshot) {
-      today = widget.bridge.loadTodayDashboard();
-    }
-  }
-
-  Future<void> refresh() async {
-    await widget.onRefresh();
-    final nextToday = widget.bridge.loadTodayDashboard();
-    if (mounted) {
-      setState(() {
-        today = nextToday;
-      });
+      _loadCheckpoints();
+      final current = next;
+      final stillValid = current != null &&
+          widget.snapshot.journeyQuestions.any((q) => q.id == current.id && q.isEnabled) &&
+          widget.snapshot.selectedQuestionBookIds.contains(current.bookId);
+      if (!stillValid) next = pickNextQuestion(widget.snapshot);
     }
   }
 
@@ -46,335 +57,342 @@ class _HomeState extends State<HomeScreen> {
     setState(() => busy = true);
     try {
       await action();
-      await refresh();
+      await widget.onRefresh();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('操作を完了できませんでした')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('操作を完了できませんでした')));
       }
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
-  Future<void> pauseSheet() => showModalBottomSheet<void>(
-    context: context,
-    builder:
-        (sheet) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('一時停止', style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 8),
-                for (final option in [(15, '15分'), (60, '1時間')])
-                  ListTile(
-                    title: Text(option.$2),
-                    leading: const Icon(Icons.schedule_rounded),
-                    onTap: () {
-                      Navigator.pop(sheet);
-                      run(() => widget.bridge.pauseForMinutes(option.$1));
-                    },
-                  ),
-                ListTile(
-                  title: const Text('次のアプリ起動まで'),
-                  leading: const Icon(Icons.skip_next_rounded),
-                  onTap: () {
-                    Navigator.pop(sheet);
-                    run(widget.bridge.pauseUntilNextAppOpen);
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-  );
+  Future<void> depart() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => QuizScreen(bridge: widget.bridge, initial: widget.snapshot, first: next)),
+    );
+    await widget.onRefresh();
+    if (mounted) setState(() => next = pickNextQuestion(widget.snapshot, previousId: next?.id));
+  }
+
+  /// 道に描く期間の、日ごとのチェックポイントの回数（D-052）。読み込み中は前の値を使う。
+  Map<DateTime, int> checkpoints = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCheckpoints();
+  }
+
+  Future<void> _loadCheckpoints() async {
+    final now = (widget.now ?? DateTime.now)();
+    final from = Trail.of(widget.snapshot.journey, const [], const {}, now).start;
+    try {
+      final v = await loadTrailCheckpoints(widget.bridge, from, now);
+      if (mounted) setState(() => checkpoints = v);
+    } catch (_) {
+      // 読めない時は旗を出さないだけ
+    }
+  }
+
+  Future<void> editGoal() async {
+    if (await showJourneyGoalEditor(context, widget.bridge, widget.snapshot.journey)) await widget.onRefresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.snapshot;
-    return Scaffold(
-      appBar: AppBar(title: const Text('チェックポイント')),
-      body: RefreshIndicator(
-        onRefresh: refresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-          children: [
-            _Status(
-              snapshot: s,
-              onSettings: widget.onOpenSettings,
-              onResume:
-                  s.pauseSummary.isPaused
-                      ? () => run(widget.bridge.resumeFeature)
-                      : null,
-            ),
-            if (s.activeSession != null) ...[
-              const SizedBox(height: 28),
-              _Active(session: s.activeSession!),
-            ],
-            const SizedBox(height: 36),
-            Text('今日の振り返り', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 14),
-            FutureBuilder<TodayDashboard>(
-              future: today,
-              builder: (c, v) {
-                if (v.connectionState != ConnectionState.done) {
-                  return const SizedBox(
-                    height: 150,
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                if (v.hasError) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _quiet('今日の記録を読み込めませんでした'),
-                      TextButton(
-                        onPressed:
-                            () => setState(() {
-                              today = widget.bridge.loadTodayDashboard();
-                            }),
-                        child: const Text('もう一度読み込む'),
-                      ),
-                    ],
-                  );
-                }
-                final d = v.data!;
-                if (d.launchCount == 0) {
-                  return _FirstUse(
-                    snapshot: s,
-                    onSettings: widget.onOpenSettings,
-                  );
-                }
-                return _Today(data: d);
-              },
-            ),
-            const SizedBox(height: 30),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('今日の記録を見る'),
-              subtitle: const Text('利用の傾向と履歴を分析で確認できます'),
-              trailing: const Icon(Icons.arrow_forward_rounded),
-              onTap: widget.onOpenAnalytics,
-            ),
-            const Divider(),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: busy ? null : pauseSheet,
-                icon: const Icon(Icons.pause_circle_outline_rounded),
-                label: const Text('Checkpointを一時停止'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+    final c = JourneyColors.of(context);
+    final now = (widget.now ?? DateTime.now)();
+    final progress = JourneyProgress.from(s);
+    final status = HomeStatus.of(s);
+    final days = daysUntilExam(s.journey, now);
+    final nextBook = next == null ? null : progress.bookOf(next!.bookId);
+    final trail = Trail.of(s.journey, s.studyLog, checkpoints, now);
+    final text = Theme.of(context).textTheme;
+    final exam = s.journey.examDay;
 
-  Widget _quiet(String text) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 28),
-    child: Text(text, style: Theme.of(context).textTheme.bodyLarge),
-  );
-}
-
-class _Status extends StatelessWidget {
-  const _Status({
-    required this.snapshot,
-    required this.onSettings,
-    this.onResume,
-  });
-  final AppSnapshot snapshot;
-  final VoidCallback onSettings;
-  final VoidCallback? onResume;
-  @override
-  Widget build(BuildContext context) {
-    final p = snapshot.permissionSummary;
-    final missing = <String>[
-      if (!p.accessibilityEnabled) 'アクセシビリティが無効です',
-      if (!p.overlayEnabled) '他のアプリの上に表示する許可が必要です',
-    ];
-    final off = !snapshot.checkpointEnabled;
-    final paused = snapshot.pauseSummary.isPaused;
-    final healthy = !off && !paused && missing.isEmpty && p.serviceRunning;
-    final title =
-        off
-            ? 'Checkpointはオフです'
-            : paused
-            ? '一時停止中'
-            : missing.isNotEmpty
-            ? '設定が必要です'
-            : !p.serviceRunning
-            ? '動作の確認が必要です'
-            : 'Checkpointは有効です';
-    final detail =
-        off
-            ? '設定から再びオンにできます'
-            : paused
-            ? snapshot.pauseSummary.description
-            : missing.isNotEmpty
-            ? missing.join('\n')
-            : !p.serviceRunning
-            ? '設定でアクセシビリティの状態を確認してください'
-            : 'アプリを開く前に目的を確認します';
-    return Semantics(
-      button: !healthy,
-      child: InkWell(
-        onTap: healthy ? null : onSettings,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: checkpointBorder)),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 10,
-                height: 10,
-                margin: const EdgeInsets.only(top: 7),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: healthy ? checkpointGreen : checkpointOrange,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: Theme.of(context).textTheme.titleLarge),
-                    const SizedBox(height: 4),
-                    Text(detail),
-                  ],
-                ),
-              ),
-              if (onResume != null)
-                TextButton(onPressed: onResume, child: const Text('再開'))
-              else if (!healthy)
-                const Icon(Icons.chevron_right_rounded),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Today extends StatelessWidget {
-  const _Today({required this.data});
-  final TodayDashboard data;
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        '${data.purposeRate}%',
-        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-          fontSize: 40,
-          color: checkpointGreen,
-        ),
-      ),
-      const SizedBox(height: 6),
-      Text(
-        '今日 ${data.launchCount}回中 ${data.purposeCount}回\n目的を決めて開きました',
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(height: 1.5),
-      ),
-      const SizedBox(height: 10),
-      Text(
-        '目的を決めずに開いた回数 ${data.noPurposeCount}回',
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
-    ],
-  );
-}
-
-class _Active extends StatelessWidget {
-  const _Active({required this.session});
-  final ActiveSessionSummary session;
-  @override
-  Widget build(BuildContext context) {
-    final total = (session.remainingMillis / 1000).ceil().clamp(0, 99999);
-    final clock =
-        '${(total ~/ 60).toString().padLeft(2, '0')}:${(total % 60).toString().padLeft(2, '0')}';
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: checkpointSoftGreen,
-        borderRadius: BorderRadius.circular(18),
-      ),
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            session.applicationLabel,
-            style: Theme.of(context).textTheme.bodySmall,
+          Row(
+            children: [
+              Expanded(child: Text('チェックポイント', style: headline(17, color: c.ink))),
+              if (status.healthy)
+                TextButton(
+                  key: const ValueKey('home_status'),
+                  onPressed: () => showPauseSheet(context, widget.bridge, onDone: widget.onRefresh),
+                  child: Text('✓ 動作中', style: text.bodySmall),
+                ),
+            ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            session.purposeText.isEmpty ? '目的未設定' : session.purposeText,
-            style: Theme.of(context).textTheme.titleLarge,
+          const SizedBox(height: 4),
+          if (status.healthy) ...[
+            InkWell(
+              key: const ValueKey('home_goal'),
+              onTap: editGoal,
+              borderRadius: BorderRadius.circular(8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(s.journey.hasExam ? s.journey.examName : '一歩ずつ、前へ。', style: headline(26, color: c.ink, height: 1.25)),
+                  ),
+                  if (days != null && exam != null)
+                    Text.rich(
+                      TextSpan(
+                        style: text.bodySmall,
+                        children: [
+                          const TextSpan(text: '試験まで あと '),
+                          TextSpan(text: '$days', style: headline(26, color: c.verm, height: 1.2)),
+                          TextSpan(text: ' 日・${japaneseDate(exam)}'),
+                        ],
+                      ),
+                    )
+                  else if (s.journey.hasExam)
+                    Caption(exam == null ? '試験日を入れる →' : '試験日を過ぎました。次の試験日を入れる →'),
+                ],
+              ),
+            ),
+          ] else
+            _StatusCard(
+              status: status,
+              busy: busy,
+              onSettings: widget.onOpenSettings,
+              onResume: () => run(widget.bridge.resumeFeature),
+            ),
+        ],
+      ),
+    );
+    final cards = _cards(context, s, status, nextBook);
+
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: widget.onRefresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            children: [
+              header,
+              const SizedBox(height: 12),
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Opacity(
+                      opacity: status.healthy ? 1 : .35,
+                      // デバッグ版だけ：長押しで架空データの山を開く
+                      child: GestureDetector(
+                        onLongPress: kDebugMode ? () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const TrailDemoScreen())) : null,
+                        child: JourneyTrailView(trail: trail),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              cards,
+            ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _cards(BuildContext context, AppSnapshot s, HomeStatus status, BookProgress? nextBook) => Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (s.activeSession != null) ...[
+                      _ActiveSession(session: s.activeSession!),
+                      const SizedBox(height: 8),
+                    ],
+                    if (!s.journey.hasExam) ...[
+                      _LinkRow(
+                        caption: 'めざす検定',
+                        title: 'まだ決めていません',
+                        action: '決める',
+                        onTap: () async {
+                          final changed = await showJourneyGoalEditor(context, widget.bridge, s.journey);
+                          if (changed) await widget.onRefresh();
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    _TodayTicket(
+                      book: nextBook,
+                      hasQuestions: next != null,
+                      primary: status.healthy,
+                      onDepart: depart,
+                      onOpenBooks: widget.onOpenBooks,
+                    ),
+                  ],
+                ),
+              );
+}
+
+/// ホームの状態の優先順（v0.1 §5.1：オフ→一時停止→許可→サービス停止）。
+class HomeStatus {
+  const HomeStatus._(this.healthy, this.title, this.detail, {this.paused = false});
+  final bool healthy, paused;
+  final String title, detail;
+
+  factory HomeStatus.of(AppSnapshot s) {
+    final p = s.permissionSummary;
+    if (!s.checkpointEnabled) {
+      return const HomeStatus._(false, 'Checkpointはオフです', '設定から再びオンにできます。アプリ内の1問は続けられます。');
+    }
+    if (s.pauseSummary.isPaused) {
+      return HomeStatus._(false, '一時停止中', s.pauseSummary.description, paused: true);
+    }
+    if (!p.accessibilityEnabled) {
+      return const HomeStatus._(false, '設定が必要です', '「アクセシビリティ」が有効になっていません。アプリを開く前の確認を出せません。');
+    }
+    if (!p.overlayEnabled) {
+      return const HomeStatus._(false, '設定が必要です', '「他のアプリの上に表示」が許可されていません。アプリを開く前の1問を出せません。');
+    }
+    if (!p.serviceRunning) {
+      return const HomeStatus._(false, '動作の確認が必要です', '設定でアクセシビリティの状態を確認してください。');
+    }
+    return const HomeStatus._(true, '動作中', '');
+  }
+}
+
+class _StatusCard extends StatelessWidget {
+  const _StatusCard({required this.status, required this.busy, required this.onSettings, required this.onResume});
+  final HomeStatus status;
+  final bool busy;
+  final VoidCallback onSettings, onResume;
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      decoration: BoxDecoration(
+        color: c.sand,
+        borderRadius: BorderRadius.circular(journeyRadius),
+        border: Border.all(color: c.verm, width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text('！ ${status.title}', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.verm)),
+          ),
+          const SizedBox(height: 4),
+          Text(status.detail, style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(height: 12),
-          Text('残り $clock', style: Theme.of(context).textTheme.titleMedium),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: busy ? null : (status.paused ? onResume : onSettings),
+            child: Text(status.paused ? '再開する' : '設定する'),
+          ),
         ],
       ),
     );
   }
 }
 
-class _FirstUse extends StatelessWidget {
-  const _FirstUse({required this.snapshot, required this.onSettings});
-  final AppSnapshot snapshot;
-  final VoidCallback onSettings;
+class _TodayTicket extends StatelessWidget {
+  const _TodayTicket({
+    required this.book,
+    required this.hasQuestions,
+    required this.primary,
+    required this.onDepart,
+    required this.onOpenBooks,
+  });
+  final BookProgress? book;
+  final bool hasQuestions, primary;
+  final VoidCallback onDepart, onOpenBooks;
 
   @override
   Widget build(BuildContext context) {
-    final selected = snapshot.targetApps.where((app) => app.enabled).toList();
-    final permission = snapshot.permissionSummary;
-    final ready =
-        snapshot.checkpointEnabled &&
-        !snapshot.pauseSummary.isPaused &&
-        permission.accessibilityEnabled &&
-        permission.overlayEnabled &&
-        permission.serviceRunning;
-    final nextStep =
-        !ready
-            ? '上の動作状態を確認して、設定を整えましょう。'
-            : selected.isEmpty
-            ? '設定の「Checkpointを使うアプリ」で、確認したいアプリを選びましょう。'
-            : '${selected.first.label}を開くと、目的の確認が始まります。';
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: checkpointSoftGreen,
-        borderRadius: BorderRadius.circular(18),
+    final c = JourneyColors.of(context);
+    final button = primary
+        ? FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: hasQuestions ? onDepart : onOpenBooks,
+            child: Text(hasQuestions ? '出発する　→' : '問題集を取り込む'),
+          )
+        : OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: hasQuestions ? onDepart : onOpenBooks,
+            child: Text(hasQuestions ? '出発する　→' : '問題集を取り込む'),
+          );
+    return JourneyTicket(
+      stub: const PeakMark(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Caption('今日の1問'),
+          Text(
+            hasQuestions ? (book?.book.title ?? '問題集') : '問題集がまだありません',
+            style: headline(22, color: c.ink, height: 1.35),
+          ),
+          if (hasQuestions && book != null) Caption('第${book!.stage}ステージ'),
+          if (!hasQuestions) const Caption('ファイル・貼り付け・AIで作る'),
+          const SizedBox(height: 8),
+          button,
+        ],
       ),
+    );
+  }
+}
+
+class _LinkRow extends StatelessWidget {
+  const _LinkRow({required this.caption, required this.title, required this.action, required this.onTap});
+  final String caption, title, action;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => JourneyCard(
+    padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [Caption(caption), Text(title, style: Theme.of(context).textTheme.titleMedium)],
+          ),
+        ),
+        TextButton(onPressed: onTap, child: Text(action)),
+      ],
+    ),
+  );
+}
+
+class _ActiveSession extends StatelessWidget {
+  const _ActiveSession({required this.session});
+  final ActiveSessionSummary session;
+  @override
+  Widget build(BuildContext context) {
+    final total = (session.remainingMillis / 1000).ceil().clamp(0, 99999);
+    final clock = '${(total ~/ 60).toString().padLeft(2, '0')}:${(total % 60).toString().padLeft(2, '0')}';
+    final text = Theme.of(context).textTheme;
+    return JourneyCard(
+      sand: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('調べたら、勉強に戻ろう。', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          const Text('今日はまだCheckpointを通っていません'),
-          const SizedBox(height: 18),
-          const Text(
-            '1. 戻りたいことを決める\n   例：資格試験の問題集を解く\n2. 対象アプリで、目的と時間を選ぶ\n   例：用語を調べる・3分\n3. 時間になったら、戻り先を確認する',
-          ),
-          const SizedBox(height: 18),
-          Text(nextStep, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: onSettings,
-            icon: const Icon(Icons.tune_rounded),
-            label: Text(!ready ? '動作設定を確認する' : '対象アプリを確認する'),
-          ),
-          const SizedBox(height: 8),
-          const Text('復習問題は、設定でオン・オフを選べます。'),
+          Caption('${session.applicationLabel}・いまの目的'),
+          Text(session.purposeText.isEmpty ? '目的未設定' : session.purposeText, style: text.titleMedium),
+          Text('残り $clock', style: text.bodyMedium),
+          // チェックポイント（戻る場所）は利用中だけ、開く時に置いたものを事実として示す。
+          // 検定と同じとは限らないので、検定名で補わない。ここでは変えない。
+          if (session.returnPoint.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            const Caption('いまのチェックポイント（戻る場所）'),
+            Text(session.returnPoint, style: text.titleMedium),
+          ],
         ],
       ),
     );

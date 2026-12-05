@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>チェックポイント UI設計 v0.1 画面イメージ</title>
+<style>
+  :root{
+    --primary:#0B5BD8; --on-primary:#fff; --primary-soft:#EAF2FF;
+    --surface:#fff; --surface-alt:#F6F8FC; --ink:#111827; --muted:#5B6472; --border:#D9DEE7;
+    --attention:#8A4F08; --attention-soft:#FFF4E0; --ok:#0F7A55; --ok-soft:#E8F7F0;
+    --page:#EEF1F6; --page-ink:#111827; --scrim:rgba(17,24,39,.45); --app-bg:#C9D2E0;
+  }
+  body.dark{
+    --primary:#8DB4FF; --on-primary:#0F1420; --primary-soft:#1B2740;
+    --surface:#0F1420; --surface-alt:#171D2B; --ink:#E6EAF2; --muted:#A3ACBB; --border:#2C3446;
+    --attention:#F2C078; --attention-soft:#33270F; --ok:#7FD9B4; --ok-soft:#12301F;
+    --page:#05070C; --page-ink:#E6EAF2; --scrim:rgba(0,0,0,.6); --app-bg:#2A3140;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--page-ink);
+    font-family:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;line-height:1.5}
+  header.top{max-width:1180px;margin:0 auto;padding:28px 20px 8px;display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap}
+  header.top h1{font-size:22px;margin:0}
+  header.top p{margin:4px 0 0;font-size:13px;opacity:.75;max-width:70ch}
+  header.top button{margin-left:auto;font:inherit;font-size:13px;padding:8px 14px;border-radius:999px;
+    border:1px solid var(--border);background:var(--surface);color:var(--ink);cursor:pointer}
+  main{max-width:1180px;margin:0 auto;padding:12px 20px 60px;display:grid;gap:36px 28px;
+    grid-template-columns:repeat(auto-fill,minmax(370px,1fr))}
+  figure{margin:0}
+  figcaption{font-size:13px;margin-top:12px;max-width:360px}
+  figcaption b{display:block;font-size:15px;margin-bottom:2px}
+  figcaption span{opacity:.75}
+  .phone{width:360px;height:760px;border-radius:32px;border:8px solid #1b2130;background:var(--surface);
+    color:var(--ink);overflow:hidden;position:relative;display:flex;flex-direction:column}
+  .scr{flex:1;overflow:hidden;padding:18px 20px 0;display:flex;flex-direction:column}
+  .foot{padding:10px 20px 16px;display:flex;flex-direction:column;gap:4px}
+  .hero{font-size:28px;font-weight:700;line-height:1.3}
+  .title{font-size:22px;font-weight:700;line-height:1.35;margin:0}
+  .sub{font-size:17px;font-weight:500}
+  .body{font-size:15px}
+  .cap{font-size:13px;color:var(--muted)}
+  .row{display:flex;align-items:center;gap:10px}
+  .grow{flex:1;min-width:0}
+  .mt4{margin-top:4px}.mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}.mt20{margin-top:20px}.mt28{margin-top:28px}
+  .appicon{width:40px;height:40px;border-radius:10px;background:#E5484D;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px;flex:none}
+  .appicon.chrome{background:#3F8AE0}
+  .card{background:var(--surface-alt);border-radius:16px;padding:12px 14px}
+  .card.soft{background:var(--primary-soft)}
+  .card.ok{background:var(--ok-soft)}
+  .card.att{background:var(--attention-soft)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--border);background:var(--surface);
+    display:inline-flex;align-items:center;font-size:15px;white-space:nowrap}
+  .chip.on{background:var(--primary-soft);border-color:var(--primary);color:var(--primary);font-weight:700}
+  .chip.wide{border-radius:16px;width:100%;white-space:normal}
+  .btn{min-height:56px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;
+    background:var(--primary);color:var(--on-primary);text-align:center;padding:0 12px}
+  .btn.sec{background:var(--surface);color:var(--ink);border:1px solid var(--border);min-height:52px;font-weight:500}
+  .btn.text{background:none;color:var(--muted);min-height:48px;font-weight:500;font-size:15px}
+  .link{color:var(--primary);font-weight:700;font-size:15px;white-space:nowrap}
+  .dot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:700;flex:none}
+  .dot.ok{background:var(--ok);color:var(--surface)}
+  .dot.att{background:var(--attention);color:var(--surface)}
+  .center{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:10px}
+  .tabs{display:flex;border-top:1px solid var(--border);height:58px}
+  .tabs div{flex:1;display:grid;place-items:center;font-size:12px;color:var(--muted)}
+  .tabs div.on{color:var(--primary);font-weight:700}
+  .tabs div.opt{border:1px dashed var(--border);border-radius:10px;margin:6px 4px}
+  .fakeapp{position:absolute;inset:0;background:var(--app-bg);padding:18px;display:grid;gap:10px;align-content:start}
+  .fakeapp i{display:block;height:54px;border-radius:10px;background:rgba(255,255,255,.35)}
+  .scrim{position:absolute;inset:0;background:var(--scrim)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:24px 24px 0 0;padding:10px 20px 16px;
+    display:flex;flex-direction:column;gap:4px}
+  .grab{width:36px;height:4px;border-radius:2px;background:var(--border);margin:0 auto 10px}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:15px}
+  .kv dt{color:var(--muted);font-size:13px;align-self:center}
+  .kv dd{margin:0;font-weight:700}
+  .steps{display:flex;gap:6px}
+  .steps i{flex:1;height:4px;border-radius:2px;background:var(--border)}
+  .steps i.on{background:var(--primary)}
+  ul.plain{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:15px}
+  ul.plain li{display:flex;gap:8px}
+  ul.plain li::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--muted);margin-top:9px;flex:none}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>チェックポイント UI設計 v0.1　画面イメージ</h1>
+    <p>UI_DESIGN.md の §4〜§5 に対応する静的な絵です。実装ではありません。文言と配置の確認用で、寸法は実機の正確な再現ではありません。</p>
+  </div>
+  <button onclick="document.body.classList.toggle('dark')">ライト／ダーク切替</button>
+</header>
+<main>
+
+<figure>
+  <div class="phone">
+    <div class="scr">
+      <div class="row"><div class="appicon">▶</div><div class="sub">YouTube を開く前に</div></div>
+      <div class="card soft mt16 row"><div class="grow"><div class="cap">終わったら</div><div class="sub">数学の宿題</div></div><span class="link">変える</span></div>
+      <p class="title mt20">何しに開く？</p>
+      <div class="cap mt8">最近</div>
+      <div class="chips mt4">
+        <span class="chip wide on">二次関数の解説を見る</span>
+        <span class="chip wide">用語を調べる</span>
+        <span class="chip wide">休憩する</span>
+      </div>
+      <div class="chips mt8"><span class="chip">ほかの目的 ＋</span></div>
+      <p class="title mt20">何分？</p>
+      <div class="chips mt8"><span class="chip">3</span><span class="chip">5</span><span class="chip on">10</span><span class="chip">15</span><span class="chip">他</span></div>
+    </div>
+    <div class="foot"><div class="btn">YouTubeを開く（10分）</div><div class="btn text">今は開かない</div></div>
+  </div>
+  <figcaption><b>① 開始（通常）　§4.1</b><span>戻り先は保持。最近の目的を押して「開く」で2タップ。時間は前回値が選択済み。「ほかの目的」でカテゴリ・自由入力・「特に決めていない」が開く。</span></figcaption>
+</figure>
+
+<figure>
+  <div class="phone">
+    <div class="scr">
+      <div class="row"><div class="appicon">▶</div><div class="sub">YouTube を開く前に</div></div>
+      <p class="title mt16">終わったら何に戻る？</p>
+      <div class="chips mt8">
+        <span class="chip on">勉強</span><span class="chip">仕事</span><span class="chip">家事</span><span class="chip">趣味</span><span class="chip">休憩</span><span class="chip">ほか</span>
+      </div>
+      <div class="card mt8"><div class="cap">くわしく（任意）</div><div class="body">数学の宿題</div></div>
+      <p class="title mt16">何しに開く？</p>
+      <div class="chips mt8">
+        <span class="chip">連絡</span><span class="chip on">調べ事</span><span class="chip">作業</span><span class="chip">見る・聞く</span><span class="chip">娯楽・休憩</span>
+      </div>
+      <div class="chips mt8"><span class="chip">自分で書く</span><span class="chip">特に決めていない</span></div>
+      <p class="title mt16">何分？</p>
+      <div class="chips mt8"><span class="chip">3</span><span class="chip on">5</span><span class="chip">10</span><span class="chip">15</span><span class="chip">他</span></div>
+    </div>
+    <div class="foot"><div class="btn">YouTubeを開く（5分）</div><div class="btn text">今は開かない</div></div>
+  </div>
+  <figcaption><b>② 開始（戻り先が未設定）　§4.1</b><span>戻り先の行がジャンル選択に展開する。ジャンルは設定の一覧から。最近の目的がまだ無いのでカテゴリが最初から開いている。初回設定で戻り先を決めていれば上段は①と同じ1行になる。</span></figcaption>
+</figure>
+
+<figure>
+  <div class="phone">
+    <div class="fakeapp"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="scrim"></div>
+    <div class="sheet">
+      <div class="grab"></div>
+      <div class="row"><div class="appicon chrome">C</div><div class="sub">Chrome を開きました</div></div>
+      <dl class="kv card mt12">
+        <dt>いまの目的</dt><dd>二次関数の解説を見る</dd>
+        <dt>終わったら</dt><dd>数学の宿題</dd>
+        <dt>残り</dt><dd>約6分</dd>
+      </dl>
+      <div class="btn mt12">続きとして使う</div>
+      <div class="btn sec mt4">別の目的で使う</div>
+      <div class="btn text">今は開かない</div>
+    </div>
+  </div>
+  <figcaption><b>③ 切替の確認　§4.2</b><span>下部シート。続きは1タップで、目的・戻り先・時間を引き継ぐ。表示条件と時間の扱いは D-005〜D-008 の決定待ち。</span></figcaption>
+</figure>
+
+<figure>
+  <div class="phone">
+    <div class="scr">
+      <div class="row"><div class="appicon">▶</div><div class="cap">YouTube</div></div>
+      <p class="hero mt20">10分たちました</p>
+      <div class="card mt16"><div class="cap">開いた目的</div><div class="sub">「二次関数の解説を見る」</div></div>
+      <p class="title mt28">この目的は？</p>
+      <div class="btn mt12">達成した</div>
+      <div class="btn sec mt8" style="border-color:var(--primary)">まだ必要</div>
+      <div class="chips mt8" style="justify-content:center"><span class="chip">+3分</span><span class="chip">+5分</span><span class="chip">+10分</span></div>
+      <div class="btn sec mt8">脱線した</div>
+    </div>
+    <div class="foot"><div class="cap" style="text-align:center">終わったら：数学の宿題</div></div>
+  </div>
+  <figcaption><b>④ 時間切れ　§4.3</b><span>3択。「まだ必要」を押すと延長の選択がその場に開き、押した時点で確定。3つとも同じ形で、警告色は使わない。</span></figcaption>
+</figure>
+
+<figure>
+  <div class="phone">
+    <div class="scr">
+      <div class="center">
+        <div class="cap">目的を達成しました</div>
+        <div class="cap mt16">終わったら</div>
+        <div class="hero">数学の宿題<br>に戻る</div>
+      </div>
+    </div>
+    <div class="foot"><div class="btn">アプリを閉じる</div></div>
+  </div>
+  <figcaption><b>⑤ 戻り先の提示　§4.4</b><span>戻り先だけを画面最大の文字で。脱線時は小見出しが「ここで区切りましょう」。ボタンでHOMEへ移動。演出なし。</span></figcaption>
+</figure>
+
+<figure>
+  <div class="phone">
+    <div class="scr">
+      <p class="title">チェックポイント</p>
+      <div class="card ok mt16">
+        <div class="row"><div class="dot ok">✓</div><div class="sub">準備できています</div></div>
+        <div class="cap mt8">YouTube など3つのアプリを開く前に確認します</div>
+      </div>
+      <div class="card soft mt12 row"><div class="grow"><div class="cap">いま戻りたいこと</div><div class="sub">数学の宿題</div></div><span class="link">変える</span></div>
+      <p class="sub mt28">今日</p>
+      <div class="row mt8" style="align-items:flex-end;gap:6px"><span class="hero">4</span><span class="body" style="padding-bottom:6px">回「戻る」を選択（終了画面 5回中）</span></div>
+      <div class="cap mt8">延長 2回 ・ 目的を決めて開いた 6／7回</div>
+      <div class="row mt20" style="border-top:1px solid var(--border);padding-top:12px"><div class="grow body">ふりかえりを見る</div><span class="cap">→</span></div>
+    </div>
+    <div class="foot"><div class="btn text" style="justify-content:flex-start">一時停止する</div></div>
+    <div class="tabs"><div class="on">ホーム</div><div>ふりかえり</div><div class="opt">問題</div><div>設定</div></div>
+  </div>
+  <figcaption><b>⑥ ホーム（待機）　§5.1</b><span>状態は1枚。戻り先を先に決めておける。主数値は「戻る」の選択回数。点線の「問題」タブは復習オンの時だけ出る。</span></figcaption>
+</figure>
+
+<figure>
+  <div class="phone">
+    <div class="scr">
+      <p class="title">チェックポイント</p>
+      <div class="card att mt16">
+        <div class="row"><div class="dot att">!</div><div class="sub" style="color:var(--attention)">設定が必要です</div></div>
+        <div class="body mt8">「他のアプリの上に表示」が許可されていません。確認画面を出せません。</div>
+        <div class="btn mt12" style="min-height:48px">設定する</div>
+      </div>
+      <p class="sub mt28">今日</p>
+      <div class="body mt8">まだ記録がありません</div>
+      <div class="cap mt4">許可が済むと、対象アプリを開く前に確認が出ます。</div>
+    </div>
+    <div class="tabs"><div class="on">ホーム</div><div>ふりかえり</div><div>設定</div></div>
+  </div>
+  <figcaption><b>⑦ ホーム（設定が必要）　§5.1</b><span>足りないものを名前で示し、直す操作を1つだけ置く。色に加えて記号と言葉で状態を示す。</span></figcaption>
+</figure>
+
+<figure>
+  <div class="phone">
+    <div class="scr">
+      <div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+      <div class="cap mt8">3 / 4　許可</div>
+      <p class="title mt12">アプリの起動を検知する許可</p>
+      <div class="body mt8">Androidの「ユーザー補助（アクセシビリティ）」を使います。</div>
+      <div class="card mt12"><div class="cap">使うこと</div><ul class="plain mt4"><li>どのアプリが前面に来たか</li></ul></div>
+      <div class="card mt8"><div class="cap">読まないもの</div><ul class="plain mt4"><li>画面内の文章・メッセージ</li><li>パスワード・入力内容</li></ul></div>
+      <div class="cap mt12">検知した情報は端末内だけで使い、外部に送信しません。Androidの設定からいつでも解除できます。</div>
+    </div>
+    <div class="foot"><div class="btn">同意して設定へ</div><div class="btn text">今はしない</div></div>
+  </div>
+  <figcaption><b>⑧ 初回設定：アクセシビリティの開示　§5.3</b><span>他の許可と分けた1画面。同意の操作と、断る道の両方を置く。提出条件は公開時に原典を再確認する。</span></figcaption>
+</figure>
+
+</main>
+</body>
+</html>

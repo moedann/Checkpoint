@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>チェックポイント UI設計 v0.2 旅の画面</title>
+<style>
+  :root{
+    --paper:#F4ECDC; --card:#FBF6EA; --sand:#E9DCC3; --ink:#1F2A2C; --muted:#62584A;
+    --verm:#B23A12; --on-verm:#FFF8EC; --teal:#2B5B60; --moss:#4A6A3A; --line:#8F7F62; --hair:#CDBFA2;
+    --m1:#D9C8A6; --m1b:#C9B58F; --m2:#E3D4B6; --m3:#ECDFC6; --m4:#F6EEDD; --dot:#FFFDF6;
+    --teal2:#1E474C; --moss2:#3C5930; --cast:rgba(70,45,15,.42); --shade:rgba(80,50,15,.16); --lite:rgba(255,252,240,.5);
+    --page:#D9D2C6; --page-ink:#1F2A2C; --scrim:rgba(31,42,44,.5); --app-bg:#9DA6A6;
+  }
+  body.dark{
+    --paper:#131C1C; --card:#1C2827; --sand:#243231; --ink:#EFE6D4; --muted:#B5A994;
+    --verm:#F2936B; --on-verm:#131C1C; --teal:#0C1414; --moss:#6F9160; --line:#5B6B66; --hair:#34443F;
+    --m1:#22312F; --m1b:#172221; --m2:#1D2B2A; --m3:#182423; --m4:#131C1C; --dot:#131C1C;
+    --teal2:#060B0B; --moss2:#55764A; --cast:rgba(0,0,0,.6); --shade:rgba(0,0,0,.28); --lite:rgba(255,245,225,.06);
+    --page:#070B0B; --page-ink:#EFE6D4; --scrim:rgba(0,0,0,.6); --app-bg:#2B3433;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--page-ink);line-height:1.5;
+    font-family:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
+  .min{font-family:"Zen Old Mincho","Yu Mincho","Hiragino Mincho ProN","MS PMincho",serif;font-weight:700}
+  header.top{max-width:1200px;margin:0 auto;padding:28px 20px 4px;display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap}
+  header.top h1{font-size:22px;margin:0}
+  header.top p{margin:4px 0 0;font-size:13px;opacity:.8;max-width:72ch}
+  header.top button{margin-left:auto;font:inherit;font-size:13px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+  h2.sec{max-width:1200px;margin:34px auto 0;padding:0 20px;font-size:15px;letter-spacing:.12em}
+  main{max-width:1200px;margin:0 auto;padding:14px 20px 10px;display:grid;gap:34px 28px;grid-template-columns:repeat(auto-fill,minmax(370px,1fr))}
+  figure{margin:0}
+  figcaption{font-size:13px;margin-top:12px;max-width:360px}
+  figcaption b{display:block;font-size:15px;margin-bottom:2px}
+  figcaption span{opacity:.8}
+  .phone{width:360px;height:760px;border-radius:34px;border:8px solid #1a1f1f;background:var(--paper);color:var(--ink);overflow:hidden;position:relative;display:flex;flex-direction:column}
+  .scr{flex:1;overflow:hidden;padding:18px 20px 0;display:flex;flex-direction:column;position:relative}
+  .foot{padding:10px 20px 16px;display:flex;flex-direction:column;gap:4px;position:relative}
+  .bar{display:flex;align-items:center;justify-content:space-between;font-size:17px}
+  .hero{font-size:30px;line-height:1.3}
+  .title{font-size:22px;line-height:1.35;margin:0}
+  .sub{font-size:17px;font-weight:500}
+  .body{font-size:15px}
+  .cap{font-size:13px;color:var(--muted)}
+  .verm{color:var(--verm)}
+  .row{display:flex;align-items:center;gap:10px}
+  .grow{flex:1;min-width:0}
+  .mt4{margin-top:4px}.mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}.mt20{margin-top:20px}.mt28{margin-top:28px}
+  .appicon{width:40px;height:40px;border-radius:10px;background:#D8403F;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px;flex:none}
+  .appicon.chrome{background:#3F7FCF}
+  .card{background:var(--card);border:1px solid var(--hair);border-radius:14px;padding:12px 14px}
+  .card.sand{background:var(--sand);border-color:transparent}
+  .ticket{background:var(--card);border:1.5px solid var(--line);border-radius:14px;display:flex;position:relative}
+  .ticket .stub{width:64px;display:grid;place-items:center;border-right:1.5px dashed var(--line);flex:none}
+  .ticket .main{flex:1;padding:12px 14px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);display:inline-flex;align-items:center;font-size:15px;white-space:nowrap}
+  .chip.on{background:var(--sand);border:2px solid var(--verm);color:var(--verm);font-weight:700}
+  .chip.wide{border-radius:14px;width:100%;white-space:normal;padding:8px 14px}
+  .btn{min-height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;background:var(--verm);color:var(--on-verm);text-align:center;padding:0 12px;gap:8px}
+  .btn.sec{background:var(--card);color:var(--ink);border:1.5px solid var(--line);min-height:52px;font-weight:500}
+  .btn.text{background:none;color:var(--muted);min-height:48px;font-weight:500;font-size:15px}
+  .link{color:var(--verm);font-weight:700;font-size:15px;white-space:nowrap}
+  .tabs{display:flex;border-top:1px solid var(--hair);height:60px;background:var(--paper);position:relative}
+  .tabs div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;color:var(--muted)}
+  .tabs div.on{color:var(--verm);font-weight:700}
+  .tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .art{position:absolute;left:0;right:0}
+  .art svg{display:block;width:100%;height:auto}
+  .center{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:8px;position:relative}
+  .fakeapp{position:absolute;inset:0;background:var(--app-bg);padding:18px;display:grid;gap:10px;align-content:start}
+  .fakeapp i{display:block;height:54px;border-radius:10px;background:rgba(255,255,255,.3)}
+  .scrim{position:absolute;inset:0;background:var(--scrim)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);border-radius:22px 22px 0 0;padding:10px 20px 16px;display:flex;flex-direction:column;gap:4px}
+  .grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 10px}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:15px;margin:0}
+  .kv dt{color:var(--muted);font-size:13px;align-self:center}
+  .kv dd{margin:0;font-weight:700}
+  .steps{display:flex;gap:6px}
+  .steps i{flex:1;height:4px;border-radius:2px;background:var(--hair)}
+  .steps i.on{background:var(--verm)}
+  ul.plain{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:15px}
+  ul.plain li{display:flex;gap:8px}
+  ul.plain li::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--muted);margin-top:9px;flex:none}
+  .field{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 14px}
+  .opt{border:1.5px solid var(--line);background:var(--card);border-radius:14px;min-height:52px;display:flex;align-items:center;gap:12px;padding:8px 14px;font-size:16px}
+  .opt b{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-size:13px;flex:none}
+  .opt.on{border:2px solid var(--verm);background:var(--sand)}
+  .opt.on b{background:var(--verm);color:var(--on-verm);border-color:var(--verm)}
+  .opt.ok{border:2px solid var(--moss)}
+  .opt.ok b{background:var(--moss);color:var(--dot);border-color:var(--moss)}
+  .trail{display:flex;align-items:center;gap:0}
+  .trail i{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink);background:var(--dot);flex:none;position:relative}
+  .trail i.done::after{content:"";position:absolute;inset:2px;border-radius:50%;background:var(--verm)}
+  .trail i.try::after{content:"";position:absolute;inset:2px;border-radius:50%;background:var(--line)}
+  .trail i.now{box-shadow:0 0 0 4px var(--sand)}
+  .trail s{flex:1;height:0;border-top:2px dashed var(--line)}
+  .trail s.done{border-top:3px solid var(--verm)}
+  .bar2{height:8px;border-radius:4px;background:var(--hair);position:relative;overflow:hidden}
+  .bar2 u{position:absolute;inset:0 auto 0 0;background:var(--line)}
+  .bar2 em{position:absolute;inset:0 auto 0 0;background:var(--verm)}
+  .li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--hair);font-size:15px}
+  .li:last-child{border-bottom:0}
+  .big{font-size:34px;line-height:1}
+  .week{display:flex;align-items:flex-end;gap:8px;height:70px}
+  .week div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+  .week i{display:block;width:100%;border-radius:4px 4px 0 0;background:var(--line);position:relative}
+  .week i u{position:absolute;left:0;right:0;bottom:0;background:var(--verm);border-radius:0}
+  .noti{background:var(--card);border:1px solid var(--hair);border-radius:18px;padding:12px 14px;margin:0 12px}
+  .att{background:var(--sand);border:1.5px solid var(--verm);border-radius:14px;padding:12px 14px}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="hero" viewBox="0 0 360 380">
+      <defs>
+        <filter id="h-lift" x="-10%" y="-20%" width="120%" height="140%"><feDropShadow dx="0" dy="-3" stdDeviation="3.5" flood-color="var(--cast)"/></filter>
+        <filter id="h-soft" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="1.6" flood-color="var(--cast)"/></filter>
+        <filter id="h-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 0.30  0 0 0 0 0.22  0 0 0 0 0.10  0 0 0 0.55 -0.12"/></filter>
+        <linearGradient id="h-sky" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" style="stop-color:var(--teal2)"/><stop offset="1" style="stop-color:var(--teal)"/></linearGradient>
+        <linearGradient id="h-g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--m1)"/><stop offset="1" style="stop-color:var(--m1b)"/></linearGradient>
+        <linearGradient id="h-g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--m2)"/><stop offset="1" style="stop-color:var(--m1)"/></linearGradient>
+        <linearGradient id="h-g3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--m3)"/><stop offset="1" style="stop-color:var(--m2)"/></linearGradient>
+        <linearGradient id="h-g4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--m4)"/><stop offset="1" style="stop-color:var(--paper)"/></linearGradient>
+      </defs>
+      <path fill="url(#h-sky)" d="M120 0H360V190C332 160 302 124 268 92C230 60 172 28 120 0Z"/>
+      <g filter="url(#h-lift)">
+        <path fill="url(#h-g1)" d="M0 252L22 240L40 228L58 200L74 208L92 196L118 226L140 204L162 186L186 160L204 150L226 124L246 112L268 92L284 110L298 122L312 142L330 150L346 166L360 172V380H0Z"/>
+        <path fill="var(--shade)" d="M268 92L284 110L298 122L312 142L330 150L346 166L360 172V262L318 252L290 214L276 168L270 128Z"/>
+        <path fill="var(--shade)" opacity=".55" d="M186 160L204 150L212 178L196 214L172 226Z"/>
+        <path fill="var(--lite)" d="M268 92L246 112L226 124L204 150L224 158L248 138L262 120Z"/>
+        <path fill="var(--lite)" opacity=".7" d="M58 200L40 228L22 240L44 244L60 224Z"/>
+      </g>
+      <g filter="url(#h-lift)">
+        <path fill="url(#h-g2)" d="M0 294L20 280L52 256L70 268L88 262L112 278L134 256L172 226L196 214L232 192L252 204L272 208L292 218L318 210L340 204L360 200V380H0Z"/>
+        <path fill="var(--shade)" opacity=".7" d="M232 192L252 204L272 208L292 218L318 210L340 204L360 200V262L300 256L262 232Z"/>
+        <path fill="var(--lite)" opacity=".8" d="M232 192L196 214L172 226L190 236L214 218Z"/>
+      </g>
+      <g filter="url(#h-soft)">
+        <circle cx="306" cy="250" r="10" fill="var(--moss)"/><circle cx="320" cy="256" r="9" fill="var(--moss2)"/><circle cx="332" cy="249" r="7" fill="var(--moss)"/><circle cx="313" cy="244" r="6" fill="var(--moss2)"/>
+      </g>
+      <g filter="url(#h-lift)">
+        <path fill="url(#h-g3)" d="M0 334L30 316L72 296L100 306L152 318L180 300L222 276L250 284L302 294L330 280L360 266V380H0Z"/>
+        <path fill="var(--shade)" opacity=".6" d="M222 276L250 284L302 294L330 280L360 266V330L290 328L246 306Z"/>
+        <path fill="var(--lite)" opacity=".8" d="M72 296L30 316L0 334L24 338L58 318Z"/>
+      </g>
+      <g filter="url(#h-soft)">
+        <circle cx="34" cy="300" r="10" fill="var(--moss)"/><circle cx="48" cy="306" r="9" fill="var(--moss2)"/><circle cx="23" cy="308" r="7" fill="var(--moss2)"/><circle cx="40" cy="294" r="6" fill="var(--moss)"/>
+      </g>
+      <g filter="url(#h-lift)">
+        <path fill="url(#h-g4)" d="M0 366L40 352L92 336L140 346L192 354L236 340L282 326L320 334L360 342V380H0Z"/>
+      </g>
+      <clipPath id="h-clip"><path d="M120 0H360V380H0V252L22 240L40 228L58 200L74 208L92 196L118 226L140 204L162 186L186 160L204 150L226 124L246 112L268 92C230 60 172 28 120 0Z"/></clipPath>
+      <rect width="360" height="366" filter="url(#h-grain)" opacity=".5" clip-path="url(#h-clip)"/>
+      <path fill="none" stroke="var(--line)" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round" d="M182 262C200 248 225 232 240 215C255 198 236 185 246 168C254 152 252 142 258 130C262 118 266 106 268 96"/>
+      <g filter="url(#h-soft)">
+        <path fill="none" stroke="var(--verm)" stroke-width="6" stroke-linecap="round" d="M30 376C50 365 55 355 62 348C75 335 95 322 110 312C135 298 160 298 178 288C196 278 170 270 182 262"/>
+        <g fill="var(--dot)" stroke="var(--ink)" stroke-width="2"><circle cx="62" cy="348" r="6.5"/><circle cx="110" cy="312" r="6.5"/><circle cx="178" cy="288" r="6.5"/><circle cx="240" cy="215" r="5"/><circle cx="246" cy="168" r="5"/><circle cx="258" cy="130" r="5"/></g>
+        <g fill="var(--verm)"><circle cx="62" cy="348" r="2.8"/><circle cx="110" cy="312" r="2.8"/><circle cx="178" cy="288" r="2.8"/></g>
+        <circle cx="182" cy="262" r="9.5" fill="var(--verm)" stroke="var(--dot)" stroke-width="3"/>
+        <path stroke="var(--ink)" stroke-width="2.2" stroke-linecap="round" d="M268 97V58"/>
+        <path fill="var(--verm)" d="M269 59C277 56 284 65 297 62L292 75C282 78 277 70 269 77Z"/>
+      </g>
+    </symbol>
+    <symbol id="peak" viewBox="0 0 120 90">
+      <defs><filter id="p-lift" x="-10%" y="-20%" width="120%" height="140%"><feDropShadow dx="0" dy="-2" stdDeviation="2" flood-color="var(--cast)"/></filter></defs>
+      <g filter="url(#p-lift)"><path fill="var(--m1)" d="M0 90L22 60L44 28L54 42L62 50L84 18L98 46L120 90Z"/>
+        <path fill="var(--shade)" d="M84 18L98 46L120 90H92L86 52Z"/><path fill="var(--lite)" d="M84 18L62 50L72 54Z"/><path fill="var(--shade)" opacity=".6" d="M44 28L54 42L62 50L56 70L48 48Z"/></g>
+      <g filter="url(#p-lift)"><path fill="var(--m3)" d="M0 90L14 74L30 60L44 70L56 76L72 62L86 52L104 72L120 90Z"/></g>
+      <path stroke="var(--ink)" stroke-width="2" stroke-linecap="round" d="M84 19V2"/><path fill="var(--verm)" d="M85 2C90 0 94 6 101 4L98 12C93 14 90 9 85 13Z"/>
+    </symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5L13.5 13.5L8.5 15.5L10.5 10.5Z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.5C6 4.5 9 4.8 12 6.5C15 4.8 18 4.5 21 5.5V18.5C18 17.5 15 17.8 12 19.5C9 17.8 6 17.5 3 18.5ZM12 6.5V19.5"/></symbol>
+    <symbol id="i-log" viewBox="0 0 24 24"><path d="M2.5 19L9 8L12.5 13L15.5 9.5L21.5 19Z"/></symbol>
+    <symbol id="i-set" viewBox="0 0 24 24"><path d="M12 3V21M5 6H17L19.5 8.5L17 11H5Z"/></symbol>
+  </defs>
+</svg>
+
+<header class="top">
+  <div>
+    <h1>チェックポイント UI設計 v0.2　旅の画面</h1>
+    <p>B案（検定合格をひとつの旅として捉える）に合わせた全画面の静的イメージ。対応する説明は UI_DESIGN.md（v0.2）。絵はすべてSVGで、同じフォルダの assets/ に単体ファイルもあります。実装ではありません。</p>
+  </div>
+  <button onclick="document.body.classList.toggle('dark')">昼／夜 切替</button>
+</header>
+
+<h2 class="sec">A　はじめる</h2>
+<main>
+<figure><div class="phone">
+  <div class="scr">
+    <div class="steps"><i class="on"></i><i class="on"></i><i></i><i></i></div>
+    <div class="cap mt8">2 / 4　めざす検定</div>
+    <p class="hero min mt12">何の合格を<br>めざしますか？</p>
+    <div class="cap mt16">めざす検定・試験</div>
+    <div class="field mt4 sub">基本情報技術者試験</div>
+    <div class="cap mt12">試験日（任意）</div>
+    <div class="field mt4 body">2027年4月18日</div>
+    <div class="cap mt12">最初の問題集</div>
+    <div class="ticket mt4"><div class="stub"><svg width="34" height="26"><use href="#peak"/></svg></div><div class="main"><div class="sub">問題集を取り込む</div><div class="cap">ファイル・貼り付け・AIで作る</div></div></div>
+    <div class="cap mt12">問題集はあとからでも追加できます。</div>
+  </div>
+  <div class="foot"><div class="btn">これではじめる</div></div>
+</div><figcaption><b>A-1 めざす検定を決める　§5.1</b><span>検定名がそのまま旅の行き先になり、その勉強がチェックポイントの既定になる。画面の文言には山の比喩を使わない。試験日は任意で、入れると頂上までの日数が出る。</span></figcaption></figure>
+
+<figure><div class="phone">
+  <div class="scr">
+    <div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+    <div class="cap mt8">3 / 4　許可</div>
+    <p class="title min mt12">アプリの起動を検知する許可</p>
+    <div class="body mt8">Androidの「ユーザー補助（アクセシビリティ）」を使います。</div>
+    <div class="card mt12"><div class="cap">使うこと</div><ul class="plain mt4"><li>どのアプリが前面に来たか</li></ul></div>
+    <div class="card mt8"><div class="cap">読まないもの</div><ul class="plain mt4"><li>画面内の文章・メッセージ</li><li>パスワード・入力内容</li></ul></div>
+    <div class="cap mt12">検知した情報は端末内だけで使い、外部に送信しません。Androidの設定からいつでも解除できます。</div>
+  </div>
+  <div class="foot"><div class="btn">同意して設定へ</div><div class="btn text">今はしない</div></div>
+</div><figcaption><b>A-2 アクセシビリティの開示　§5.1</b><span>v0.1（D-015）のまま、見た目だけ旅の配色へ。絵や比喩は置かず、事実だけを書く。</span></figcaption></figure>
+</main>
+
+<h2 class="sec">B　ホーム</h2>
+<main>
+<figure><div class="phone">
+  <div class="scr" style="padding-bottom:0">
+    <div class="art" style="top:112px"><svg viewBox="0 0 360 380"><use href="#hero"/></svg></div>
+    <div class="bar" style="position:relative"><span class="min">チェックポイント</span><span class="cap">✓ 動作中</span></div>
+    <p class="hero min mt16" style="position:relative;font-size:38px;line-height:1.2">一歩ずつ、<br>前へ。</p>
+    <div class="cap mt12" style="position:relative">11月14日（土）</div>
+    <div class="body" style="position:relative"><span class="min verm" style="font-size:22px">12</span> 問の足あと</div>
+    <div class="grow"></div>
+    <div class="card row" style="position:relative;margin-bottom:8px;padding:8px 14px"><div class="grow"><div class="cap">チェックポイント（戻る場所）</div><div class="sub">基本情報の勉強</div></div><span class="link">変える</span></div>
+    <div class="ticket" style="margin-bottom:14px"><div class="stub"><svg width="34" height="26"><use href="#peak"/></svg></div>
+      <div class="main"><div class="cap">今日の1問</div><div class="title min">英単語</div><div class="btn mt8" style="min-height:48px">出発する　→</div></div></div>
+  </div>
+  <div class="tabs"><div class="on"><svg><use href="#i-home"/></svg>ホーム</div><div><svg><use href="#i-book"/></svg>問題集</div><div><svg><use href="#i-log"/></svg>記録</div><div><svg><use href="#i-set"/></svg>設定</div></div>
+</div><figcaption><b>B-1 ホーム　§5.2</b><span>2本柱を1画面に。絵と切符は「勉強」（山＝検定、道＝問題の進み、点＝理解できた区切り）。その上の行が「チェックポイント」（戻る場所）。問題はチェックポイントとは呼ばない。</span></figcaption></figure>
+
+<figure><div class="phone">
+  <div class="scr" style="padding-bottom:0">
+    <div class="art" style="top:150px;opacity:.35"><svg viewBox="0 0 360 380"><use href="#hero"/></svg></div>
+    <div class="bar" style="position:relative"><span class="min">チェックポイント</span></div>
+    <div class="att mt16" style="position:relative">
+      <div class="sub verm">！ 設定が必要です</div>
+      <div class="body mt4">「他のアプリの上に表示」が許可されていません。アプリを開く前の1問を出せません。</div>
+      <div class="btn mt12" style="min-height:48px">設定する</div>
+    </div>
+    <div class="grow"></div>
+    <div class="ticket" style="margin-bottom:14px"><div class="stub"><svg width="34" height="26"><use href="#peak"/></svg></div>
+      <div class="main"><div class="cap">今日の1問</div><div class="title min">英単語</div><div class="btn sec mt8" style="min-height:48px">出発する　→</div></div></div>
+  </div>
+  <div class="tabs"><div class="on"><svg><use href="#i-home"/></svg>ホーム</div><div><svg><use href="#i-book"/></svg>問題集</div><div><svg><use href="#i-log"/></svg>記録</div><div><svg><use href="#i-set"/></svg>設定</div></div>
+</div><figcaption><b>B-2 ホーム（設定が必要）　§5.2</b><span>動いていない時は見出しの場所を状態カードが使う。絵は薄くし、直す操作を主ボタンに。アプリ内の学習は続けられる。</span></figcaption></figure>
+
+<figure><div class="phone">
+  <div class="scr">
+    <div class="center">
+      <svg viewBox="0 0 120 90" style="width:170px;margin:0 auto"><use href="#peak"/></svg>
+      <div class="cap mt12">英単語 基礎</div>
+      <div class="hero min">第3ステージに<br>着きました</div>
+      <div class="body mt8">理解できた問題　<b>36</b> / 120</div>
+      <div class="cap">取り組んだ問題　61</div>
+    </div>
+  </div>
+  <div class="foot"><div class="btn">つぎへ進む</div><div class="btn text">今日はここまで</div></div>
+</div><figcaption><b>B-3 節目　§5.2</b><span>演出はここだけ。静止画と数字で、紙吹雪や連続日数は置かない。「取り組んだ」と「理解できた」を別の数字で示す。</span></figcaption></figure>
+</main>
+
+<h2 class="sec">C　アプリを開く前に出る画面</h2>
+<main>
+<figure><div class="phone">
+  <div class="scr">
+    <div class="row"><div class="appicon">▶</div><div class="grow"><div class="sub">YouTube の前に、1問</div><div class="cap">英単語 基礎・第3ステージ</div></div></div>
+    <div class="card mt16" style="padding:18px 16px">
+      <div class="cap">つぎの意味に合う語は？</div>
+      <div class="title min mt4">（計画などを）断念する</div>
+    </div>
+    <div class="opt mt12"><b>A</b>abolish</div>
+    <div class="opt on mt8"><b>B</b>abandon</div>
+    <div class="opt mt8"><b>C</b>absorb</div>
+    <div class="cap mt12">正解でなくても先へ進めます。</div>
+  </div>
+  <div class="foot"><div class="btn">答える</div><div class="btn text">今は開かない</div></div>
+</div><figcaption><b>C-1 問題カード　§4.1</b><span>柱2「無意識を勉強にする」。開こうとした瞬間が1問になる。問題と選択肢だけで、絵は置かない。選んで「答える」の2タップ。6形式の出し方は question-engine v0.1 に従う。</span></figcaption></figure>
+
+<figure><div class="phone">
+  <div class="scr">
+    <div class="row"><div class="appicon">▶</div><div class="grow"><div class="sub">答え合わせ</div><div class="cap">英単語 基礎・第3ステージ</div></div></div>
+    <div class="opt ok mt16"><b>○</b><div><div class="sub">B　abandon</div><div class="cap">（計画などを）断念する、見捨てる</div></div></div>
+    <div class="card sand mt12"><div class="cap">足あと</div>
+      <div class="trail mt8"><i class="done"></i><s class="done"></s><i class="done"></i><s class="done"></s><i class="try"></i><s class="done"></s><i class="done now"></i><s></s><i></i><s></s><i></i></div>
+      <div class="cap mt8">朱＝理解できた　灰＝取り組んだ　白＝これから</div></div>
+    <p class="title min mt20">このあとは？</p>
+  </div>
+  <div class="foot"><div class="btn">勉強を続ける</div><div class="btn sec">YouTube を使う</div><div class="btn text">今は開かない</div></div>
+</div><figcaption><b>C-2 答え合わせ　§4.2</b><span>不正解でも同じ画面で、正答を示して灰の足あとを残す。責める言葉や赤は使わない。ここで勉強に戻るか、アプリを使うかを選ぶ。</span></figcaption></figure>
+
+<figure><div class="phone">
+  <div class="scr">
+    <div class="row"><div class="appicon">▶</div><div class="sub">YouTube を開く前に</div></div>
+    <div class="card sand mt16 row"><div class="grow"><div class="cap">チェックポイント（いまやっていること）</div><div class="sub">基本情報の勉強</div></div><span class="link">変える</span></div>
+    <p class="title min mt20">何しに開く？</p>
+    <div class="cap mt8">最近</div>
+    <div class="chips mt4"><span class="chip wide on">アルゴリズムの解説を見る</span><span class="chip wide">用語を調べる</span><span class="chip wide">休憩する</span></div>
+    <div class="chips mt8"><span class="chip">ほかの目的 ＋</span></div>
+    <p class="title min mt20">何分？</p>
+    <div class="chips mt8"><span class="chip">3</span><span class="chip">5</span><span class="chip on">10</span><span class="chip">15</span><span class="chip">他</span></div>
+  </div>
+  <div class="foot"><div class="btn">YouTubeを開く（10分）</div><div class="btn text">今は開かない</div></div>
+</div><figcaption><b>C-3 目的と時間　§4.3</b><span>柱1「無意識に開くのを防ぐ」。開く瞬間に、いまやっていることをチェックポイント（戻る場所）として置く。既定はめざす検定の勉強で、変えられる。続けて目的と時間を決める。</span></figcaption></figure>
+
+<figure><div class="phone">
+  <div class="fakeapp"><i></i><i></i><i></i><i></i><i></i></div><div class="scrim"></div>
+  <div class="sheet"><div class="grab"></div>
+    <div class="row"><div class="appicon chrome">C</div><div class="sub">Chrome を開きました</div></div>
+    <dl class="kv card mt12"><dt>いまの目的</dt><dd>アルゴリズムの解説を見る</dd><dt>チェックポイント</dt><dd>基本情報の勉強</dd><dt>残り</dt><dd>約6分</dd></dl>
+    <div class="btn mt12">続きとして使う</div><div class="btn sec mt4">別の目的で使う</div><div class="btn text">今は開かない</div>
+  </div>
+</div><figcaption><b>C-4 切替の確認　§4.4</b><span>v0.1のまま。続きの時は問題を出さない。表示条件は D-005〜D-008 の決定待ち。</span></figcaption></figure>
+
+<figure><div class="phone">
+  <div class="scr">
+    <div class="row"><div class="appicon">▶</div><div class="cap">YouTube</div></div>
+    <p class="hero min mt20">10分たちました</p>
+    <div class="card mt16"><div class="cap">開いた目的</div><div class="sub">「アルゴリズムの解説を見る」</div></div>
+    <p class="title min mt28">この目的は？</p>
+    <div class="btn mt12">達成した</div>
+    <div class="btn sec mt8" style="border-color:var(--verm)">まだ必要</div>
+    <div class="chips mt8" style="justify-content:center"><span class="chip">+3分</span><span class="chip">+5分</span><span class="chip">+10分</span></div>
+    <div class="btn sec mt8">脱線した</div>
+  </div>
+  <div class="foot"><div class="cap" style="text-align:center">チェックポイント：基本情報の勉強</div></div>
+</div><figcaption><b>C-5 時間切れ　§4.5</b><span>v0.1（D-011）の3択。時間切れの時に問題は出さない。</span></figcaption></figure>
+
+<figure><div class="phone">
+  <div class="scr" style="padding-bottom:0">
+    <div class="art" style="bottom:0;opacity:.9"><svg viewBox="0 0 360 380"><use href="#hero"/></svg></div>
+    <div style="position:relative;text-align:center;margin-top:44px">
+      <div class="cap">目的を達成しました</div>
+      <div class="cap mt20">チェックポイント</div>
+      <div class="hero min mt4" style="font-size:32px">基本情報の勉強<br>に戻る</div>
+    </div>
+  </div>
+  <div class="foot" style="background:var(--paper)"><div class="btn">アプリを閉じる</div><div class="btn text">戻って1問解く</div></div>
+</div><figcaption><b>C-6 チェックポイントに戻る　§4.6</b><span>開く時に置いたチェックポイントを最大の文字で示す。「戻って1問解く」は戻る場所をそのまま開ける入口。脱線時は小見出しだけ変わる。</span></figcaption></figure>
+
+<figure><div class="phone" style="height:300px;background:var(--app-bg)">
+  <div style="padding:18px 0;display:grid;gap:10px">
+    <div class="noti"><div class="cap">チェックポイント・いま</div><div class="sub mt4">アルゴリズムの解説を見る・残り 6:12</div><div class="body">チェックポイント：基本情報の勉強</div></div>
+    <div class="noti"><div class="cap">チェックポイント・時間になりました</div><div class="sub mt4">「アルゴリズムの解説を見る」の10分がたちました</div><div class="body">タップして、このあとを選ぶ</div></div>
+  </div>
+</div><figcaption><b>C-7 通知　§4.7</b><span>1行目に目的と残り時間、2行目にチェックポイント（戻る場所）。絵文字や励ましの文は入れない。</span></figcaption></figure>
+</main>
+
+<h2 class="sec">D　問題集・記録・設定</h2>
+<main>
+<figure><div class="phone">
+  <div class="scr">
+    <div class="bar"><span class="title min">問題集</span><span class="link">＋ 追加</span></div>
+    <div class="cap mt4">基本情報技術者試験の旅</div>
+    <div class="ticket mt16"><div class="stub"><span class="min" style="font-size:20px">3</span></div><div class="main">
+      <div class="row"><div class="sub grow">英単語 基礎</div><span class="cap">使用中</span></div>
+      <div class="bar2 mt8"><u style="width:51%"></u><em style="width:30%"></em></div>
+      <div class="cap mt4">理解できた 36 ・ 取り組んだ 61 ／ 120問</div></div></div>
+    <div class="ticket mt12"><div class="stub"><span class="min" style="font-size:20px">1</span></div><div class="main">
+      <div class="row"><div class="sub grow">情報処理 基礎理論</div><span class="cap">使用中</span></div>
+      <div class="bar2 mt8"><u style="width:12%"></u><em style="width:6%"></em></div>
+      <div class="cap mt4">理解できた 5 ・ 取り組んだ 10 ／ 84問</div></div></div>
+    <div class="ticket mt12" style="opacity:.75"><div class="stub"><span class="min" style="font-size:20px">–</span></div><div class="main">
+      <div class="row"><div class="sub grow">アルゴリズム</div><span class="cap">休み中</span></div>
+      <div class="cap mt4">40問・まだ出題していません</div></div></div>
+    <div class="cap mt16">数字はステージ。20問ごとに1つ進みます。</div>
+  </div>
+  <div class="tabs"><div><svg><use href="#i-home"/></svg>ホーム</div><div class="on"><svg><use href="#i-book"/></svg>問題集</div><div><svg><use href="#i-log"/></svg>記録</div><div><svg><use href="#i-set"/></svg>設定</div></div>
+</div><figcaption><b>D-1 問題集　§5.3</b><span>問題集は切符の形。帯の灰が取り組んだ、朱が理解できた。追加は取り込み・貼り付け・AIで作るの3つ（現行機能）。</span></figcaption></figure>
+
+<figure><div class="phone">
+  <div class="scr">
+    <div class="bar"><span class="title min">旅の記録</span><span class="cap">今週 ▾</span></div>
+    <div class="cap mt12">勉強（開く時の1問・ホームからの1問）</div>
+    <div class="row mt4" style="align-items:flex-start;gap:24px">
+      <div><div class="cap">取り組んだ</div><div class="big min mt4">46<span class="body"> 問</span></div></div>
+      <div><div class="cap">理解できた</div><div class="big min verm mt4">31<span class="body"> 問</span></div></div>
+    </div>
+    <div class="week mt12" style="height:56px">
+      <div><i style="height:22px"><u style="height:13px"></u></i>月</div><div><i style="height:33px"><u style="height:22px"></u></i>火</div><div><i style="height:9px"><u style="height:7px"></u></i>水</div><div><i style="height:39px"><u style="height:25px"></u></i>木</div><div><i style="height:28px"><u style="height:19px"></u></i>金</div><div><i style="height:18px"><u style="height:12px"></u></i>土</div><div><i style="height:2px"></i>日</div>
+    </div>
+    <div class="mt8">
+      <div class="li"><div class="grow">もう一度解きたい問題</div><b>12</b><span class="cap">→</span></div>
+      <div class="cap mt12">チェックポイント</div>
+      <div class="li"><div class="grow">作った</div><b>11回</b></div>
+      <div class="li"><div class="grow">戻ると選んだ</div><b>9回</b></div>
+      <div class="li"><div class="grow">延長した</div><b>3回</b></div>
+      <div class="li"><div class="grow">アプリごとの利用</div><span class="cap">→</span></div>
+    </div>
+  </div>
+  <div class="tabs"><div><svg><use href="#i-home"/></svg>ホーム</div><div><svg><use href="#i-book"/></svg>問題集</div><div class="on"><svg><use href="#i-log"/></svg>記録</div><div><svg><use href="#i-set"/></svg>設定</div></div>
+</div><figcaption><b>D-2 旅の記録　§5.4</b><span>2本柱を分けて記録する。勉強は「取り組んだ／理解できた」、チェックポイントは「作った／戻ると選んだ」。順位・連続日数は置かない。</span></figcaption></figure>
+
+<figure><div class="phone">
+  <div class="scr">
+    <div class="bar"><span class="title min">設定</span></div>
+    <div class="cap mt16">旅</div>
+    <div class="card mt4" style="padding:0 14px"><div class="li"><div class="grow">めざす検定</div><span class="cap">基本情報技術者試験</span></div><div class="li"><div class="grow">試験日</div><span class="cap">2027/4/18</span></div></div>
+    <div class="cap mt12">アプリを開く時</div>
+    <div class="card mt4" style="padding:0 14px"><div class="li"><div class="grow">使うアプリ</div><span class="cap">3個</span></div><div class="li"><div class="grow">開く前の1問</div><span class="cap">30分に1回まで</span></div><div class="li"><div class="grow">目的とチェックポイントの候補</div><span class="cap">→</span></div><div class="li"><div class="grow">一時停止</div><span class="cap">なし</span></div></div>
+    <div class="cap mt12">動作と許可</div>
+    <div class="card mt4" style="padding:0 14px"><div class="li"><div class="grow">アプリの起動検知</div><span class="cap">✓ 許可済み</span></div><div class="li"><div class="grow">他のアプリの上に表示</div><span class="cap">✓ 許可済み</span></div><div class="li"><div class="grow">通知</div><span class="cap">✓ 許可済み</span></div></div>
+    <div class="cap mt12">データ</div>
+    <div class="card mt4" style="padding:0 14px"><div class="li"><div class="grow">プライバシー・削除</div><span class="cap">→</span></div></div>
+  </div>
+  <div class="tabs"><div><svg><use href="#i-home"/></svg>ホーム</div><div><svg><use href="#i-book"/></svg>問題集</div><div><svg><use href="#i-log"/></svg>記録</div><div class="on"><svg><use href="#i-set"/></svg>設定</div></div>
+</div><figcaption><b>D-3 設定　§5.5</b><span>設定に絵は置かない。「開く前の1問」で頻度（毎回／30分に1回まで／出さない）を選べる。</span></figcaption></figure>
+</main>
+<div style="height:50px"></div>
+</body>
+</html>

@@ -32,6 +32,23 @@ data class ReviewQuestionModel(
     val isEnabled: Boolean,
     val answerCount: Int = 0,
     val correctCount: Int = 0,
+    /** 直近の回答が正解か。null は未回答（UI設計 v0.2 §2「理解できた」）。 */
+    val lastCorrect: Boolean? = null,
+)
+
+/** めざす検定と試験日（任意、yyyy-MM-dd）。UI設計 v0.2 §2。 */
+data class JourneyGoalModel(
+    val examName: String,
+    val examDate: String,
+    /** 試験を決めた日（yyyy-MM-dd）。ホームの道のふもと（D-052）。検定か試験日を変えた日に更新する。 */
+    val startedOn: String = "",
+)
+
+/** 1回の回答。画面の文章は含めず、問題IDと正誤と時刻だけを持つ。 */
+data class StudyAnswerEntry(
+    val answeredAt: Long,
+    val questionId: String,
+    val correct: Boolean,
 )
 
 data class QuestionBookModel(
@@ -71,6 +88,7 @@ data class AppStateSnapshot(
     val introAccepted: Boolean,
     val checkpointEnabled: Boolean = true,
     val reviewCaptchaEnabled: Boolean = true,
+    val reviewFrequency: String = ReviewFrequency.EVERY_30_MIN.name,
     val versionName: String = "1.0.0",
     val permissionSummary: PermissionSnapshot,
     val pauseSummary: PauseSnapshot,
@@ -82,6 +100,17 @@ data class AppStateSnapshot(
     val selectedQuestionBookIds: Set<String>,
     val reviewQuestionCount: Int,
     val privacyConfiguration: PrivacyConfiguration,
+    val journey: JourneyGoalModel = JourneyGoalModel("", ""),
+    val studyLog: List<StudyAnswerEntry> = emptyList(),
+    /** 時間切れで［戻る］を選んだ時刻（旅の記録の「戻ると選んだ」）。 */
+    val returnedAt: List<Long> = emptyList(),
+    /** 開く前の1問のあと［勉強を続ける］を選んだ時刻（D-053）。 */
+    val studyChosenAt: List<Long> = emptyList(),
+    /** 取り込んだ問題集（JSON v2）の一覧。 */
+    val questionPacks: List<QuestionPackSummaryModel> = emptyList(),
+    /** 取り込んだ問題集を冊子・問題の形にしたもの（旅の道、D-048）。旧形式とは別の一覧。 */
+    val packBooks: List<QuestionBookModel> = emptyList(),
+    val packQuestions: List<ReviewQuestionModel> = emptyList(),
 )
 
 data class SystemStateSnapshot(

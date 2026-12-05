@@ -8,6 +8,10 @@ import java.util.UUID
 class NativeSettingsRepository(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    /** 取り込んだ問題集（JSON v2、D-Q10〜D-Q18）。 */
+    val questionPacks = QuestionPackStore(appContext)
+    /** よく開いているアプリの提案用の集計（D-057）。 */
+    val usageTally = AppUsageTally({ prefs.getString(KEY_USAGE_TALLY, null) }, { prefs.edit().putString(KEY_USAGE_TALLY, it).apply() })
 
     init {
         recordVersionInfo()
@@ -28,6 +32,7 @@ class NativeSettingsRepository(context: Context) {
             introAccepted = introAccepted,
             checkpointEnabled = isCheckpointEnabled(),
             reviewCaptchaEnabled = isReviewCaptchaEnabled(),
+            reviewFrequency = getReviewFrequency().name,
             versionName = prefs.getString(KEY_VERSION_NAME, "1.0.0") ?: "1.0.0",
             permissionSummary = permissionSummary,
             pauseSummary = pauseSummary,
@@ -39,6 +44,13 @@ class NativeSettingsRepository(context: Context) {
             selectedQuestionBookIds = getSelectedQuestionBookIds(),
             reviewQuestionCount = getReviewQuestionCount(),
             privacyConfiguration = PrivacyConfiguration(privacySummaryText),
+            journey = getJourneyGoal(),
+            studyLog = getStudyLog(),
+            returnedAt = getReturnLog(),
+            studyChosenAt = getStudyChosenLog(),
+            questionPacks = questionPacks.list(),
+            packBooks = PackJourney.books(questionPacks.list()),
+            packQuestions = getPackQuestions(),
         )
     }
 
@@ -51,10 +63,30 @@ class NativeSettingsRepository(context: Context) {
     fun isCheckpointEnabled(): Boolean = prefs.getBoolean(KEY_CHECKPOINT_ENABLED, true)
     fun setCheckpointEnabled(enabled: Boolean) { prefs.edit().putBoolean(KEY_CHECKPOINT_ENABLED, enabled).apply() }
     fun isReviewCaptchaEnabled(): Boolean = prefs.getBoolean(KEY_REVIEW_CAPTCHA_ENABLED, true)
-    fun setReviewCaptchaEnabled(enabled: Boolean) { prefs.edit().putBoolean(KEY_REVIEW_CAPTCHA_ENABLED, enabled).apply() }
+    fun setReviewCaptchaEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_REVIEW_CAPTCHA_ENABLED, enabled)
+            .putString(KEY_REVIEW_FREQUENCY, if (enabled) getReviewFrequency().takeUnless { it == ReviewFrequency.NEVER }?.name ?: ReviewFrequency.EVERY_30_MIN.name else ReviewFrequency.NEVER.name)
+            .apply()
+    }
+
+    /** 開く前の1問の頻度。未設定なら、復習オフの人は出さない、それ以外は30分に1回まで（D-021）。 */
+    fun getReviewFrequency(): ReviewFrequency =
+        ReviewFrequency.parse(prefs.getString(KEY_REVIEW_FREQUENCY, null))
+            ?: if (isReviewCaptchaEnabled()) ReviewFrequency.EVERY_30_MIN else ReviewFrequency.NEVER
+
+    fun setReviewFrequency(frequency: ReviewFrequency) {
+        prefs.edit().putString(KEY_REVIEW_FREQUENCY, frequency.name)
+            .putBoolean(KEY_REVIEW_CAPTCHA_ENABLED, frequency != ReviewFrequency.NEVER)
+            .apply()
+    }
+
+    fun getLastQuestionAskedAt(): Long? = if (prefs.contains(KEY_LAST_QUESTION_ASKED_AT)) prefs.getLong(KEY_LAST_QUESTION_ASKED_AT, 0L) else null
+
+    fun markQuestionAsked(now: Long = System.currentTimeMillis()) { prefs.edit().putLong(KEY_LAST_QUESTION_ASKED_AT, now).apply() }
 
     fun clearAllSettings() {
         prefs.edit().clear().apply()
+        questionPacks.clear()
         recordVersionInfo()
         seedQuestionBooksIfNeeded()
     }
@@ -115,14 +147,13 @@ class NativeSettingsRepository(context: Context) {
         if (!prefs.contains(KEY_ENABLED_TARGET_PACKAGES)) {
             return SupportedTargetApps.defaultEnabledPackageNames
         }
-        return prefs.getStringSet(KEY_ENABLED_TARGET_PACKAGES, emptySet())
-            ?.intersect(SupportedTargetApps.packageNames)
-            ?: emptySet()
+        // 固定の一覧以外も、提案から本人が足したものは守る（D-057）
+        return prefs.getStringSet(KEY_ENABLED_TARGET_PACKAGES, emptySet())?.toSet() ?: emptySet()
     }
 
     fun setEnabledTargetPackages(packageNames: Set<String>) {
         prefs.edit()
-            .putStringSet(KEY_ENABLED_TARGET_PACKAGES, packageNames.intersect(SupportedTargetApps.packageNames))
+            .putStringSet(KEY_ENABLED_TARGET_PACKAGES, packageNames.filter { it.isNotBlank() }.toSet())
             .apply()
     }
 
@@ -269,6 +300,11 @@ class NativeSettingsRepository(context: Context) {
                         isEnabled = item.optBoolean("isEnabled", true),
                         answerCount = item.optInt("answerCount", 0),
                         correctCount = item.optInt("correctCount", 0),
+                        lastCorrect = StudyLog.inferLastCorrect(
+                            if (item.has("lastCorrect")) item.optBoolean("lastCorrect") else null,
+                            item.optInt("answerCount", 0),
+                            item.optInt("correctCount", 0),
+                        ),
                     ),
                 )
             }
@@ -303,7 +339,8 @@ class NativeSettingsRepository(context: Context) {
         val items = getReviewQuestions().toMutableList()
         val index = items.indexOfFirst { it.id == item.id }
         if (index < 0) return false
-        items[index] = item.copy(question = item.question.trim(), answer = item.answer.trim(), updatedAt = System.currentTimeMillis())
+        // 回答数・正誤は端末側の値を保つ（画面から古い値で上書きしない）。
+        items[index] = items[index].copy(question = item.question.trim(), answer = item.answer.trim(), isEnabled = item.isEnabled, updatedAt = System.currentTimeMillis())
         writeReviewQuestions(items)
         return true
     }
@@ -320,19 +357,99 @@ class NativeSettingsRepository(context: Context) {
         items.forEach { item ->
             array.put(JSONObject().put("id", item.id).put("question", item.question).put("answer", item.answer)
                 .put("bookId", item.bookId).put("createdAt", item.createdAt).put("updatedAt", item.updatedAt)
-                .put("isEnabled", item.isEnabled).put("answerCount", item.answerCount).put("correctCount", item.correctCount))
+                .put("isEnabled", item.isEnabled).put("answerCount", item.answerCount).put("correctCount", item.correctCount)
+                .apply { item.lastCorrect?.let { put("lastCorrect", it) } })
         }
         prefs.edit().putString(KEY_REVIEW_QUESTIONS, array.toString()).apply()
     }
 
     fun recordReviewAnswer(id: String, correct: Boolean) {
+        PackJourney.parse(id)?.let { (packId, qid) -> recordQuestionPackResults(packId, mapOf(qid to if (correct) "correct" else "incorrect")); return }
         val items = getReviewQuestions().toMutableList()
         val index = items.indexOfFirst { it.id == id }
         if (index < 0) return
         val item = items[index]
-        items[index] = item.copy(answerCount = item.answerCount + 1, correctCount = item.correctCount + if (correct) 1 else 0, updatedAt = System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        items[index] = item.copy(answerCount = item.answerCount + 1, correctCount = item.correctCount + if (correct) 1 else 0, updatedAt = now, lastCorrect = correct)
         writeReviewQuestions(items)
+        val log = StudyLog.append(getStudyLog(), StudyAnswerEntry(now, id, correct))
+        prefs.edit().putString(KEY_STUDY_LOG, StudyLog.encode(log)).apply()
     }
+
+    // ---- 取り込んだ問題集（JSON v2）と旅の道（D-048） ----
+
+    /** 旅の道・ホームの1問に出す、取り込んだ問題集の問題（ID は PackJourney 形式）。 */
+    fun getPackQuestions(): List<ReviewQuestionModel> = PackJourney.questions(questionPacks.questionTexts(), questionPacks::lastCorrect)
+
+    /** 問題集を保存し、出題対象（使用する問題冊子）に加える。 */
+    fun addQuestionPack(title: String, exam: String, questionCount: Int, json: String): String? {
+        val before = getSelectedQuestionBookIds()
+        val id = questionPacks.add(title, exam, questionCount, json) ?: return null
+        setSelectedQuestionBookIds(before + id)
+        return id
+    }
+
+    fun deleteQuestionPack(id: String): Boolean {
+        val selected = getSelectedQuestionBookIds()
+        if (!questionPacks.delete(id)) return false
+        setSelectedQuestionBookIds(selected - id)
+        return true
+    }
+
+    /** 解答の結果を記録する（outcome は correct／partial／incorrect）。旅の記録にも残す（理解できた＝正解だけ）。 */
+    fun recordQuestionPackResults(packId: String, outcomes: Map<String, String>) {
+        if (questionPacks.ids().none { it == packId } || outcomes.isEmpty()) return
+        questionPacks.record(packId, outcomes)
+        val now = System.currentTimeMillis()
+        var log = getStudyLog()
+        outcomes.forEach { (qid, outcome) -> log = StudyLog.append(log, StudyAnswerEntry(now, PackJourney.questionId(packId, qid), outcome == "correct")) }
+        prefs.edit().putString(KEY_STUDY_LOG, StudyLog.encode(log)).apply()
+    }
+
+    /** 出題対象の問題集の出題単位。 */
+    fun getEligiblePackUnits(): List<PackUnitRef> = questionPacks.units(getSelectedQuestionBookIds())
+
+    /** 開く前の1問のあと［勉強を続ける］を選んだ（記録タブ「1問から勉強に戻った」、D-053）。 */
+    fun recordStudyChosen(now: Long = System.currentTimeMillis()) {
+        prefs.edit().putString(KEY_STUDY_CHOSEN_LOG, TimestampLog.encode(TimestampLog.append(getStudyChosenLog(), now))).apply()
+    }
+
+    fun getStudyChosenLog(): List<Long> = TimestampLog.decode(prefs.getString(KEY_STUDY_CHOSEN_LOG, null))
+
+    fun recordReturnChosen(now: Long = System.currentTimeMillis()) {
+        prefs.edit().putString(KEY_RETURN_LOG, TimestampLog.encode(TimestampLog.append(getReturnLog(), now))).apply()
+    }
+
+    fun saveSessionState(raw: String) { prefs.edit().putString(KEY_SESSION_STATE, raw).apply() }
+
+    fun getSessionState(): String? = prefs.getString(KEY_SESSION_STATE, null)
+
+    fun getReturnLog(): List<Long> = TimestampLog.decode(prefs.getString(KEY_RETURN_LOG, null))
+
+    fun clearReturnLog() { prefs.edit().remove(KEY_RETURN_LOG).remove(KEY_STUDY_CHOSEN_LOG).apply() }
+
+    fun getStudyLog(): List<StudyAnswerEntry> = StudyLog.decode(prefs.getString(KEY_STUDY_LOG, null))
+
+    fun getJourneyGoal(): JourneyGoalModel = JourneyGoalModel(
+        examName = prefs.getString(KEY_JOURNEY_EXAM_NAME, "") ?: "",
+        examDate = prefs.getString(KEY_JOURNEY_EXAM_DATE, "") ?: "",
+        startedOn = prefs.getString(KEY_JOURNEY_STARTED_ON, "") ?: "",
+    )
+
+    fun setJourneyGoal(examName: String, examDate: String, today: java.time.LocalDate = java.time.LocalDate.now()) {
+        val cleanName = examName.trim().take(60)
+        val cleanDate = examDate.trim().takeIf { Regex("""^\d{4}-\d{2}-\d{2}$""").matches(it) }.orEmpty()
+        val startedOn = journeyStartedOn(getJourneyGoal(), cleanName, cleanDate, today)
+        prefs.edit()
+            .putString(KEY_JOURNEY_EXAM_NAME, cleanName)
+            .putString(KEY_JOURNEY_EXAM_DATE, cleanDate)
+            .putString(KEY_JOURNEY_STARTED_ON, startedOn)
+            .apply()
+    }
+
+    /** 伸ばしたいこと（D-058）：exam・school・language・brain。未選択は空。 */
+    fun getGoalKind(): String = prefs.getString(KEY_GOAL_KIND, "") ?: ""
+    fun setGoalKind(kind: String) { prefs.edit().putString(KEY_GOAL_KIND, kind.takeIf { it in setOf("exam", "school", "language", "brain") }.orEmpty()).apply() }
 
     fun getQuestionBooks(): List<QuestionBookModel> = runCatching {
         val array = JSONArray(prefs.getString(KEY_QUESTION_BOOKS, "[]") ?: "[]")
@@ -343,15 +460,21 @@ class NativeSettingsRepository(context: Context) {
     fun addQuestionBook(title: String): QuestionBookModel? { val clean = title.trim(); if (clean.isBlank()) return null; val now = System.currentTimeMillis(); return QuestionBookModel(UUID.randomUUID().toString(), clean, now, now).also { writeQuestionBooks(getQuestionBooks() + it) } }
     fun updateQuestionBook(id: String, title: String): Boolean { val clean = title.trim(); val books = getQuestionBooks().toMutableList(); val i = books.indexOfFirst { it.id == id }; if (i < 0 || clean.isBlank()) return false; books[i] = books[i].copy(title = clean, updatedAt = System.currentTimeMillis()); writeQuestionBooks(books); return true }
     fun deleteQuestionBook(id: String): Boolean { val books = getQuestionBooks().toMutableList(); if (!books.removeAll { it.id == id }) return false; writeQuestionBooks(books); writeReviewQuestions(getReviewQuestions().filterNot { it.bookId == id }); setSelectedQuestionBookIds(getSelectedQuestionBookIds() - id); return true }
-    fun getSelectedQuestionBookIds(): Set<String> = prefs.getStringSet(KEY_SELECTED_BOOK_IDS, null)?.toSet() ?: getQuestionBooks().map { it.id }.toSet()
-    fun setSelectedQuestionBookIds(ids: Set<String>) { prefs.edit().putStringSet(KEY_SELECTED_BOOK_IDS, ids.intersect(getQuestionBooks().map { it.id }.toSet())).apply() }
+    // 選択は問題冊子（文字問題）と問題集（JSON v2）の両方の ID を持つ
+    private fun allBookIds(): Set<String> = getQuestionBooks().map { it.id }.toSet() + questionPacks.ids()
+    fun getSelectedQuestionBookIds(): Set<String> = prefs.getStringSet(KEY_SELECTED_BOOK_IDS, null)?.toSet()?.intersect(allBookIds()) ?: allBookIds()
+    fun setSelectedQuestionBookIds(ids: Set<String>) { prefs.edit().putStringSet(KEY_SELECTED_BOOK_IDS, ids.intersect(allBookIds())).apply() }
     fun getReviewQuestionCount(): Int = prefs.getInt(KEY_REVIEW_COUNT, 1).takeIf { it in setOf(1,2,3,5) } ?: 1
     fun setReviewQuestionCount(count: Int) { if (count in setOf(1,2,3,5)) prefs.edit().putInt(KEY_REVIEW_COUNT, count).apply() }
+    /** 開く前に出せる文字問題（旧形式）。取り込んだ問題集は [getEligiblePackUnits]。 */
     fun getEligibleReviewQuestions(): List<ReviewQuestionModel> { val ids = getSelectedQuestionBookIds(); return getReviewQuestions().filter { it.isEnabled && it.bookId in ids } }
 
     private fun seedQuestionBooksIfNeeded() {
         val now = System.currentTimeMillis()
-        if (getQuestionBooks().isEmpty()) {
+        // 初期冊子は最初の1回だけ作る。ユーザーが全部消した後に作り直さない（2026-11-20 実機：削除しても戻った）。
+        val firstTime = !prefs.getBoolean(KEY_BOOKS_SEEDED, false)
+        prefs.edit().putBoolean(KEY_BOOKS_SEEDED, true).apply()
+        if (firstTime && getQuestionBooks().isEmpty()) {
             writeQuestionBooks(listOf(QuestionBookModel(DEFAULT_BOOK_ID, "初期問題冊子", now, now)))
             val migrated = getReviewQuestions().map { if (it.bookId.isBlank()) it.copy(bookId = DEFAULT_BOOK_ID, updatedAt = now) else it }
             if (migrated.isNotEmpty()) writeReviewQuestions(migrated)
@@ -495,6 +618,8 @@ class NativeSettingsRepository(context: Context) {
         private const val KEY_LAST_DETECTED_APP = "last_detected_app"
         private const val KEY_EXCLUSION_STATUS = "exclusion_status"
         private const val KEY_ENABLED_TARGET_PACKAGES = "enabled_target_packages"
+        private const val KEY_USAGE_TALLY = "app_usage_tally"
+        private const val KEY_GOAL_KIND = "journey_goal_kind"
         private const val KEY_RECENT_ACTIVITY_DETAILS = "recent_activity_details"
         private const val KEY_USER_PURPOSE_ITEMS = "user_purpose_items"
         private const val KEY_USER_ACTIVITY_CATEGORIES = "user_activity_categories"
@@ -509,6 +634,16 @@ class NativeSettingsRepository(context: Context) {
         private const val KEY_REVIEW_COUNT = "review_question_count"
         private const val KEY_CHECKPOINT_ENABLED = "checkpoint_enabled"
         private const val KEY_REVIEW_CAPTCHA_ENABLED = "review_captcha_enabled"
+        private const val KEY_STUDY_LOG = "study_answer_log"
+        private const val KEY_RETURN_LOG = "checkpoint_return_log"
+        private const val KEY_STUDY_CHOSEN_LOG = "gate_study_chosen_log"
+        private const val KEY_REVIEW_FREQUENCY = "review_frequency"
+        private const val KEY_SESSION_STATE = "session_state_v1"
+        private const val KEY_LAST_QUESTION_ASKED_AT = "last_question_asked_at"
+        private const val KEY_JOURNEY_EXAM_NAME = "journey_exam_name"
+        private const val KEY_JOURNEY_EXAM_DATE = "journey_exam_date"
+        private const val KEY_JOURNEY_STARTED_ON = "journey_started_on"
+        private const val KEY_BOOKS_SEEDED = "question_books_seeded"
         const val DEFAULT_BOOK_ID = "default-question-book"
     }
 }

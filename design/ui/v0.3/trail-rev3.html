@@ -1,0 +1,388 @@
+<title>試験までの道 rev3</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+/* 配置：左に説明、右に端末3台（ホーム一人称／全体の道／動きの操作）。狭い時は縦に積む */
+:root{
+  --paper:#F4ECDC;--card:#FBF6EA;--sand:#E9DCC3;--ink:#1F2A2C;--muted:#62584A;--verm:#B23A12;--onverm:#FFF8EC;
+  --teal:#2B5B60;--teal2:#1E474C;--moss:#4A6A3A;--moss2:#3C5930;--line:#8F7F62;--hair:#CDBFA2;
+  --m1:#D9C8A6;--m1b:#C9B58F;--m2:#E3D4B6;--m3:#ECDFC6;--m4:#F6EEDD;--path:#F9F2E2;--sky2:#9DB7B1;
+  --display:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;
+  --body:"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#131C1C;--card:#1C2827;--sand:#243231;--ink:#EFE6D4;--muted:#B5A994;--verm:#F2936B;--onverm:#131C1C;
+  --teal:#0C1414;--teal2:#0A1111;--moss:#5E7F4C;--moss2:#4B693C;--line:#8C8270;--hair:#34433F;
+  --m1:#3A4744;--m1b:#2F3B39;--m2:#33403D;--m3:#2A3634;--m4:#212C2B;--path:#46524D;--sky2:#2E4646;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#131C1C;--card:#1C2827;--sand:#243231;--ink:#EFE6D4;--muted:#B5A994;--verm:#F2936B;--onverm:#131C1C;
+  --teal:#0C1414;--teal2:#0A1111;--moss:#5E7F4C;--moss2:#4B693C;--line:#8C8270;--hair:#34433F;
+  --m1:#3A4744;--m1b:#2F3B39;--m2:#33403D;--m3:#2A3634;--m4:#212C2B;--path:#46524D;--sky2:#2E4646;color-scheme:dark}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);line-height:1.7}
+.wrap{max-width:1180px;margin:0 auto;padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:var(--display);font-weight:900;font-size:clamp(26px,4vw,38px);line-height:1.25;margin:0 0 8px;text-wrap:balance}
+h2{font-family:var(--display);font-size:20px;margin:0 0 8px}
+.lead{color:var(--muted);max-width:62ch;margin:0 0 28px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:32px}
+@media (min-width:980px){.layout{grid-template-columns:300px minmax(0,1fr)}}
+.notes{display:flex;flex-direction:column;gap:22px;min-width:0}
+.notes section{border-top:1px solid var(--hair);padding-top:14px}
+.notes p,.notes li{font-size:14px;margin:0}
+.notes ul{margin:6px 0 0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
+.tag{display:inline-block;font-size:11px;letter-spacing:.08em;color:var(--verm);font-weight:700;margin-bottom:4px}
+.phones{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;align-items:flex-start}
+.phone{width:340px;max-width:100%;background:var(--paper);border:1px solid var(--hair);border-radius:30px;overflow:hidden;box-shadow:0 18px 40px -24px rgba(40,30,10,.45)}
+.cap{text-align:center;font-size:12px;color:var(--muted);margin-top:8px}
+.bar{display:flex;justify-content:space-between;font-size:11px;padding:10px 20px 0;color:var(--muted);font-variant-numeric:tabular-nums}
+/* ホーム */
+.hd{padding:10px 18px 8px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.exam{font-family:var(--display);font-weight:700;font-size:15px}
+.days{font-size:12px;color:var(--muted)}
+.days b{font-family:var(--display);font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
+.ok{font-size:11px;border:1px solid var(--hair);border-radius:99px;padding:3px 9px;white-space:nowrap;color:var(--moss)}
+.scene{position:relative;margin:0 12px;border-radius:18px;overflow:hidden}
+.scene svg{display:block;width:100%;height:auto}
+.here{position:absolute;left:10px;top:10px;background:var(--card);border-radius:99px;padding:4px 12px 4px 8px;font-size:12px;display:flex;gap:6px;align-items:center;box-shadow:0 4px 12px -6px rgba(0,0,0,.4)}
+.here i{width:9px;height:9px;border-radius:50%;background:var(--verm);display:block;box-shadow:0 0 0 3px color-mix(in srgb,var(--verm) 25%,transparent)}
+.here b{font-variant-numeric:tabular-nums}
+.mini{position:absolute;right:8px;top:8px;width:92px;background:color-mix(in srgb,var(--card) 92%,transparent);border-radius:12px;padding:5px 5px 2px;border:0;cursor:pointer;font:inherit;color:inherit;box-shadow:0 4px 12px -6px rgba(0,0,0,.45)}
+.mini:focus-visible,.ctl button:focus-visible{outline:2px solid var(--verm);outline-offset:2px}
+.mini span{display:block;font-size:9px;color:var(--muted);text-align:left;padding-left:2px}
+.act{padding:10px 18px 20px;display:flex;flex-direction:column;gap:8px}
+.btn{background:var(--verm);color:var(--onverm);border-radius:16px;text-align:center;font-weight:700;padding:13px;font-family:var(--display)}
+.sub{display:flex;justify-content:space-between;font-size:13px;border-bottom:1px solid var(--hair);padding:9px 2px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--hair);font-size:10px;text-align:center;color:var(--muted);padding:8px 0 14px}
+.tabs .on{color:var(--verm);font-weight:700}
+/* 全体の道 */
+.sheet-h{display:flex;align-items:center;justify-content:space-between;padding:12px 18px 4px}
+.sheet-h h4{margin:0;font-family:var(--display);font-size:18px}
+.x{font-size:20px;color:var(--muted)}
+.map svg{display:block;width:100%;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px;color:var(--muted);padding:2px 18px 6px}
+.legend i{display:inline-block;vertical-align:middle;margin-right:4px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px 18px 22px}
+.stats div{background:var(--card);border-radius:12px;padding:8px 10px;font-size:10px;color:var(--muted)}
+.stats b{display:block;font-family:var(--display);font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
+/* 動き */
+.ctl{padding:16px 18px 22px;display:flex;flex-direction:column;gap:10px}
+.ctl button{font:inherit;font-size:14px;text-align:left;border:1px solid var(--hair);background:var(--card);color:var(--ink);border-radius:14px;padding:10px 14px;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.ctl button small{color:var(--muted);font-size:12px}
+.ctl button:hover{border-color:var(--line)}
+.ctl h4{margin:0;font-family:var(--display);font-size:16px}
+.ctl p{margin:0;font-size:12px;color:var(--muted)}
+.daybar{width:340px;max-width:100%;margin-top:10px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.daybar input{width:100%;accent-color:var(--verm)}
+.daybar button{font:inherit;font-weight:700;border:0;border-radius:14px;padding:10px;background:var(--ink);color:var(--paper);cursor:pointer}
+.daybar button:focus-visible{outline:2px solid var(--verm);outline-offset:2px}
+.pop{animation:pop .5s cubic-bezier(.3,1.8,.5,1) both;transform-box:fill-box;transform-origin:center}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.pop{animation:none}}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--teal2)"/><stop offset=".75" stop-color="var(--sky2)"/></linearGradient>
+</defs></svg>
+
+<div class="wrap">
+  <h1>試験までの道：一人称と全体図</h1>
+  <p class="lead">ホームの山を、自分の目線で道の先を見る絵（一人称）に変えます。試験が近づくほど山に近づき、最後は山頂に登ります。開くと一度、ふもとから山頂までを通しで流します。いままでの山全体の絵（三人称）は右上の小さな地図にしまい、タップすると開きます。右の3台目のボタンで、動きを試せます。数字はすべて架空です。</p>
+
+  <div class="layout">
+    <div class="notes">
+      <section><span class="tag">いまの問題</span>
+        <ul>
+          <li>登山者が小さく、足あと・旗・点線に埋もれて、どこにいるか分からない</li>
+          <li>60日を1枚に描くので、今日の1歩が数ピクセルしか動かない</li>
+          <li>足あとと旗を全部の日に描くため、記録が増えるほど汚くなる（一人称では今日の分だけ描く）</li>
+        </ul>
+      </section>
+      <section><span class="tag">考え方</span>
+        <ul>
+          <li><b>一人称＝今日</b>。足元に今日の足あとと旗。道の先に「明日」「1週間後」「1か月後」の道しるべ、その奥に試験の山頂</li>
+          <li><b>近づく＝残りの日数</b>。日が進むほど山が大きくなり、後半は斜面を登り、試験の日に山頂に着く</li>
+          <li><b>三人称＝全体</b>。地図は線1本と「いまここ」の印だけ。勉強した日は点の大きさで表す</li>
+        </ul>
+      </section>
+      <section><span class="tag">どこにいるか</span>
+        <p>絵の左上の「いま 10日目／60日」と、右上の地図の朱色の点の2か所で同じ答えを出します。山の大きさそのものも、残りの日数を表します。</p>
+      </section>
+      <section><span class="tag">動き</span>
+        <ul>
+          <li>問題を解く：足元に足あとが1つ押される</li>
+          <li>チェックポイント：道の脇に旗が立つ</li>
+          <li>日が変わってから開く：道が手前に流れて道しるべが1本近づき、昨日の足あとは後ろへ消える</li>
+        </ul>
+      </section>
+    </div>
+
+    <div class="phones">
+      <div>
+        <div class="phone" aria-label="ホーム画面の案">
+          <div class="bar"><span>9:31</span><span>100%</span></div>
+          <div class="hd">
+            <div><div class="exam">情報処理検定1級</div><div class="days">試験まで あと <b id="left">50</b> 日・1月10日（土）</div></div>
+            <span class="ok">✓ 動作中</span>
+          </div>
+          <div class="scene">
+            <svg id="fp" viewBox="0 0 360 300" role="img" aria-label="自分の目線で見た試験までの道"></svg>
+            <button class="mini" id="miniBtn" aria-label="全体の道を開く"><svg id="mini" viewBox="0 0 360 420"></svg><span>全体を見る</span></button>
+            <div class="here"><i></i>いま <b id="hereDay">10日目</b> / 60日</div>
+          </div>
+          <div class="act">
+            <div class="btn">問題を解く</div>
+            <div class="sub"><span>もう一度解きたい問題</span><span>3 →</span></div>
+          </div>
+          <div class="tabs"><span class="on">ホーム</span><span>本棚</span><span>記録</span><span>設定</span></div>
+        </div>
+        <div class="cap">① ホーム（一人称）</div>
+        <div class="daybar">
+          <label for="daySlider">日にち <b id="dayOut">10</b>日目 / 60日</label>
+          <input id="daySlider" type="range" min="0" max="60" value="10">
+          <button id="bPlay">▶ ふもとから山頂まで通しで見る</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="phone" aria-label="全体の道の案">
+          <div class="bar"><span>9:31</span><span>100%</span></div>
+          <div class="sheet-h"><h4>全体の道</h4><span class="x" aria-hidden="true">×</span></div>
+          <div class="map"><svg id="map" viewBox="0 0 360 420" role="img" aria-label="ふもとから試験日までの道の全体図"></svg></div>
+          <div class="legend">
+            <span><i style="width:16px;height:3px;background:var(--verm)"></i>歩いた道</span>
+            <span><i style="width:16px;border-top:2px dashed var(--line)"></i>これからの道</span>
+            <span><i style="width:7px;height:7px;border-radius:50%;background:var(--verm);opacity:.55"></i>勉強した日（大きいほど多く解いた）</span>
+          </div>
+          <div class="stats">
+            <div>歩いた<b id="sWalk">10日</b></div>
+            <div>勉強した日<b id="sStudy">8日</b></div>
+            <div>旗<b id="sFlag">4本</b></div>
+          </div>
+        </div>
+        <div class="cap">② 右上の地図をタップ（三人称）</div>
+      </div>
+
+      <div>
+        <div class="phone" aria-label="動きを試す">
+          <div class="ctl">
+            <h4>動きを試す</h4>
+            <p>押すと①の画面が動きます。</p>
+            <button id="bSolve">問題を解いた<small>足元に足あとが1つ押される</small></button>
+            <button id="bFlag">チェックポイントした<small>道の脇に旗が立つ</small></button>
+            <button id="bNext">次の日に開いた<small>道が手前に流れ、道しるべが1本近づく</small></button>
+            <button id="bReset">最初に戻す<small>10日目・今日は足あと2つ</small></button>
+          </div>
+        </div>
+        <div class="cap">③ 操作（モック用）</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function el(n,a,p){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+  var TOTAL=60, START=new Date(2026,10,11);
+  var base=[3,5,0,2,6,4,0,1,7,3,2], baseFlags=[0,1,0,0,2,0,0,0,1,0,1];
+  var st;
+  function reset(){
+    var seed=11,r=function(){seed=(seed*16807)%2147483647;return seed/2147483647};
+    var h=base.slice(),f=baseFlags.slice();
+    for(var d=h.length;d<=TOTAL;d++){h.push(r()<.2?0:Math.floor(r()*8));f.push(r()<.3?1:0)}
+    st={day:10,hist:h,flags:f};
+  }
+  reset();
+
+  /* ---------- 一人称：日にちに応じて山へ近づき、麓から登り、試験の日に山頂へ ---------- */
+  function sm(a,b,x){x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}
+  function lerp(a,b,t){return a+(b-a)*t}
+  var H=170; // 目の高さ（地平線）
+  var MT=[[140,194],[196,112],[232,58],[262,102],[306,150],[340,194]], MS=[[232,58],[262,102],[306,150],[340,194],[244,194],[238,120]];
+  var RIDGE=[[0,176],[34,150],[70,162],[118,128],[160,156],[196,140],[214,150],[280,122],[330,150],[360,140],[360,200],[0,200]];
+  var P,fp=document.getElementById('fp');
+  // P = {end:[x,y], pos:歩いた日数(小数), climb:0..1}
+  function tri(x){x=x-Math.floor(x);return x<.5?4*x-1:3-4*x}
+  function bz(t){
+    var e=P.end, x0=175, y0=340;
+    var y=y0-(y0-e[1])*(1-Math.pow(1-t,1.25));
+    var x=x0+(e[0]-x0)*Math.pow(t,.85);
+    var far=Math.pow(1-t,1.2), near=Math.min(1,t*3); // 足元は真ん中に固定し、先ほど大きく曲げる
+    // 平地：ゆるい曲がり。位置は「世界の距離」で決めるので、歩くと曲がりが手前へ流れてくる
+    var dist=P.pos+ (1/(1-Math.min(t,.999))-1)*4;
+    x+= (1-P.climb)*far*near*(150*Math.sin(dist*.22+1.3)+50*Math.sin(dist*.61));
+    // 斜面：つづら折り。登るほど折り返しが手前へ降りてくる
+    x+= P.climb*near*(18+70*(1-t))*tri(t*3.5-P.pos*.35);
+    return[x,y];
+  }
+  function w(t){return (P?120-50*P.climb:120)*Math.pow(1-t,2.4)+2}
+  function nrm(t){var a=bz(Math.max(0,t-.005)),b=bz(Math.min(1,t+.005));var dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[-dy/l,dx/l]}
+  function at(t,side){var p=bz(t),n=nrm(t),h=w(t)/2*side;return[p[0]+n[0]*h,p[1]+n[1]*h]}
+  function tOf(d){return .1+.9*(1-1/(1+d/4))}
+  function pts(a){return a.map(function(q){return q[0].toFixed(1)+','+q[1].toFixed(1)}).join(' ')}
+  function txt(g,x,y,s,size,anchor,weight){var t=el('text',{x:x,y:y,'font-size':size,'text-anchor':anchor||'start',fill:'var(--ink)','font-family':'var(--body)','font-weight':weight||500},g);t.textContent=s;return t}
+
+  function post(t,label,g){
+    if(t>=.97||t<0)return;
+    var p=at(t,1.25),s=Math.pow(1-t,1.25),h=64*s+5;
+    el('line',{x1:p[0],y1:p[1],x2:p[0],y2:p[1]-h,stroke:'var(--line)','stroke-width':Math.max(.8,2.4*s)},g);
+    var fs=13*s+2;
+    if(fs>=6.5){var bw=label.length*fs+10*s+4;
+      el('rect',{x:p[0]-2*s,y:p[1]-h-fs*.2,width:bw,height:fs*1.5,rx:3*s+1,fill:'var(--card)',stroke:'var(--line)','stroke-width':.8},g);
+      txt(g,p[0]-2*s+bw/2,p[1]-h+fs*.95,label,fs.toFixed(1),'middle')}
+  }
+  function foot(t,i,g,cls){
+    var side=i%2?1:-1,p=bz(t),n=nrm(t),s=Math.pow(1-t,1.5),o=w(t)*.12*side;
+    var e=el('ellipse',{cx:p[0]+n[0]*o,cy:p[1]+n[1]*o,rx:(6*s+1).toFixed(1),ry:(3.4*s+.6).toFixed(1),fill:'var(--verm)',opacity:.9},g);
+    if(cls)e.setAttribute('class',cls);
+  }
+  function flag(t,i,g,cls){
+    var p=at(t,-1.15-i*.18),s=Math.pow(1-t,1.3),h=34*s+4;
+    var f=el('g',cls?{'class':cls}:{},g);
+    el('line',{x1:p[0],y1:p[1],x2:p[0],y2:p[1]-h,stroke:'var(--ink)','stroke-width':1.6*s+.5},f);
+    el('polygon',{points:p[0]+','+(p[1]-h)+' '+(p[0]+16*s+2)+','+(p[1]-h+5*s+1)+' '+p[0]+','+(p[1]-h+10*s+2),fill:'var(--moss)'},f);
+  }
+  function clear(){while(fp.firstChild)fp.removeChild(fp.firstChild)}
+
+  function summit(){
+    clear();
+    el('rect',{x:0,y:0,width:360,height:300,fill:'url(#sky)'},fp);
+    el('circle',{cx:290,cy:70,r:22,fill:'var(--card)',opacity:.85},fp);
+    [[40,170,70,14],[150,178,90,16],[280,172,80,13],[90,196,110,18],[240,200,120,18]].forEach(function(c){el('ellipse',{cx:c[0],cy:c[1],rx:c[2],ry:c[3],fill:'var(--m4)',opacity:.95},fp)});
+    el('rect',{x:0,y:196,width:360,height:30,fill:'var(--m4)'},fp);
+    el('polygon',{points:'0,300 0,250 70,232 150,214 190,206 230,214 300,236 360,248 360,300',fill:'var(--m1)'},fp);
+    el('polygon',{points:'190,206 230,214 300,236 360,248 360,300 210,300',fill:'var(--m1b)'},fp);
+    var g=el('g',{'class':'pop'},fp);
+    el('line',{x1:190,y1:208,x2:190,y2:120,stroke:'var(--ink)','stroke-width':3},g);
+    el('polygon',{points:'190,120 238,134 190,148',fill:'var(--verm)'},g);
+    var lb=el('g',{},fp);el('rect',{x:96,y:248,width:168,height:34,rx:17,fill:'var(--card)'},lb);
+    txt(lb,180,270,'山頂・試験の日',15,'middle',700);
+  }
+
+  // shift: 0..1 次の日へ歩く途中
+  function drawFP(shift,popFoot,popFlag){
+    shift=shift||0;
+    if(st.day>=TOTAL){summit();return}
+    clear();
+    var p=Math.min(1,(st.day+shift)/TOTAL);
+    var k=1/(1-.82*p), k2=1/(1-.3*p);
+    var T=function(q){return[236+(q[0]-236)*k,H+(q[1]-H)*k]};
+    var peak=T([232,58]), tilt=Math.max(0,46-peak[1]);  // 山頂が画面から出ないよう、見上げる
+    var Tt=function(q){var r=T(q);return[r[0],r[1]+tilt]};
+    // 山の麓の高さ。麓が手前に来るほど登り始める（日数ではなく見え方で決めるので、つなぎ目が出ない）
+    var baseY=H+(194-H)*k+tilt, climb=sm(245,350,baseY);
+    el('rect',{x:0,y:0,width:360,height:300,fill:'url(#sky)'},fp);
+    el('polygon',{points:pts(RIDGE.map(function(q){return[180+(q[0]-180)*k2,H+(q[1]-H)*k2+tilt]})),fill:'var(--m1b)'},fp);
+    el('path',{d:'M0 '+(196+tilt)+' Q90 '+(182+tilt)+' 170 '+(192+tilt)+' T360 '+(188+tilt)+' V300 H0Z',fill:'var(--m2)'},fp);
+    el('polygon',{points:pts(MT.map(Tt).concat([[Tt(MT[5])[0],900],[Tt(MT[0])[0],900]])),fill:'var(--m1)'},fp);
+    el('polygon',{points:pts(MS.map(Tt).concat([[Tt(MS[4])[0],900]])),fill:'var(--m1b)'},fp);
+    var pk=[peak[0],peak[1]+tilt];
+    el('line',{x1:pk[0],y1:pk[1]+2,x2:pk[0],y2:pk[1]-26,stroke:'var(--ink)','stroke-width':1.6},fp);
+    el('polygon',{points:pk[0]+','+(pk[1]-26)+' '+(pk[0]+18)+','+(pk[1]-21)+' '+pk[0]+','+(pk[1]-15),fill:'var(--verm)'},fp);
+    var lb=el('g',{},fp);el('rect',{x:pk[0]-86,y:pk[1]-30,width:78,height:18,rx:9,fill:'var(--card)',opacity:.92},lb);
+    txt(lb,pk[0]-47,pk[1]-17,'試験 1月10日',10,'middle');
+    // 手前の平地は、登り始めると消える
+    // 手前の平地は麓より手前（下）にだけ描く。麓が画面の下へ抜けると平地も無くなる
+    var gnd=el('g',{},fp), gy=function(y){return Math.max(y+tilt,baseY-4).toFixed(1)};
+    el('path',{d:'M0 '+gy(226)+' Q110 '+gy(206)+' 200 '+gy(222)+' T360 '+gy(214)+' V340 H0Z',fill:'var(--m3)'},gnd);
+    el('path',{d:'M0 '+gy(262)+' Q80 '+gy(246)+' 160 '+gy(258)+' T360 '+gy(250)+' V340 H0Z',fill:'var(--m4)'},gnd);
+    // 道：麓までは平地を、登り始めたら山の斜面を山頂へ向かう
+    var base=[236,Math.min(baseY,900)];
+    var need=base[1]>215?(base[1]-215)/(base[1]-pk[1]):0;
+    var f=Math.min(.94,Math.max(climb*.94,need));
+    var end=[lerp(base[0],pk[0],f),lerp(base[1],pk[1]+6,f)];
+    climb=f/.94;
+    P={end:end,pos:st.day+shift,climb:climb};
+    var road=el('g',{'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'},fp), N=90, cs=[];
+    for(var i=0;i<=N;i++)cs.push(bz(i/N));
+    [['var(--hair)',3],['var(--path)',0]].forEach(function(c){
+      for(var i=N-1;i>=0;i--){el('line',{x1:cs[i][0].toFixed(1),y1:cs[i][1].toFixed(1),x2:cs[i+1][0].toFixed(1),y2:cs[i+1][1].toFixed(1),stroke:c[0],'stroke-width':(w(i/N)+c[1]).toFixed(1)},road)}
+    });
+    var side=el('g',{},fp), pos=st.day+shift;
+    for(var d0=Math.floor(pos)-1;d0<pos+40;d0+=1.7){
+      var tt0=tOf(d0-pos); if(tt0<0.01||tt0>.95) continue;
+      var r=Math.sin(d0*12.9898)*43758.5453; r=r-Math.floor(r);
+      var sd=r<.5?-1:1, q=at(tt0,sd*(1.5+r)), sz=Math.pow(1-tt0,1.4)*22+1.5;
+      if(climb<.5){ var go=el('g',{opacity:(1-climb*2).toFixed(2)},side);
+        el('circle',{cx:q[0],cy:q[1]-sz*.6,r:sz*.7,fill:'var(--moss)'},go);el('circle',{cx:q[0]+sz*.45,cy:q[1]-sz*.45,r:sz*.5,fill:'var(--moss2)'},go); }
+      else { var gr=el('g',{opacity:((climb-.5)*2).toFixed(2)},side);
+        el('polygon',{points:pts([[q[0]-sz*.8,q[1]],[q[0]-sz*.3,q[1]-sz*.7],[q[0]+sz*.5,q[1]-sz*.5],[q[0]+sz*.9,q[1]]]),fill:'var(--line)'},gr); }
+    }
+    var layer=el('g',{},fp);
+    var left=TOTAL-st.day;
+    [[30,'1か月後'],[7,'1週間後'],[1,'明日']].forEach(function(m){if(m[0]<left)post(tOf(m[0]-shift),m[1],layer)});
+    var n=Math.min(10,st.hist[st.day]||0), dt=-0.07*shift;
+    for(var i2=0;i2<n;i2++){var tf=.27+i2*.018+dt;if(tf>0.2)foot(tf,i2,layer,(popFoot&&i2===n-1)?'pop':'')}
+    var fl=Math.min(3,st.flags[st.day]||0);
+    for(var j=0;j<fl;j++){var tt=.33+j*.03+dt;if(tt>0.2)flag(tt,j,layer,(popFlag&&j===fl-1)?'pop':'')}
+  }
+
+  /* ---------- 全体の道（三人称） ---------- */
+  var MAPD='M44 396 C 130 384, 220 370, 238 342 S 130 304, 118 274 S 262 244, 274 206 S 184 166, 192 134 S 252 98, 252 66';
+  function mapScene(svg,mini){
+    while(svg.firstChild)svg.removeChild(svg.firstChild);
+    el('rect',{x:0,y:0,width:360,height:420,fill:mini?'transparent':'var(--paper)'},svg);
+    el('polygon',{points:'0,420 0,300 60,250 110,270 170,170 252,58 300,140 340,200 360,190 360,420',fill:'var(--m1)'},svg);
+    el('polygon',{points:'252,58 300,140 340,200 360,190 360,420 250,420 270,200',fill:'var(--m1b)'},svg);
+    el('path',{d:'M0 420 V350 Q120 330 220 350 T360 340 V420Z',fill:'var(--m3)'},svg);
+    var full=el('path',{d:MAPD,fill:'none',stroke:'var(--line)','stroke-width':mini?6:2.2,'stroke-dasharray':mini?'0':'5 6','stroke-linecap':'round',opacity:mini?.5:1},svg);
+    var len=full.getTotalLength(), f=st.day/TOTAL;
+    el('path',{d:MAPD,fill:'none',stroke:'var(--verm)','stroke-width':mini?10:4,'stroke-linecap':'round','stroke-dasharray':(len*f)+' '+len},svg);
+    el('line',{x1:252,y1:66,x2:252,y2:40,stroke:'var(--ink)','stroke-width':mini?5:1.6},svg);
+    el('polygon',{points:'252,40 274,46 252,53',fill:'var(--verm)'},svg);
+    var pt=function(d){return full.getPointAtLength(len*d/TOTAL)};
+    if(!mini){
+      for(var wk=7;wk<TOTAL;wk+=7){var q=pt(wk);el('circle',{cx:q.x,cy:q.y,r:2.2,fill:'var(--line)'},svg);
+        var t=el('text',{x:q.x+7,y:q.y+4,'font-size':10,fill:'var(--muted)','font-family':'var(--body)'},svg);t.textContent=(wk/7)+'週'}
+      for(var d=0;d<=st.day;d++){var c=st.hist[d]||0;if(!c)continue;var q2=pt(d);
+        el('circle',{cx:q2.x,cy:q2.y,r:(2.5+Math.sqrt(c)*1.8).toFixed(1),fill:'var(--verm)',opacity:.35},svg)}
+      var s0=pt(0);var t0=el('text',{x:s0.x-4,y:s0.y+18,'font-size':10,fill:'var(--muted)','font-family':'var(--body)'},svg);t0.textContent='ふもと 11月11日';
+      var tg=el('text',{x:212,y:34,'font-size':11,fill:'var(--ink)','font-family':'var(--body)','font-weight':700},svg);tg.textContent='試験 1月10日';
+    }
+    var me=pt(st.day);
+    el('circle',{cx:me.x,cy:me.y,r:mini?22:9,fill:'var(--verm)',opacity:.22},svg);
+    el('circle',{cx:me.x,cy:me.y,r:mini?13:5.5,fill:'var(--verm)',stroke:'var(--card)','stroke-width':mini?5:2},svg);
+    if(!mini){
+      var bx=Math.min(250,Math.max(10,me.x-50)),by=me.y-44;
+      el('rect',{x:bx,y:by,width:100,height:28,rx:14,fill:'var(--ink)'},svg);
+      el('polygon',{points:(me.x-6)+','+(by+27)+' '+(me.x+6)+','+(by+27)+' '+me.x+','+(by+35),fill:'var(--ink)'},svg);
+      var tl=el('text',{x:bx+50,y:by+19,'text-anchor':'middle','font-size':12,fill:'var(--paper)','font-family':'var(--body)','font-weight':700},svg);tl.textContent='今日 '+st.day+'日目';
+    }
+  }
+
+  function texts(){
+    document.getElementById('left').textContent=TOTAL-st.day;
+    document.getElementById('dayOut').textContent=st.day;
+    document.getElementById('daySlider').value=st.day;
+    document.getElementById('hereDay').textContent=st.day+'日目';
+    document.getElementById('sWalk').textContent=st.day+'日';
+    document.getElementById('sStudy').textContent=st.hist.slice(0,st.day+1).filter(function(x){return x>0}).length+'日';
+    document.getElementById('sFlag').textContent=st.flags.slice(0,st.day+1).reduce(function(a,b){return a+b},0)+'本';
+  }
+  function all(pf,pg){drawFP(0,pf,pg);mapScene(document.getElementById('map'),false);mapScene(document.getElementById('mini'),true);texts()}
+
+  all();
+  document.getElementById('bSolve').onclick=function(){st.hist[st.day]=(st.hist[st.day]||0)+1;all(true,false)};
+  document.getElementById('bFlag').onclick=function(){st.flags[st.day]=(st.flags[st.day]||0)+1;all(false,true)};
+  document.getElementById('bReset').onclick=function(){reset();all()};
+  var walking=false;
+  document.getElementById('bNext').onclick=function(){
+    if(walking||st.day>=TOTAL)return;
+    if(reduce){st.day++;all();return}
+    walking=true;var t0=performance.now(),D=1100;
+    (function step(now){var k=Math.min(1,(now-t0)/D),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;drawFP(e);
+      if(k<1)requestAnimationFrame(step);else{st.day++;all();walking=false}})(t0);
+  };
+  document.getElementById('daySlider').oninput=function(e){if(walking)return;st.day=+e.target.value;all()};
+  document.getElementById('bPlay').onclick=function(){
+    if(walking)return;
+    if(reduce){st.day=TOTAL;all();return}
+    walking=true;st.day=0;all();var t0=performance.now(),D=8000,last=0;
+    (function step(now){var x=Math.min(1,(now-t0)/D)*TOTAL,d=Math.floor(x);
+      if(d!==last){st.day=d;last=d;all()}
+      if(d<TOTAL){drawFP(x-d);requestAnimationFrame(step)}else{st.day=TOTAL;all();walking=false;if(window.__back){window.__back=false;setTimeout(function(){reset();all()},1800)}}})(t0);
+  };
+  if(!reduce){window.__back=true;setTimeout(function(){document.getElementById('bPlay').click()},600)}
+  document.getElementById('miniBtn').onclick=function(){var m=document.getElementById('map');m.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'})};
+})();
+</script>

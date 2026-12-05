@@ -1,0 +1,27 @@
+{
+  "format": "cpq",
+  "version": 2,
+  "title": "",
+  "exam": "テスト",
+  "questionCount": 9,
+  "extra": 1,
+  "passages": [ { "id": "P1", "text": "未使用の本文" }, { "id": "P1", "text": "重複" } ],
+  "choiceSets": [ { "id": "未使用", "choices": ["a", "b"] }, { "id": "x y", "choices": ["a"] } ],
+  "questions": [
+    { "id": "q1", "type": "multiple", "question": "どれか。", "explanation": "x",
+      "options": [ { "text": "A", "correct": false }, { "text": "a", "correct": "false" }, "C" ] },
+    { "id": "q2", "type": "input", "question": "次の文章を読んで答えよ。", "explanation": "x",
+      "blanks": [ { "answers": ["1"], "number": 1 }, { "number": 1, "tolerance": -1 }, { "label": "", "answers": [] } ] },
+    { "id": "q3", "type": "table", "question": "表", "explanation": "x",
+      "columns": ["a", "b", "c"],
+      "rows": [ [ 100, { "answer": "x", "choices": ["x", "y"], "choiceSetId": "未使用" }, { "answer": "z", "choiceSetId": "無い" } ], [ "a" ] ] },
+    { "id": "q4", "type": "table", "question": "表2", "explanation": "x", "columns": ["a"], "rows": [ [ "固定" ] ] },
+    { "id": "q5", "type": "fill", "question": "埋めよ", "explanation": "x", "text": "空欄なし" },
+    { "id": "q6", "type": "fill", "question": "埋めよ", "explanation": "x", "text": "[[ ]]と[[犬]]" },
+    { "id": "q7", "type": "group", "question": "分けよ", "explanation": "x",
+      "groups": [ { "name": "A", "items": ["x", "y"] }, { "name": "a", "items": ["x"] } ] },
+    { "id": "q 8", "type": "order", "question": "並べよ", "explanation": "x", "items": ["a"] },
+    { "id": "q9", "type": "single", "question": "", "explanation": "x",
+      "options": [ { "text": "①東京", "correct": true }, { "text": "大阪", "correct": false } ] }
+  ]
+}

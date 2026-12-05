@@ -5,6 +5,7 @@ class AppSnapshot {
     required this.introAccepted,
     this.checkpointEnabled = true,
     this.reviewCaptchaEnabled = true,
+    this.reviewFrequency = ReviewFrequency.every30Min,
     this.versionName = '1.0.0',
     this.activeSession,
     required this.permissionSummary,
@@ -14,10 +15,18 @@ class AppSnapshot {
     required this.activityCategories,
     required this.privacyConfiguration,
     this.targetApps = const [],
+    this.suggestedApps = const [],
     this.reviewQuestions = const [],
     this.questionBooks = const [],
     this.selectedQuestionBookIds = const {},
     this.reviewQuestionCount = 1,
+    this.journey = const JourneyGoal(),
+    this.studyLog = const [],
+    this.returnedAt = const [],
+    this.studyChosenAt = const [],
+    this.questionPacks = const [],
+    this.packBooks = const [],
+    this.packQuestions = const [],
   });
 
   factory AppSnapshot.fromMap(Map<dynamic, dynamic> map) {
@@ -25,6 +34,7 @@ class AppSnapshot {
       introAccepted: map['introAccepted'] as bool? ?? false,
       checkpointEnabled: map['checkpointEnabled'] as bool? ?? true,
       reviewCaptchaEnabled: map['reviewCaptchaEnabled'] as bool? ?? true,
+      reviewFrequency: ReviewFrequency.parse(map['reviewFrequency'] as String?),
       versionName: map['versionName'] as String? ?? '1.0.0',
       activeSession: map['activeSession'] is Map ? ActiveSessionSummary.fromMap(map['activeSession'] as Map<dynamic,dynamic>) : null,
       permissionSummary: PermissionSummary.fromMap(
@@ -62,6 +72,10 @@ class AppSnapshot {
                 (entry) => TargetApp.fromMap(entry as Map<dynamic, dynamic>),
               )
               .toList(),
+      suggestedApps:
+          (map['suggestedApps'] as List<dynamic>? ?? const [])
+              .map((entry) => SuggestedApp.fromMap(entry as Map<dynamic, dynamic>))
+              .toList(),
       reviewQuestions:
           (map['reviewQuestions'] as List<dynamic>? ?? const [])
               .map(
@@ -72,12 +86,24 @@ class AppSnapshot {
       questionBooks: (map['questionBooks'] as List<dynamic>? ?? const []).map((e) => QuestionBook.fromMap(e as Map<dynamic, dynamic>)).toList(),
       selectedQuestionBookIds: (map['selectedQuestionBookIds'] as List<dynamic>? ?? const []).map((e) => e.toString()).toSet(),
       reviewQuestionCount: (map['reviewQuestionCount'] as num?)?.toInt() ?? 1,
+      journey: JourneyGoal.fromMap(map['journey'] as Map<dynamic, dynamic>? ?? const {}),
+      studyLog: (map['studyLog'] as List<dynamic>? ?? const [])
+          .whereType<List<dynamic>>()
+          .where((e) => e.length >= 3)
+          .map(StudyAnswer.fromList)
+          .toList(),
+      returnedAt: (map['returnedAt'] as List<dynamic>? ?? const []).whereType<num>().map((e) => e.toInt()).toList(),
+      studyChosenAt: (map['studyChosenAt'] as List<dynamic>? ?? const []).whereType<num>().map((e) => e.toInt()).toList(),
+      questionPacks: (map['questionPacks'] as List<dynamic>? ?? const []).map((e) => QuestionPackSummary.fromMap(e as Map<dynamic, dynamic>)).toList(),
+      packBooks: (map['packBooks'] as List<dynamic>? ?? const []).map((e) => QuestionBook.fromMap(e as Map<dynamic, dynamic>)).toList(),
+      packQuestions: (map['packQuestions'] as List<dynamic>? ?? const []).map((e) => ReviewQuestion.fromMap(e as Map<dynamic, dynamic>)).toList(),
     );
   }
 
   final bool introAccepted;
   final bool checkpointEnabled;
   final bool reviewCaptchaEnabled;
+  final ReviewFrequency reviewFrequency;
   final String versionName;
   final ActiveSessionSummary? activeSession;
   final PermissionSummary permissionSummary;
@@ -87,10 +113,32 @@ class AppSnapshot {
   final List<ActivityCategory> activityCategories;
   final PrivacyConfiguration privacyConfiguration;
   final List<TargetApp> targetApps;
+
+  /// よく開いているアプリの提案（D-057）。直近7日の回数と分。
+  final List<SuggestedApp> suggestedApps;
   final List<ReviewQuestion> reviewQuestions;
   final List<QuestionBook> questionBooks;
   final Set<String> selectedQuestionBookIds;
   final int reviewQuestionCount;
+  final JourneyGoal journey;
+  final List<StudyAnswer> studyLog;
+
+  /// 時間切れで［達成した］［脱線した］を選んだ時刻（ms）。記録を始めた 2026-11-15 以降の分だけ。
+  final List<int> returnedAt;
+
+  /// 開く前の1問のあと［勉強を続ける］を選んだ時刻（D-053、2026-11-20 から記録）。
+  final List<int> studyChosenAt;
+
+  /// 取り込んだ問題集（JSON v2）の一覧。本体の JSON は [NanishiniBridge.getQuestionPackJson] で読む。
+  final List<QuestionPackSummary> questionPacks;
+
+  /// 取り込んだ問題集を冊子・問題の形にしたもの（旅の道、D-048）。旧形式の管理画面には出さない。
+  final List<QuestionBook> packBooks;
+  final List<ReviewQuestion> packQuestions;
+
+  /// 旅の道・出題・使用する冊子の選択で使う、旧形式と取り込んだ問題集を合わせた一覧。
+  List<QuestionBook> get journeyBooks => [...questionBooks, ...packBooks];
+  List<ReviewQuestion> get journeyQuestions => [...reviewQuestions, ...packQuestions];
 
   String categoryNameById(String id) {
     return purposeCategories
@@ -101,10 +149,68 @@ class AppSnapshot {
   }
 }
 
+/// 開く前の1問の頻度（D-021）。Kotlin の ReviewFrequency と同じ名前で受け渡す。
+enum ReviewFrequency {
+  every('EVERY', '毎回'),
+  every30Min('EVERY_30_MIN', '30分に1回まで'),
+  never('NEVER', '出さない');
+
+  const ReviewFrequency(this.wire, this.label);
+  final String wire, label;
+  static ReviewFrequency parse(String? v) =>
+      values.where((f) => f.wire == v).firstOrNull ?? ReviewFrequency.every30Min;
+}
+
+/// めざす検定と試験日（任意）。UI設計 v0.2 §2。
+class JourneyGoal {
+  const JourneyGoal({this.examName = '', this.examDate = '', this.startedOn = '', this.goalKind = ''});
+  factory JourneyGoal.fromMap(Map<dynamic, dynamic> map) => JourneyGoal(
+    examName: map['examName'] as String? ?? '',
+    examDate: map['examDate'] as String? ?? '',
+    startedOn: map['startedOn'] as String? ?? '',
+    goalKind: map['goalKind'] as String? ?? '',
+  );
+
+  /// 伸ばしたいこと（D-058）：exam・school・language・brain。未選択は空。
+  final String goalKind;
+
+  /// 試験を決めた日（yyyy-MM-dd、Kotlin が保存する）。ホームの道のふもと（D-052）。
+  final String startedOn;
+  DateTime? get startDay => DateTime.tryParse(startedOn);
+  final String examName;
+
+  /// yyyy-MM-dd。未入力は空文字。
+  final String examDate;
+  bool get hasExam => examName.trim().isNotEmpty;
+  DateTime? get examDay => DateTime.tryParse(examDate);
+}
+
+/// 1回の回答（問題ID・正誤・時刻だけ。画面の文章は含めない）。
+class StudyAnswer {
+  const StudyAnswer(this.answeredAt, this.questionId, this.correct);
+  factory StudyAnswer.fromList(List<dynamic> v) => StudyAnswer(
+    (v[0] as num).toInt(),
+    v[1].toString(),
+    v[2] == true,
+  );
+  final int answeredAt;
+  final String questionId;
+  final bool correct;
+}
+
 class ActiveSessionSummary {
-  const ActiveSessionSummary(this.applicationLabel,this.purposeText,this.remainingMillis);
-  factory ActiveSessionSummary.fromMap(Map<dynamic,dynamic> map)=>ActiveSessionSummary(map['applicationLabel'] as String? ?? '',map['purposeText'] as String? ?? '',(map['remainingMillis'] as num?)?.toInt()??0);
-  final String applicationLabel,purposeText;final int remainingMillis;
+  const ActiveSessionSummary(this.applicationLabel, this.purposeText, this.remainingMillis, [this.returnPoint = '']);
+  factory ActiveSessionSummary.fromMap(Map<dynamic, dynamic> map) => ActiveSessionSummary(
+    map['applicationLabel'] as String? ?? '',
+    map['purposeText'] as String? ?? '',
+    (map['remainingMillis'] as num?)?.toInt() ?? 0,
+    map['returnPoint'] as String? ?? '',
+  );
+  final String applicationLabel, purposeText;
+  final int remainingMillis;
+
+  /// 開く時に本人が置いたチェックポイント（戻る場所）。検定とは限らない。
+  final String returnPoint;
 }
 
 class TargetApp {
@@ -126,6 +232,51 @@ class TargetApp {
   final String label;
   final bool enabled;
   final Uint8List? iconBytes;
+}
+
+class SuggestedApp {
+  const SuggestedApp({required this.packageName, required this.label, required this.opens, required this.minutes, this.iconBytes});
+
+  factory SuggestedApp.fromMap(Map<dynamic, dynamic> map) => SuggestedApp(
+    packageName: map['packageName'] as String? ?? '',
+    label: map['label'] as String? ?? '',
+    opens: (map['opens'] as num?)?.toInt() ?? 0,
+    minutes: (map['minutes'] as num?)?.toInt() ?? 0,
+    iconBytes: map['icon'] as Uint8List?,
+  );
+
+  final String packageName;
+  final String label;
+  final int opens;
+  final int minutes;
+  final Uint8List? iconBytes;
+}
+
+/// はじめの画面の守るアプリの候補（D-058）。minutes は直近7日の分（使用状況を読めない時は null）。
+class StartApp {
+  const StartApp({required this.packageName, required this.label, this.minutes, this.selected = true, this.iconBytes});
+  factory StartApp.fromMap(Map<dynamic, dynamic> map) => StartApp(
+    packageName: map['packageName'] as String? ?? '',
+    label: map['label'] as String? ?? '',
+    minutes: (map['minutes'] as num?)?.toInt(),
+    selected: map['selected'] as bool? ?? true,
+    iconBytes: map['icon'] as Uint8List?,
+  );
+  final String packageName;
+  final String label;
+  final int? minutes;
+  final bool selected;
+  final Uint8List? iconBytes;
+}
+
+class StartApps {
+  const StartApps({required this.usageAccess, required this.apps});
+  factory StartApps.fromMap(Map<dynamic, dynamic> map) => StartApps(
+    usageAccess: map['usageAccess'] as bool? ?? false,
+    apps: (map['apps'] as List<dynamic>? ?? const []).map((e) => StartApp.fromMap(e as Map<dynamic, dynamic>)).toList(),
+  );
+  final bool usageAccess;
+  final List<StartApp> apps;
 }
 
 class PermissionSummary {
@@ -309,17 +460,21 @@ class MonthlyDashboard {
 }
 
 class DailyUsage {
-  const DailyUsage(this.day, this.usageSeconds, this.launchCount, [this.purposeCount = 0]);
+  const DailyUsage(this.day, this.usageSeconds, this.launchCount, [this.purposeCount = 0, this.extensionCount = 0]);
   factory DailyUsage.fromMap(Map<dynamic, dynamic> map) => DailyUsage(
     (map['day'] as num?)?.toInt() ?? 0,
     (map['usageSeconds'] as num?)?.toInt() ?? 0,
     (map['launchCount'] as num?)?.toInt() ?? 0,
     (map['purposeCount'] as num?)?.toInt() ?? 0,
+    (map['extensionCount'] as num?)?.toInt() ?? 0,
   );
   final int day;
   final int usageSeconds;
   final int launchCount;
   final int purposeCount;
+
+  /// その日に始めた利用で延長した回数
+  final int extensionCount;
 }
 
 class AppUsage {
@@ -511,6 +666,7 @@ class ReviewQuestion {
     this.isEnabled = true,
     this.answerCount = 0,
     this.correctCount = 0,
+    this.lastCorrect,
   });
 
   factory ReviewQuestion.fromMap(Map<dynamic, dynamic> map) => ReviewQuestion(
@@ -523,6 +679,7 @@ class ReviewQuestion {
     isEnabled: map['isEnabled'] as bool? ?? true,
     answerCount: (map['answerCount'] as num?)?.toInt() ?? 0,
     correctCount: (map['correctCount'] as num?)?.toInt() ?? 0,
+    lastCorrect: map['lastCorrect'] as bool?,
   );
 
   final String id;
@@ -533,6 +690,14 @@ class ReviewQuestion {
   final int updatedAt;
   final bool isEnabled;
   final int answerCount, correctCount;
+
+  /// 直近の回答が正解か。null は未回答。
+  final bool? lastCorrect;
+
+  /// 取り組んだ＝一度でも答え合わせを見た。理解できた＝直近の回答が正解（§2 の仮の定義）。
+  /// 取り組んだ：答えたことがある。取り込んだ問題集は回数を持たないので直近の結果でも判定する（D-048）。
+  bool get attempted => answerCount > 0 || lastCorrect != null;
+  bool get understood => lastCorrect == true;
   double get accuracy => answerCount == 0 ? 0 : correctCount * 100 / answerCount;
 
   Map<String, Object?> toMap() => {
@@ -545,6 +710,7 @@ class ReviewQuestion {
     'isEnabled': isEnabled,
     'answerCount': answerCount,
     'correctCount': correctCount,
+    'lastCorrect': lastCorrect,
   };
 
   ReviewQuestion copyWith({
@@ -561,6 +727,7 @@ class ReviewQuestion {
     isEnabled: isEnabled ?? this.isEnabled,
     answerCount: answerCount,
     correctCount: correctCount,
+    lastCorrect: lastCorrect,
   );
 }
 
@@ -605,6 +772,25 @@ abstract class NanishiniBridge {
   Future<void> setReviewQuestionCount(int count) => throw UnimplementedError();
   Future<void> setCheckpointEnabled(bool enabled) => throw UnimplementedError();
   Future<void> setReviewCaptchaEnabled(bool enabled) => throw UnimplementedError();
+  Future<void> recordReviewAnswer(String id, bool correct) => throw UnimplementedError();
+  Future<void> setJourneyGoal(JourneyGoal goal) => throw UnimplementedError();
+  Future<StartApps> loadStartApps() async => const StartApps(usageAccess: false, apps: []);
+  Future<void> openUsageAccessSettings() async {}
+  /// 文字を Android の共有画面で他のアプリへ渡す（D-059）。開けなければ false。
+  Future<bool> shareText(String text) async => false;
+  Future<void> setGoalKind(String kind) async {}
+
+  /// 問題集ファイルを選ぶ（TASK-005）。やめた時は null。上限を超えたら PlatformException(too_large)。
+  Future<PickedPackFile?> pickQuestionPackFile(int maxBytes) => throw UnimplementedError();
+
+  /// 検査済みの問題集を保存し、出題対象にする。戻り値は問題集の ID。
+  Future<String> addQuestionPack({required String title, required String exam, required int questionCount, required String json}) => throw UnimplementedError();
+  Future<String> getQuestionPackJson(String id) => throw UnimplementedError();
+  Future<void> deleteQuestionPack(String id) => throw UnimplementedError();
+  Future<Map<String, QuestionStat>> getQuestionPackStats(String id) => throw UnimplementedError();
+  /// 解答の結果を記録する。outcome は correct／partial／incorrect。旅の道にも数える（正解だけが理解できた）。
+  Future<void> recordQuestionPackResults(String packId, Map<String, String> outcomes) => throw UnimplementedError();
+  Future<void> setReviewFrequency(ReviewFrequency frequency) => throw UnimplementedError();
   Future<MonthlyDashboard> loadMonthlyDashboard(int year, int month);
   Future<TodayDashboard> loadTodayDashboard() async {
     final now = DateTime.now();
@@ -743,6 +929,39 @@ class MethodChannelNanishiniBridge extends NanishiniBridge {
   @override Future<void> setReviewQuestionCount(int count) => _channel.invokeMethod<void>('setReviewQuestionCount', {'count': count});
   @override Future<void> setCheckpointEnabled(bool enabled) => _channel.invokeMethod<void>('setCheckpointEnabled', {'enabled': enabled});
   @override Future<void> setReviewCaptchaEnabled(bool enabled) => _channel.invokeMethod<void>('setReviewCaptchaEnabled', {'enabled': enabled});
+  @override Future<void> recordReviewAnswer(String id, bool correct) => _channel.invokeMethod<void>('recordReviewAnswer', {'id': id, 'correct': correct});
+  @override Future<void> setReviewFrequency(ReviewFrequency frequency) => _channel.invokeMethod<void>('setReviewFrequency', {'frequency': frequency.wire});
+  @override
+  Future<StartApps> loadStartApps() async =>
+      StartApps.fromMap(await _channel.invokeMethod<Map<dynamic, dynamic>>('loadStartApps') ?? const {});
+  @override Future<void> openUsageAccessSettings() => _channel.invokeMethod<void>('openUsageAccessSettings');
+  @override Future<bool> shareText(String text) async => await _channel.invokeMethod<bool>('shareText', {'text': text}) ?? false;
+  @override Future<void> setGoalKind(String kind) => _channel.invokeMethod<void>('setGoalKind', {'kind': kind});
+  @override Future<void> setJourneyGoal(JourneyGoal goal) => _channel.invokeMethod<void>('setJourneyGoal', {'examName': goal.examName, 'examDate': goal.examDate});
+  @override Future<PickedPackFile?> pickQuestionPackFile(int maxBytes) async {
+    final m = await _channel.invokeMapMethod<String, dynamic>('pickQuestionPackFile', {'maxBytes': maxBytes});
+    if (m == null) return null;
+    return PickedPackFile(name: m['name'] as String?, bytes: m['bytes'] as Uint8List);
+  }
+  @override
+  Future<String> addQuestionPack({required String title, required String exam, required int questionCount, required String json}) async {
+    final id = await _channel.invokeMethod<String>('addQuestionPack', {'title': title, 'exam': exam, 'questionCount': questionCount, 'json': json});
+    if (id == null || id.isEmpty) throw PlatformException(code: 'pack_save_failed', message: '問題集を保存できませんでした');
+    return id;
+  }
+  @override
+  Future<String> getQuestionPackJson(String id) async {
+    final json = await _channel.invokeMethod<String>('getQuestionPackJson', {'id': id});
+    if (json == null) throw PlatformException(code: 'pack_not_found', message: '問題集が見つかりません');
+    return json;
+  }
+  @override Future<void> deleteQuestionPack(String id) => _channel.invokeMethod<void>('deleteQuestionPack', {'id': id});
+  @override
+  Future<Map<String, QuestionStat>> getQuestionPackStats(String id) async {
+    final raw = await _channel.invokeMapMethod<String, dynamic>('getQuestionPackStats', {'id': id}) ?? const {};
+    return raw.map((k, v) => MapEntry(k, QuestionStat(((v as Map)['answerCount'] as num?)?.toInt() ?? 0, (v['correctCount'] as num?)?.toInt() ?? 0)));
+  }
+  @override Future<void> recordQuestionPackResults(String packId, Map<String, String> outcomes) => _channel.invokeMethod<void>('recordQuestionPackResults', {'packId': packId, 'outcomes': outcomes});
 
   @override
   Future<MonthlyDashboard> loadMonthlyDashboard(int year, int month) async {
@@ -810,4 +1029,42 @@ extension on ActivityCategory {
 
 extension<T> on Iterable<T> {
   T? get firstOrNull => isEmpty ? null : first;
+}
+
+class PickedPackFile {
+  const PickedPackFile({required this.name, required this.bytes});
+  final String? name;
+  final Uint8List bytes;
+}
+
+/// Kotlin の PackJourney と同じ問題の ID（区切りは U+001F）。冊子の ID は問題集の ID のまま。
+const _packSep = '\u001F';
+String packQuestionId(String packId, String questionId) => 'pack$_packSep$packId$_packSep$questionId';
+bool isPackId(String id) => id.startsWith('pack$_packSep');
+(String, String)? parsePackQuestionId(String id) {
+  if (!isPackId(id)) return null;
+  final parts = id.split(_packSep);
+  return parts.length == 3 ? (parts[1], parts[2]) : null;
+}
+
+/// 取り込んだ問題集（JSON v2）の一覧用の情報。
+class QuestionPackSummary {
+  const QuestionPackSummary({required this.id, required this.title, required this.exam, required this.questionCount, required this.createdAt, this.answerCount = 0, this.correctCount = 0});
+  factory QuestionPackSummary.fromMap(Map<dynamic, dynamic> map) => QuestionPackSummary(
+        id: map['id'] as String? ?? '',
+        title: map['title'] as String? ?? '',
+        exam: map['exam'] as String? ?? '',
+        questionCount: (map['questionCount'] as num?)?.toInt() ?? 0,
+        createdAt: (map['createdAt'] as num?)?.toInt() ?? 0,
+        answerCount: (map['answerCount'] as num?)?.toInt() ?? 0,
+        correctCount: (map['correctCount'] as num?)?.toInt() ?? 0,
+      );
+  final String id, title, exam;
+  final int questionCount, createdAt, answerCount, correctCount;
+}
+
+/// 問題ごとの解答の記録。
+class QuestionStat {
+  const QuestionStat(this.answerCount, this.correctCount);
+  final int answerCount, correctCount;
 }

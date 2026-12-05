@@ -1,12 +1,21 @@
 import 'package:flutter/material.dart';
 import 'bridge.dart';
+import 'question_pack/gate_app.dart';
 import 'screens/app_shell.dart';
-import 'screens/intro_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'theme/app_theme.dart';
+import 'widgets/journey_art.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const NanishiniApp());
+}
+
+/// 開く前の1問（オーバーレイ）用のエントリーポイント。Kotlin の FlutterQuestionGate が起動する（D-Q17）。
+@pragma('vm:entry-point')
+void questionGateMain() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const QuestionGateApp());
 }
 
 class NanishiniApp extends StatefulWidget {
@@ -54,6 +63,11 @@ class _NanishiniAppState extends State<NanishiniApp>
       debugShowCheckedModeBanner: false,
       title: 'チェックポイント',
       theme: buildAppTheme(),
+      darkTheme: buildAppTheme(brightness: Brightness.dark),
+      themeMode: ThemeMode.system,
+      locale: appLocale,
+      supportedLocales: const [appLocale],
+      localizationsDelegates: appLocalizationsDelegates,
       home: FutureBuilder<AppSnapshot>(
         future: future,
         builder: (context, value) {
@@ -66,7 +80,11 @@ class _NanishiniAppState extends State<NanishiniApp>
           if (!value.hasData) return const _LoadingScreen();
           final snapshot = value.data!;
           if (!snapshot.introAccepted) {
-            return IntroScreen(bridge: widget.bridge, permissions: snapshot.permissionSummary, onAccepted: _refresh);
+            return OnboardingScreen(
+              bridge: widget.bridge,
+              permissions: snapshot.permissionSummary,
+              onDone: _refresh,
+            );
           }
           return AppShell(
             bridge: widget.bridge,
@@ -82,10 +100,10 @@ class _NanishiniAppState extends State<NanishiniApp>
 class _LoadingScreen extends StatelessWidget {
   const _LoadingScreen();
   @override
-  Widget build(BuildContext context) => const Scaffold(body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-    Icon(Icons.check_circle_outline_rounded, size: 48, color: checkpointGreen), SizedBox(height: 14),
-    Text('Checkpoint', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)), SizedBox(height: 18),
-    SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
+  Widget build(BuildContext context) => Scaffold(body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+    const PeakMark(width: 72), const SizedBox(height: 14),
+    Text('チェックポイント', style: headline(24, color: JourneyColors.of(context).ink)), const SizedBox(height: 18),
+    const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
   ])));
 }
 

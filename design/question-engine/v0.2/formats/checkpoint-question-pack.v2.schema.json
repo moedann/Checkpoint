@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "checkpoint-question-pack.v2.schema.json",
+  "title": "Checkpoint Question Pack v2",
+  "description": "外部AIで作成し、取り込むだけで問題が完成する問題集形式。正解はIDで参照せず、データの形で表す。参照の整合（passageId・choiceSetId）、正解の数、questionCount等の意味の検査はスキーマ外で tools/validate_cpq.py が行う。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "title", "exam", "questionCount", "questions"],
+  "properties": {
+    "format": { "const": "checkpoint-question-pack" },
+    "version": { "const": 2 },
+    "title": { "$ref": "#/$defs/text" },
+    "exam": { "$ref": "#/$defs/text", "description": "試験名や科目。自由記述。例：簿記3級" },
+    "questionCount": { "type": "integer", "minimum": 1, "description": "questions の件数。省略・途中切れの検出に使う" },
+    "passages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "text"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "text": { "$ref": "#/$defs/text" }
+        }
+      }
+    },
+    "choiceSets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "choices"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "choices": { "$ref": "#/$defs/uniqueTexts" }
+        }
+      }
+    },
+    "questions": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/question" }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_\\-\\u3040-\\u30FF\\u4E00-\\u9FFF]{1,40}$" },
+    "uniqueTexts": {
+      "type": "array",
+      "minItems": 2,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/text" }
+    },
+    "answersList": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/text" },
+      "description": "正解として認める文字列。表記ゆれを全部書く"
+    },
+    "option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "correct"],
+      "properties": {
+        "text": { "$ref": "#/$defs/text" },
+        "correct": { "type": "boolean" }
+      }
+    },
+    "textBlank": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["answers"],
+      "properties": {
+        "label": { "$ref": "#/$defs/text" },
+        "answers": { "$ref": "#/$defs/answersList" }
+      }
+    },
+    "numberBlank": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["number"],
+      "properties": {
+        "label": { "$ref": "#/$defs/text" },
+        "number": { "type": "number" },
+        "tolerance": { "type": "number", "minimum": 0, "default": 0 },
+        "unit": { "$ref": "#/$defs/text" }
+      }
+    },
+    "selectCell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["answer"],
+      "properties": {
+        "answer": { "$ref": "#/$defs/text" },
+        "choices": { "$ref": "#/$defs/uniqueTexts" },
+        "choiceSetId": { "$ref": "#/$defs/id" }
+      },
+      "oneOf": [
+        { "required": ["choices"], "not": { "required": ["choiceSetId"] } },
+        { "required": ["choiceSetId"], "not": { "required": ["choices"] } }
+      ]
+    },
+    "tableCell": {
+      "oneOf": [
+        { "$ref": "#/$defs/text", "description": "固定セル（表示のみ）" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["answers"],
+          "properties": { "answers": { "$ref": "#/$defs/answersList" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["number"],
+          "properties": {
+            "number": { "type": "number" },
+            "tolerance": { "type": "number", "minimum": 0 }
+          }
+        },
+        { "$ref": "#/$defs/selectCell" }
+      ]
+    },
+    "common": {
+      "type": "object",
+      "required": ["id", "type", "question", "explanation"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "passageId": { "$ref": "#/$defs/id" },
+        "question": { "$ref": "#/$defs/text" },
+        "explanation": { "$ref": "#/$defs/text" }
+      }
+    },
+    "question": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["single", "multiple", "input", "table", "order", "group", "fill"] }
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/common",
+          "properties": {
+            "type": { "const": "single" },
+            "id": true, "passageId": true, "question": true, "explanation": true,
+            "options": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/option" } }
+          },
+          "required": ["options"],
+          "additionalProperties": false
+        },
+        {
+          "$ref": "#/$defs/common",
+          "properties": {
+            "type": { "const": "multiple" },
+            "id": true, "passageId": true, "question": true, "explanation": true,
+            "options": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/option" } }
+          },
+          "required": ["options"],
+          "additionalProperties": false
+        },
+        {
+          "$ref": "#/$defs/common",
+          "properties": {
+            "type": { "const": "input" },
+            "id": true, "passageId": true, "question": true, "explanation": true,
+            "blanks": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "oneOf": [ { "$ref": "#/$defs/textBlank" }, { "$ref": "#/$defs/numberBlank" } ] }
+            }
+          },
+          "required": ["blanks"],
+          "additionalProperties": false
+        },
+        {
+          "$ref": "#/$defs/common",
+          "properties": {
+            "type": { "const": "table" },
+            "id": true, "passageId": true, "question": true, "explanation": true,
+            "columns": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/text" } },
+            "rows": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/tableCell" } }
+            }
+          },
+          "required": ["columns", "rows"],
+          "additionalProperties": false
+        },
+        {
+          "$ref": "#/$defs/common",
+          "properties": {
+            "type": { "const": "order" },
+            "id": true, "passageId": true, "question": true, "explanation": true,
+            "items": { "$ref": "#/$defs/uniqueTexts", "description": "正しい順に並べて書く" }
+          },
+          "required": ["items"],
+          "additionalProperties": false
+        },
+        {
+          "$ref": "#/$defs/common",
+          "properties": {
+            "type": { "const": "group" },
+            "id": true, "passageId": true, "question": true, "explanation": true,
+            "groups": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "items"],
+                "properties": {
+                  "name": { "$ref": "#/$defs/text" },
+                  "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/text" } }
+                }
+              }
+            }
+          },
+          "required": ["groups"],
+          "additionalProperties": false
+        },
+        {
+          "$ref": "#/$defs/common",
+          "properties": {
+            "type": { "const": "fill" },
+            "id": true, "passageId": true, "question": true, "explanation": true,
+            "text": { "$ref": "#/$defs/text", "description": "空欄を [[正解の語]] で書いた本文" },
+            "extraWords": { "type": "array", "items": { "$ref": "#/$defs/text" }, "description": "語群に混ぜる誤りの語" }
+          },
+          "required": ["text"],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

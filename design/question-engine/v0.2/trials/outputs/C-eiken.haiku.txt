@@ -1,0 +1,83 @@
+{
+  "format": "checkpoint-question-pack",
+  "version": 2,
+  "title": "英検3級 練習問題 長文読解と語彙",
+  "exam": "英検3級",
+  "questionCount": 6,
+  "passages": [
+    {
+      "id": "P1",
+      "text": "Yuki joined the school soccer club in April. The team practices every Tuesday and Thursday after school. Last month, she scored the winning goal in a match against another school. Her coach said that her hard work had finally paid off."
+    },
+    {
+      "id": "P2",
+      "text": "Mr. Sato's store sells bread and cakes. It opens at nine in the morning and closes at seven in the evening. It is closed on Sundays."
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "type": "single",
+      "question": "次の文の( )に入る最も適切な語を選びなさい。 Ken was so ( ) that he slept for ten hours after the long trip.",
+      "explanation": "so ～ that 構文で、長旅の後に十時間眠るほど疲れていたと分かるため、tired（疲れた）が入る。hungry（空腹な）、careful（注意深い）、famous（有名な）は文意に合わない。",
+      "options": [
+        { "text": "tired", "correct": true },
+        { "text": "hungry", "correct": false },
+        { "text": "careful", "correct": false },
+        { "text": "famous", "correct": false }
+      ]
+    },
+    {
+      "id": "q2",
+      "type": "fill",
+      "question": "空欄に入る語を語群から選びなさい。",
+      "explanation": "列車はホームから出発するので leave が入り、駅へ急ぐよう促すので hurry が入る。arrive（到着する）と wait（待つ）は文に合わない。",
+      "text": "The next train to Osaka will [[leave]] from platform three at ten fifteen, so please [[hurry]] to the station.",
+      "extraWords": ["arrive", "wait"]
+    },
+    {
+      "id": "q3",
+      "type": "order",
+      "question": "料理の手順として、正しい順番に並べなさい。",
+      "explanation": "野菜は洗ってから切り、鍋で煮たあとに器へ入れるので、洗う → 切る → 煮る → 器に入れる の順になる。",
+      "items": ["野菜を洗う", "野菜を切る", "鍋で煮る", "スープを器に入れる"]
+    },
+    {
+      "id": "q4",
+      "type": "single",
+      "passageId": "P1",
+      "question": "When does the soccer team practice?",
+      "explanation": "本文に The team practices every Tuesday and Thursday after school とあるため。",
+      "options": [
+        { "text": "On Tuesdays and Thursdays after school.", "correct": true },
+        { "text": "On Mondays and Wednesdays after school.", "correct": false },
+        { "text": "Every morning before school.", "correct": false }
+      ]
+    },
+    {
+      "id": "q5",
+      "type": "single",
+      "passageId": "P1",
+      "question": "What did Yuki do last month?",
+      "explanation": "本文に Last month, she scored the winning goal in a match とあるため。サッカー部に入ったのは4月なので、先月の出来事ではない。",
+      "options": [
+        { "text": "She joined the soccer club.", "correct": false },
+        { "text": "She scored the winning goal in a match.", "correct": true },
+        { "text": "She became the coach of the team.", "correct": false }
+      ]
+    },
+    {
+      "id": "q6",
+      "type": "single",
+      "passageId": "P2",
+      "question": "How many hours is the store open on a day when it is open?",
+      "explanation": "本文に It opens at nine in the morning and closes at seven in the evening とあるため。午前9時から午後7時までなので、19 − 9 = 10 となり、10時間。",
+      "options": [
+        { "text": "Eight hours.", "correct": false },
+        { "text": "Nine hours.", "correct": false },
+        { "text": "Ten hours.", "correct": true },
+        { "text": "Twelve hours.", "correct": false }
+      ]
+    }
+  ]
+}

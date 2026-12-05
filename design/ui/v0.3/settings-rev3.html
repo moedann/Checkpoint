@@ -1,0 +1,215 @@
+<title>設定 rev3</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+/* 配置：左にユーザーの用事（フロー）と、それがどこで何回の操作で済むか。右に端末3台（ふだん／動いていない時／候補の編集） */
+:root{
+  --paper:#F4ECDC;--card:#FBF6EA;--sand:#E9DCC3;--ink:#1F2A2C;--muted:#62584A;--verm:#B23A12;--onverm:#FFF8EC;
+  --teal:#2B5B60;--moss:#4A6A3A;--line:#8F7F62;--hair:#CDBFA2;--warn:#B23A12;--ok:#4A6A3A;
+  --display:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;
+  --body:"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#131C1C;--card:#1C2827;--sand:#243231;--ink:#EFE6D4;--muted:#B5A994;--verm:#F2936B;--onverm:#131C1C;
+  --teal:#7FB3B0;--moss:#8FB27C;--line:#8C8270;--hair:#34433F;--warn:#F2936B;--ok:#8FB27C;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#131C1C;--card:#1C2827;--sand:#243231;--ink:#EFE6D4;--muted:#B5A994;--verm:#F2936B;--onverm:#131C1C;
+  --teal:#7FB3B0;--moss:#8FB27C;--line:#8C8270;--hair:#34433F;--warn:#F2936B;--ok:#8FB27C;color-scheme:dark}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);line-height:1.7}
+.wrap{max-width:1200px;margin:0 auto;padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:var(--display);font-weight:900;font-size:clamp(26px,4vw,36px);line-height:1.25;margin:0 0 8px;text-wrap:balance}
+.lead{color:var(--muted);max-width:64ch;margin:0 0 28px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:32px}
+@media (min-width:1000px){.layout{grid-template-columns:340px minmax(0,1fr)}}
+.notes{display:flex;flex-direction:column;gap:20px;min-width:0}
+.notes section{border-top:1px solid var(--hair);padding-top:12px}
+.tag{display:block;font-size:11px;letter-spacing:.08em;color:var(--verm);font-weight:700;margin-bottom:6px}
+.notes p{font-size:14px;margin:0}
+.flows{overflow-x:auto}
+.flows table{border-collapse:collapse;font-size:13px;width:100%;min-width:300px}
+.flows th,.flows td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--hair);vertical-align:top}
+.flows th{font-size:11px;color:var(--muted);font-weight:500}
+.flows td:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.phones{display:flex;flex-wrap:wrap;gap:26px;justify-content:center;align-items:flex-start}
+.phone{width:330px;max-width:100%;background:var(--paper);border:1px solid var(--hair);border-radius:30px;overflow:hidden;box-shadow:0 18px 40px -24px rgba(40,30,10,.45)}
+.cap{text-align:center;font-size:12px;color:var(--muted);margin-top:8px}
+.bar{display:flex;justify-content:space-between;font-size:11px;padding:10px 20px 0;color:var(--muted)}
+.scr{padding:6px 16px 22px;display:flex;flex-direction:column;gap:14px}
+.ttl{font-family:var(--display);font-weight:700;font-size:22px;margin:4px 2px 0}
+/* 状態 */
+.state{border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.state.on{background:var(--card)}
+.state.off{background:color-mix(in srgb,var(--warn) 12%,var(--card));outline:1px solid color-mix(in srgb,var(--warn) 40%,transparent)}
+.state .row{display:flex;align-items:center;gap:12px}
+.dot{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:20px;flex:none}
+.on .dot{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.off .dot{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.state b{font-family:var(--display);font-size:18px;display:block;line-height:1.3}
+.state small{color:var(--muted);font-size:12px}
+.btns{display:flex;gap:8px}
+.b{flex:1;text-align:center;border-radius:14px;padding:10px;font-weight:700;font-size:14px;font-family:var(--display)}
+.b.fill{background:var(--verm);color:var(--onverm)}
+.b.tone{background:var(--sand);color:var(--ink)}
+.steps{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.steps div{display:flex;justify-content:space-between;align-items:center;background:var(--card);border-radius:12px;padding:8px 12px}
+.steps em{font-style:normal;color:var(--warn);font-weight:700}
+.steps .done{color:var(--ok)}
+/* グループ */
+.g{font-size:12px;color:var(--muted);margin:2px 4px -6px;display:flex;justify-content:space-between}
+.card{background:var(--card);border-radius:18px;overflow:hidden}
+.app{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--hair)}
+.app:first-child{border-top:0}
+.ic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:14px;flex:none}
+.app .t{flex:1;min-width:0}
+.app .t b{font-weight:500;font-size:14px;display:block}
+.app .t span{font-size:11.5px;color:var(--muted)}
+.sw{width:40px;height:24px;border-radius:12px;background:var(--hair);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.sw.on{background:var(--verm)}.sw.on::after{left:19px}
+.more{padding:10px 14px;border-top:1px solid var(--hair);font-size:13px;color:var(--teal);font-weight:700}
+/* 開いたときの流れ */
+.flow{position:relative;padding:4px 14px 6px}
+.st{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:10px 0;position:relative}
+.st::before{content:"";position:absolute;left:13px;top:36px;bottom:-10px;border-left:2px dotted var(--hair)}
+.st:last-child::before{display:none}
+.num{width:28px;height:28px;border-radius:50%;background:var(--sand);display:grid;place-items:center;font-size:12px;font-weight:700;font-family:var(--display)}
+.st h4{margin:2px 0 6px;font-size:14px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.st h4 a{font-size:12px;color:var(--teal);text-decoration:none;font-weight:700}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:12px}
+.seg span{flex:1;text-align:center;padding:6px 2px;border-left:1px solid var(--line)}
+.seg span:first-child{border-left:0}
+.seg .sel{background:var(--sand);font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--hair);border-radius:99px;padding:3px 10px;font-size:12px;background:var(--paper)}
+.chip.add{border-style:dashed;color:var(--teal);font-weight:700}
+.chip i{font-style:normal;color:var(--muted);margin-left:4px}
+.list{display:flex;flex-direction:column}
+.li{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-top:1px solid var(--hair);font-size:14px}
+.li:first-child{border-top:0}
+.li span{color:var(--muted);font-size:12px}
+.li .w{color:var(--warn);font-weight:700}
+.foot{font-size:11px;color:var(--muted);text-align:center}
+/* 候補の編集 */
+.edit{display:flex;flex-direction:column;gap:10px}
+.erow{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:10px 12px;font-size:14px}
+.erow .grip{color:var(--hair);font-size:16px;letter-spacing:-2px}
+.erow b{flex:1;font-weight:500}
+.erow span{font-size:11px;color:var(--muted)}
+.erow .x{color:var(--muted)}
+.input{border:1.5px solid var(--teal);border-radius:14px;padding:10px 12px;font-size:14px;color:var(--muted);background:var(--card)}
+.hint{font-size:11.5px;color:var(--muted);padding:0 4px}
+</style>
+
+<div class="wrap">
+  <h1>設定：用事から作り直す</h1>
+  <p class="lead">設定を開く人の用事は6つしかありません。用事ごとに置き場所を決め、上から「困っている時」「よく変えるもの」「たまに使うもの」の順に並べました。開いた時に出る画面の順番（1問→目的→時間切れ）を、そのまま設定の並びにしています。</p>
+
+  <div class="layout">
+    <div class="notes">
+      <section><span class="tag">設定を開く人の用事</span>
+        <div class="flows"><table>
+          <thead><tr><th>用事</th><th>どこで</th><th>操作</th></tr></thead>
+          <tbody>
+            <tr><td>動かない。直したい</td><td>一番上の赤いカードの手順を上から押す</td><td>1回／手順</td></tr>
+            <tr><td>しばらく止めたい</td><td>一番上のカード［一時停止］</td><td>2回</td></tr>
+            <tr><td>アプリを足す・外す</td><td>守るアプリの切り替え</td><td>1回</td></tr>
+            <tr><td>1問がうるさい／もっと出したい</td><td>開いたときの流れ ①</td><td>1回</td></tr>
+            <tr><td>目的・戻る場所の候補を変えたい</td><td>開いたときの流れ ②③ の［編集］</td><td>2回〜</td></tr>
+            <tr><td>試験日を変えたい</td><td>試験の行（ホームの検定名と同じ画面）</td><td>2回</td></tr>
+            <tr><td>データを消したい</td><td>一番下</td><td>3回</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+      <section><span class="tag">前の設定からの変更</span>
+        <p>「直す」カードと状態カードを1枚にまとめ、動いていない時は直す手順そのものを並べます（設定の別画面へ行かせない）。「開く前」を、実際に出てくる順番の3段の流れにし、候補をその場でチップとして見せます。「許可と動作」は直す手順に吸収し、ふだんは出しません。試験を設定にも置きます（探す人が多い場所）。</p>
+      </section>
+      <section><span class="tag">言葉</span>
+        <p>機能の名前ではなく、画面に出てくる言葉で呼びます。「戻る場所（チェックポイント）の候補」→「時間が来たら」、「1問を出す」→「1問」。説明文は置きません。</p>
+      </section>
+    </div>
+
+    <div class="phones">
+      <div>
+        <div class="phone" aria-label="ふだんの設定">
+          <div class="bar"><span>9:31</span><span>100%</span></div>
+          <div class="scr">
+            <div class="ttl">設定</div>
+            <div class="state on">
+              <div class="row"><div class="dot">✓</div><div><b>守っています</b><small>今日 チェックポイント 3回</small></div></div>
+              <div class="btns"><span class="b tone">一時停止</span></div>
+            </div>
+
+            <div class="g"><span>守るアプリ</span><span>今月の使用</span></div>
+            <div class="card">
+              <div class="app"><div class="ic" style="background:#C4302B">▶</div><div class="t"><b>YouTube</b><span>12時間40分</span></div><div class="sw on"></div></div>
+              <div class="app"><div class="ic" style="background:#111">X</div><div class="t"><b>X</b><span>6時間05分</span></div><div class="sw on"></div></div>
+              <div class="app"><div class="ic" style="background:#C13584">◎</div><div class="t"><b>Instagram</b><span>2時間18分</span></div><div class="sw"></div></div>
+              <div class="more">ほかに 3つ</div>
+            </div>
+
+            <div class="g"><span>開いたときの流れ</span></div>
+            <div class="card flow">
+              <div class="st"><div class="num">1</div><div><h4>1問</h4>
+                <div class="seg"><span class="sel">毎回</span><span>30分に1回</span><span>出さない</span></div></div></div>
+              <div class="st"><div class="num">2</div><div><h4>目的<a href="#">編集</a></h4>
+                <div class="chips"><span class="chip">調べもの</span><span class="chip">連絡</span><span class="chip">息抜き</span><span class="chip add">＋</span></div></div></div>
+              <div class="st"><div class="num">3</div><div><h4>時間が来たら<a href="#">編集</a></h4>
+                <div class="chips"><span class="chip">問題を解く</span><span class="chip">机に向かう</span><span class="chip">散歩</span><span class="chip add">＋</span></div></div></div>
+            </div>
+
+            <div class="card list">
+              <div class="li">試験<span>情報処理検定1級・1月10日</span></div>
+            </div>
+
+            <div class="card list">
+              <div class="li">データを消す<span>›</span></div>
+              <div class="li">このアプリについて<span>版 1.0.0</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="cap">① ふだん</div>
+      </div>
+
+      <div>
+        <div class="phone" aria-label="動いていない時の設定">
+          <div class="bar"><span>9:31</span><span>100%</span></div>
+          <div class="scr">
+            <div class="ttl">設定</div>
+            <div class="state off">
+              <div class="row"><div class="dot">!</div><div><b>許可が必要です</b><small>上から順に押して戻します</small></div></div>
+              <div class="steps">
+                <div><span class="done">✓ 他のアプリの上に表示</span><span class="done">済</span></div>
+                <div><span>ユーザー補助をオン</span><em>開く ›</em></div>
+                <div><span>通知を許可</span><em>開く ›</em></div>
+              </div>
+            </div>
+            <div class="g"><span>守るアプリ</span><span>今月の使用</span></div>
+            <div class="card">
+              <div class="app"><div class="ic" style="background:#C4302B">▶</div><div class="t"><b>YouTube</b><span>12時間40分</span></div><div class="sw on"></div></div>
+              <div class="app"><div class="ic" style="background:#111">X</div><div class="t"><b>X</b><span>6時間05分</span></div><div class="sw on"></div></div>
+            </div>
+            <div class="foot">一時停止中は、カードが「止めています 14:20 まで ［再開する］」になります</div>
+          </div>
+        </div>
+        <div class="cap">② 動いていない時（直す手順がカードの中）</div>
+      </div>
+
+      <div>
+        <div class="phone" aria-label="目的の候補の編集">
+          <div class="bar"><span>9:31</span><span>100%</span></div>
+          <div class="scr">
+            <div class="ttl">目的</div>
+            <div class="hint">開いた時に、この順で出ます</div>
+            <div class="edit">
+              <div class="erow"><span class="grip">⋮⋮</span><b>調べもの</b><span class="x">×</span></div>
+              <div class="erow"><span class="grip">⋮⋮</span><b>連絡</b><span class="x">×</span></div>
+              <div class="erow"><span class="grip">⋮⋮</span><b>息抜き</b><span class="x">×</span></div>
+              <div class="input">新しい目的（例：動画を1本だけ）</div>
+                          </div>
+          </div>
+        </div>
+        <div class="cap">③ 目的の［編集］（並べ替え・削除・追加をその場で）</div>
+      </div>
+    </div>
+  </div>
+</div>

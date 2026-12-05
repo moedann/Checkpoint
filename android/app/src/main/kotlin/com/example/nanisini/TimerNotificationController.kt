@@ -120,10 +120,18 @@ class TimerNotificationController(private val context: Context) {
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setGroup(GROUP_KEY)
             .setExtras(extras)
-        builder
-            .setWhen(System.currentTimeMillis() + remaining)
-            .setUsesChronometer(true)
-            .setChronometerCountDown(true)
+        if (session.isForeground) {
+            builder
+                .setWhen(System.currentTimeMillis() + remaining)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+        } else {
+            // 対象アプリを離れている間は時間が止まる（D-005）。数字を止めて示す。
+            builder
+                .setShowWhen(false)
+                .setUsesChronometer(false)
+                .setContentText("目的：$purpose・残り ${formatRemaining(remaining)}（止まっています）")
+        }
         builder.setRequestPromotedOngoing(Build.VERSION.SDK_INT >= 36 && requestPromotion)
         manager.notify(id, builder.build())
     }
@@ -164,8 +172,10 @@ class TimerNotificationController(private val context: Context) {
 
         fun notificationIdFor(sessionId: String): Int = ID_BASE + (sessionId.hashCode() and 0x3fffffff)
         fun expirationNotificationIdFor(sessionId: String): Int = Int.MIN_VALUE + (sessionId.hashCode() and 0x3fffffff)
+        /** 前面にある間は締め切りまで、止まっている間は決めた時間−使った時間（D-005）。 */
         fun remainingForNotification(session: ActiveSession, nowElapsedRealtime: Long): Long =
-            (session.timerDeadlineElapsedRealtime - nowElapsedRealtime).coerceAtLeast(0L)
+            if (session.isForeground) (session.timerDeadlineElapsedRealtime - nowElapsedRealtime).coerceAtLeast(0L)
+            else (session.timerDurationMillis - session.segmentActualUsageMillis).coerceAtLeast(0L)
 
         fun formatRemaining(remainingMillis: Long): String {
             val totalSeconds = (remainingMillis.coerceAtLeast(0L) + 999L) / 1_000L

@@ -109,6 +109,12 @@ class SessionHistoryCoordinator(
 
     fun hasRecord(packageName: String): Boolean = records.containsKey(packageName)
 
+    /** 続きとして別のアプリへ移した時（C-4）。記録は最初のアプリの行のまま続ける。 */
+    fun moveRecord(fromPackage: String, toPackage: String) {
+        if (fromPackage == toPackage) return
+        records.remove(fromPackage)?.let { records[toPackage] = it }
+    }
+
     private fun finishCurrentSegment(record: Record, actualMillis: Long) {
         val active = record.activeExtension
         if (active == null) {

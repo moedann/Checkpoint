@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import '../bridge.dart';
+import '../theme/app_theme.dart';
 import '../widgets/app_ui.dart';
-import 'management_screens.dart';
-import 'review_questions_screen.dart';
+import '../widgets/journey_ui.dart';
+import 'journey_goal_editor.dart';
 
+/// 設定（UI設計 v0.3 設定 rev3、D-056）。設定を開く人の用事から並びを決める：
+/// 困っている時（状態カード：直す手順・一時停止・再開）→ 守るアプリ → 開いたときの流れ（1問→目的→時間が来たら）
+/// → 試験 → データを消す・このアプリについて。説明文は置かない。
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
@@ -20,6 +24,20 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _busy = false;
+  bool _allApps = false;
+  late Future<MonthlyDashboard> _month = _loadMonth();
+
+  Future<MonthlyDashboard> _loadMonth() {
+    final now = DateTime.now();
+    return widget.bridge.loadMonthlyDashboard(now.year, now.month);
+  }
+
+  @override
+  void didUpdateWidget(covariant SettingsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.snapshot != widget.snapshot) _month = _loadMonth();
+  }
+
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -47,355 +65,616 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.snapshot.permissionSummary;
+    final s = widget.snapshot;
+    final c = JourneyColors.of(context);
+    final p = s.permissionSummary;
+    final steps = [
+      _Step('他のアプリの上に表示', p.overlayEnabled, widget.bridge.openOverlaySettings),
+      _Step(
+        'ユーザー補助をオン',
+        p.accessibilityEnabled,
+        widget.bridge.openAccessibilitySettings,
+      ),
+      _Step(
+        '通知を許可',
+        p.timerNotificationsEnabled,
+        widget.bridge.openNotificationSettings,
+      ),
+    ];
+    final broken = steps.any((e) => !e.done);
+    // 守っているアプリを先に。多い時は3つだけ見せる
+    final apps = [
+      ...s.targetApps.where((a) => a.enabled),
+      ...s.targetApps.where((a) => !a.enabled),
+    ];
+    final shown = _allApps || apps.length <= 4 ? apps : apps.take(3).toList();
+    final exam = s.journey;
     return Scaffold(
       appBar: AppBar(title: const Text('設定')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      body: FutureBuilder<MonthlyDashboard>(
+        future: _month,
+        builder: (context, month) {
+          final m = month.data;
+          final now = DateTime.now();
+          final today = m?.daily.where((d) => d.day == now.day).firstOrNull;
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+            children: [
+              _StatusCard(
+                snapshot: s,
+                steps: broken ? steps : const [],
+                checkpointsToday: today?.purposeCount,
+                busy: _busy,
+                onStep: (step) => _run(step.open),
+                onPause:
+                    () => showPauseSheet(
+                      context,
+                      widget.bridge,
+                      onDone: widget.onRefresh,
+                    ),
+                onResume:
+                    () => _run(() async {
+                      if (!s.checkpointEnabled) {
+                        await widget.bridge.setCheckpointEnabled(true);
+                      }
+                      if (s.pauseSummary.isPaused) {
+                        await widget.bridge.resumeFeature();
+                      }
+                    }),
+              ),
+              const _Group('守るアプリ', right: '今月の使用'),
+              _Card(
+                children: [
+                  if (s.targetApps.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text('対応しているアプリが入っていません'),
+                    ),
+                  for (final app in shown)
+                    _AppRow(
+                      app: app,
+                      usage:
+                          m?.topByUsage
+                              .where((u) => u.packageName == app.packageName)
+                              .firstOrNull,
+                      onChanged:
+                          _busy
+                              ? null
+                              : (on) {
+                                final ids =
+                                    s.targetApps
+                                        .where((a) => a.enabled)
+                                        .map((a) => a.packageName)
+                                        .toSet();
+                                on
+                                    ? ids.add(app.packageName)
+                                    : ids.remove(app.packageName);
+                                _run(
+                                  () => widget.bridge.setEnabledTargetPackages(
+                                    ids,
+                                  ),
+                                );
+                              },
+                    ),
+                  if (shown.length < apps.length)
+                    ListTile(
+                      key: const ValueKey('settings_more_apps'),
+                      title: Text(
+                        'ほかに ${apps.length - shown.length}つ',
+                        style: TextStyle(
+                          color: c.teal,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                      ),
+                      onTap: () => setState(() => _allApps = true),
+                    ),
+                ],
+              ),
+              // よく開いているアプリの提案（D-057）。守るかは本人が決める
+              if (s.suggestedApps.isNotEmpty) ...[
+                const _Group('よく開いているアプリ', right: '直近7日'),
+                _Card(
+                  children: [
+                    for (final app in s.suggestedApps)
+                      ListTile(
+                        key: ValueKey('suggest_${app.packageName}'),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(9),
+                          child: app.iconBytes == null
+                              ? const SizedBox(width: 34, height: 34, child: Icon(Icons.apps_rounded))
+                              : Image.memory(app.iconBytes!, width: 34, height: 34),
+                        ),
+                        title: Text(app.label, style: const TextStyle(fontSize: 15)),
+                        subtitle: Text(
+                          '${app.opens}回・${formatUsage(app.minutes * 60)}',
+                          style: TextStyle(fontSize: 12.5, color: c.muted),
+                        ),
+                        trailing: FilledButton.tonal(
+                          key: ValueKey('suggest_add_${app.packageName}'),
+                          onPressed: _busy
+                              ? null
+                              : () {
+                                  final ids = s.targetApps.where((a) => a.enabled).map((a) => a.packageName).toSet()
+                                    ..add(app.packageName);
+                                  _run(() => widget.bridge.setEnabledTargetPackages(ids));
+                                },
+                          child: const Text('守る'),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 14),
+              _Card(
+                children: [
+                  _Row(
+                    key: const ValueKey('settings_exam'),
+                    title: '目指す試験',
+                    value:
+                        !exam.hasExam
+                            ? 'まだ決めていません'
+                            : [
+                              exam.examName,
+                              if (exam.examDay != null)
+                                '${exam.examDay!.month}月${exam.examDay!.day}日',
+                            ].join('・'),
+                    onTap: () async {
+                      if (await showJourneyGoalEditor(
+                        context,
+                        widget.bridge,
+                        exam,
+                      )) {
+                        await widget.onRefresh();
+                      }
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              _Card(
+                children: [
+                  _Row(
+                    key: const ValueKey('settings_data'),
+                    title: 'データを消す',
+                    onTap:
+                        () => _open(
+                          DataPrivacyScreen(
+                            bridge: widget.bridge,
+                            summary: s.privacyConfiguration.summary,
+                            onChanged: widget.onRefresh,
+                          ),
+                        ),
+                  ),
+                  _Row(
+                    key: const ValueKey('settings_about'),
+                    title: 'このアプリについて',
+                    value: '版 ${s.versionName}',
+                    onTap:
+                        () => _open(
+                          DiagnosticsScreen(bridge: widget.bridge, snapshot: s),
+                        ),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// 一時停止のシート。設定の状態カードとホームの「✓ 動作中」から開く（D-054）。
+Future<void> showPauseSheet(
+  BuildContext context,
+  NanishiniBridge bridge, {
+  Future<void> Function()? onDone,
+}) async {
+  final now = DateTime.now();
+  final untilMidnight = DateTime(
+    now.year,
+    now.month,
+    now.day + 1,
+  ).difference(now).inMinutes.clamp(1, 24 * 60);
+  String at(int minutes) {
+    final t = now.add(Duration(minutes: minutes));
+    return '${t.hour}:${t.minute.toString().padLeft(2, '0')} に戻ります';
+  }
+
+  final picked = await showModalBottomSheet<Future<void> Function()>(
+    context: context,
+    builder:
+        (sheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                  child: Text(
+                    'どのくらい止めますか',
+                    style: Theme.of(sheet).textTheme.titleMedium,
+                  ),
+                ),
+                ListTile(
+                  key: const ValueKey('pause_15'),
+                  title: const Text('15分'),
+                  subtitle: Text(at(15)),
+                  onTap:
+                      () => Navigator.pop(
+                        sheet,
+                        () => bridge.pauseForMinutes(15),
+                      ),
+                ),
+                ListTile(
+                  key: const ValueKey('pause_60'),
+                  title: const Text('1時間'),
+                  subtitle: Text(at(60)),
+                  onTap:
+                      () => Navigator.pop(
+                        sheet,
+                        () => bridge.pauseForMinutes(60),
+                      ),
+                ),
+                ListTile(
+                  key: const ValueKey('pause_today'),
+                  title: const Text('今日はもう止める'),
+                  subtitle: const Text('0:00 に戻ります'),
+                  onTap:
+                      () => Navigator.pop(
+                        sheet,
+                        () => bridge.pauseForMinutes(untilMidnight),
+                      ),
+                ),
+                ListTile(
+                  key: const ValueKey('pause_off'),
+                  title: const Text('ずっと止める'),
+                  subtitle: const Text('自分で再開するまで止めます'),
+                  onTap:
+                      () => Navigator.pop(
+                        sheet,
+                        () => bridge.setCheckpointEnabled(false),
+                      ),
+                ),
+              ],
+            ),
+          ),
+        ),
+  );
+  if (picked == null) return;
+  try {
+    await picked();
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('操作を完了できませんでした')));
+    }
+  }
+  await onDone?.call();
+}
+
+class _Step {
+  const _Step(this.label, this.done, this.open);
+  final String label;
+  final bool done;
+  final Future<void> Function() open;
+}
+
+/// 一番上のカード。動いていない時は直す手順を並べ、止めている時は再開、守っている時は一時停止。
+class _StatusCard extends StatelessWidget {
+  const _StatusCard({
+    required this.snapshot,
+    required this.steps,
+    required this.checkpointsToday,
+    required this.busy,
+    required this.onStep,
+    required this.onPause,
+    required this.onResume,
+  });
+  final AppSnapshot snapshot;
+  final List<_Step> steps;
+  final int? checkpointsToday;
+  final bool busy;
+  final ValueChanged<_Step> onStep;
+  final VoidCallback onPause, onResume;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    final broken = steps.isNotEmpty;
+    final off = !snapshot.checkpointEnabled;
+    final paused = snapshot.pauseSummary.isPaused;
+    final active = !broken && !off && !paused;
+    final n = checkpointsToday;
+    final accent =
+        broken
+            ? c.verm
+            : active
+            ? c.moss
+            : c.line;
+    final title =
+        broken
+            ? '許可が必要です'
+            : off
+            ? '止めています'
+            : paused
+            ? snapshot.pauseSummary.description
+            : '守っています';
+    final sub =
+        broken
+            ? '上から順に押して戻します'
+            : active && n != null
+            ? '今日 チェックポイント $n回'
+            : '';
+    return Container(
+      key: ValueKey(broken ? 'settings_fix' : 'settings_status'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: broken ? Color.lerp(c.card, c.verm, .1) : c.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: broken ? c.verm.withValues(alpha: .4) : c.hair,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _SettingsGroup(
-            title: 'Checkpoint',
+          Row(
             children: [
-              SwitchListTile(
-                secondary: const Icon(Icons.check_circle_outline_rounded),
-                title: const Text('Checkpointを使用'),
-                subtitle: Text(widget.snapshot.checkpointEnabled ? 'アプリを開く前に目的を確認します' : '確認画面を表示しません'),
-                value: widget.snapshot.checkpointEnabled,
-                onChanged: _busy ? null : (v) => _run(() => widget.bridge.setCheckpointEnabled(v)),
+              CircleAvatar(
+                radius: 21,
+                backgroundColor: accent.withValues(alpha: .18),
+                child: Icon(
+                  broken
+                      ? Icons.priority_high_rounded
+                      : active
+                      ? Icons.check_rounded
+                      : Icons.pause_rounded,
+                  color: accent,
+                ),
               ),
-              _SettingsTile(
-                icon: Icons.apps_rounded,
-                title: 'Checkpointを使うアプリ',
-                subtitle: widget.snapshot.targetApps.isEmpty
-                    ? '対応アプリがインストールされていません'
-                    : '${widget.snapshot.targetApps.where((app) => app.enabled).length}個を選択中',
-                onTap: () => _showTargetApps(context),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: headline(18, color: c.ink)),
+                    if (sub.isNotEmpty) Caption(sub),
+                  ],
+                ),
               ),
-              _SettingsTile(
-                icon: Icons.pause_circle_outline_rounded,
-                title: '一時停止',
-                subtitle: widget.snapshot.pauseSummary.description,
-                onTap:
-                    () => _open(
-                      PauseSettingsScreen(
-                        bridge: widget.bridge,
-                        snapshot: widget.snapshot,
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (broken)
+            for (final step in steps)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Material(
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(12),
+                  child: ListTile(
+                    dense: true,
+                    title: Text(
+                      step.done ? '✓ ${step.label}' : step.label,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: step.done ? c.moss : c.ink,
                       ),
                     ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          _SettingsGroup(
-            title: '復習CAPTCHA',
-            children: [
-              SwitchListTile(
-                secondary: const Icon(Icons.quiz_outlined),
-                title: const Text('復習問題を使用'),
-                subtitle: Text(widget.snapshot.reviewCaptchaEnabled ? '目的と時間を決めた後に出題します' : '復習問題をスキップします'),
-                value: widget.snapshot.reviewCaptchaEnabled,
-                onChanged: _busy ? null : (v) => _run(() => widget.bridge.setReviewCaptchaEnabled(v)),
-              ),
-              _SettingsTile(icon:Icons.library_books_outlined,title:'使用する問題冊子',subtitle:widget.snapshot.selectedQuestionBookIds.isEmpty?'選択なし':'${widget.snapshot.selectedQuestionBookIds.length}冊',onTap:()=>_open(ReviewCaptchaSettingsScreen(bridge:widget.bridge))),
-              _SettingsTile(icon:Icons.format_list_numbered_rounded,title:'1回の出題数',subtitle:'${widget.snapshot.reviewQuestionCount}問',onTap:()=>_open(ReviewCaptchaSettingsScreen(bridge:widget.bridge))),
-            ],
-          ),
-          const SizedBox(height: 20),
-          _SettingsGroup(
-            title: '入力',
-            children: [
-              _SettingsTile(
-                icon: Icons.sell_outlined,
-                title: '利用目的管理',
-                onTap:
-                    () => _open(PurposeManagementScreen(bridge: widget.bridge)),
-              ),
-              _SettingsTile(
-                icon: Icons.format_list_bulleted_rounded,
-                title: '行動ジャンル管理',
-                onTap:
-                    () =>
-                        _open(ActivityManagementScreen(bridge: widget.bridge)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          _SettingsGroup(
-            title: '権限と診断',
-            children: [
-              _SettingsTile(
-                icon: Icons.accessibility_new_rounded,
-                title: 'アクセシビリティ',
-                subtitle: p.accessibilityEnabled ? '有効' : '設定が必要',
-                warning: !p.accessibilityEnabled,
-                onTap: () => _run(widget.bridge.openAccessibilitySettings),
-              ),
-              _SettingsTile(
-                icon: Icons.layers_outlined,
-                title: 'オーバーレイ',
-                subtitle: p.overlayEnabled ? '有効' : '設定が必要',
-                warning: !p.overlayEnabled,
-                onTap: () => _run(widget.bridge.openOverlaySettings),
-              ),
-              _SettingsTile(
-                icon: Icons.notifications_none_rounded,
-                title: '通知',
-                subtitle: p.timerNotificationsEnabled ? '有効' : '設定が必要',
-                warning: !p.timerNotificationsEnabled,
-                onTap: () => _run(p.timerNotificationsEnabled ? widget.bridge.openNotificationSettings : widget.bridge.requestNotificationPermission),
-              ),
-              _SettingsTile(
-                icon: Icons.health_and_safety_outlined,
-                title: '動作診断',
-                onTap:
-                    () => _open(
-                      DiagnosticsScreen(
-                        bridge: widget.bridge,
-                        snapshot: widget.snapshot,
-                      ),
-                    ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          _SettingsGroup(
-            title: 'データ',
-            children: [
-              _SettingsTile(
-                icon: Icons.shield_outlined,
-                title: 'プライバシー',
-                onTap:
-                    () => _open(
-                      PrivacyScreen(
-                        summary: widget.snapshot.privacyConfiguration.summary,
-                      ),
-                    ),
-              ),
-              _SettingsTile(
-                icon: Icons.delete_sweep_outlined,
-                title: '利用履歴を削除',
-                onTap:
-                    () => _confirm(
-                      '利用履歴をすべて削除しますか？',
-                      widget.bridge.deleteUsageHistory,
-                    ),
-              ),
-              _SettingsTile(
-                icon: Icons.delete_forever_outlined,
-                title: '全データを削除',
-                danger: true,
-                onTap:
-                    () => _confirm(
-                      '設定を含む全データを削除しますか？',
-                      widget.bridge.deleteAllData,
-                    ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 28),
-          Center(child: Text('Checkpoint\nv${widget.snapshot.versionName}',textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall)),
+                    trailing:
+                        step.done
+                            ? Text('済', style: TextStyle(color: c.moss))
+                            : Text(
+                              '開く ›',
+                              style: TextStyle(
+                                color: c.verm,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                    onTap: step.done || busy ? null : () => onStep(step),
+                  ),
+                ),
+              )
+          else if (active)
+            FilledButton.tonal(
+              key: const ValueKey('settings_pause'),
+              onPressed: busy ? null : onPause,
+              child: const Text('一時停止'),
+            )
+          else
+            FilledButton(
+              key: const ValueKey('settings_resume'),
+              onPressed: busy ? null : onResume,
+              child: const Text('再開する'),
+            ),
         ],
       ),
     );
   }
+}
 
-  Future<void> _confirm(String title, Future<void> Function() action) async {
+class _Group extends StatelessWidget {
+  const _Group(this.title, {this.right});
+  final String title;
+  final String? right;
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 18, 6, 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(title, style: TextStyle(color: c.muted, fontSize: 13)),
+          ),
+          if (right != null)
+            Text(right!, style: TextStyle(color: c.muted, fontSize: 12)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.children});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    return Material(
+      color: c.card,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            children[i],
+            if (i < children.length - 1)
+              Divider(height: 1, thickness: 1, color: c.paper),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({super.key, required this.title, this.value, required this.onTap});
+  final String title;
+  final String? value;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = JourneyColors.of(context);
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      title: Text(title, style: const TextStyle(fontSize: 15)),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (value != null)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 190),
+              child: Text(
+                value!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12.5, color: c.muted),
+              ),
+            ),
+          Icon(Icons.chevron_right_rounded, color: c.muted),
+        ],
+      ),
+      onTap: onTap,
+    );
+  }
+}
+
+class _AppRow extends StatelessWidget {
+  const _AppRow({
+    required this.app,
+    required this.usage,
+    required this.onChanged,
+  });
+  final TargetApp app;
+  final AppUsage? usage;
+  final ValueChanged<bool>? onChanged;
+  @override
+  Widget build(BuildContext context) {
+    final u = usage;
+    final sub =
+        !app.enabled
+            ? '守っていない'
+            : u == null || u.usageSeconds == 0
+            ? '今月 0分'
+            : '今月 ${formatUsage(u.usageSeconds)}・${u.launchCount}回';
+    return SwitchListTile(
+      key: ValueKey('app_${app.packageName}'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      secondary: ClipRRect(
+        borderRadius: BorderRadius.circular(9),
+        child:
+            app.iconBytes == null
+                ? const SizedBox(
+                  width: 34,
+                  height: 34,
+                  child: Icon(Icons.apps_rounded),
+                )
+                : Image.memory(app.iconBytes!, width: 34, height: 34),
+      ),
+      title: Text(app.label, style: const TextStyle(fontSize: 15)),
+      subtitle: Text(
+        sub,
+        style: TextStyle(
+          fontSize: 12.5,
+          color: JourneyColors.of(context).muted,
+        ),
+      ),
+      value: app.enabled,
+      onChanged: onChanged,
+    );
+  }
+}
+
+String formatUsage(int seconds) {
+  final m = seconds ~/ 60;
+  if (m < 60) return '$m分';
+  return m % 60 == 0 ? '${m ~/ 60}時間' : '${m ~/ 60}時間${m % 60}分';
+}
+
+/// データとプライバシー（1段下）。
+class DataPrivacyScreen extends StatelessWidget {
+  const DataPrivacyScreen({
+    super.key,
+    required this.bridge,
+    required this.summary,
+    required this.onChanged,
+  });
+  final NanishiniBridge bridge;
+  final String summary;
+  final Future<void> Function() onChanged;
+
+  Future<void> _delete(
+    BuildContext context,
+    String title,
+    String done,
+    Future<void> Function() action,
+  ) async {
     final ok = await showDialog<bool>(
       context: context,
       builder:
-          (_) => AlertDialog(
+          (d) => AlertDialog(
             title: Text(title),
             content: const Text('この操作は元に戻せません。'),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(context, false),
+                onPressed: () => Navigator.pop(d, false),
                 child: const Text('キャンセル'),
               ),
               FilledButton(
-                onPressed: () => Navigator.pop(context, true),
+                onPressed: () => Navigator.pop(d, true),
                 child: const Text('削除する'),
               ),
             ],
           ),
     );
-    if (ok == true) {
-      await _run(action);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(title.startsWith('利用履歴') ? '利用履歴を削除しました' : '全データを削除しました')));
-    }
-  }
-
-  Future<void> _showTargetApps(BuildContext context) async {
-    final selected = widget.snapshot.targetApps
-        .where((app) => app.enabled)
-        .map((app) => app.packageName)
-        .toSet();
-    final saved = await showDialog<Set<String>>(
-      context: context,
-      builder:
-          (dialogContext) => StatefulBuilder(
-            builder:
-                (context, update) => AlertDialog(
-                  title: const Text('Checkpointを使うアプリ'),
-                  content: SizedBox(
-                    width: double.maxFinite,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Checkpointを表示するアプリを選択します。現在はSNSとYouTubeに対応しています。'),
-                        const SizedBox(height: 12),
-                        Flexible(
-                          child: widget.snapshot.targetApps.isEmpty
-                              ? const EmptyState('対応アプリがインストールされていません')
-                              : ListView.builder(
-                                  shrinkWrap: true,
-                                  itemCount: widget.snapshot.targetApps.length,
-                                  itemBuilder: (_, i) {
-                                    final app = widget.snapshot.targetApps[i];
-                                    return SwitchListTile(
-                                      value: selected.contains(app.packageName),
-                                      title: Text(app.label),
-                                      subtitle: Text(
-                                        app.packageName,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      secondary: app.iconBytes == null
-                                          ? const Icon(Icons.apps_rounded)
-                                          : Image.memory(
-                                              app.iconBytes!,
-                                              width: 38,
-                                              height: 38,
-                                            ),
-                                      onChanged: (value) => update(
-                                        () => value == true
-                                            ? selected.add(app.packageName)
-                                            : selected.remove(app.packageName),
-                                      ),
-                                    );
-                                  },
-                                ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(dialogContext),
-                      child: const Text('キャンセル'),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(dialogContext, selected),
-                      child: const Text('保存'),
-                    ),
-                  ],
-                ),
-          ),
-    );
-    if (saved != null) {
-      await _run(() => widget.bridge.setEnabledTargetPackages(saved));
-    }
-  }
-}
-
-class _SettingsGroup extends StatelessWidget {
-  const _SettingsGroup({required this.title, required this.children});
-  final String title;
-  final List<Widget> children;
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Padding(
-        padding: const EdgeInsets.only(left: 4, bottom: 8),
-        child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-      ),
-      Column(
-          children: [
-            for (var i = 0; i < children.length; i++) ...[
-              children[i],
-              if (i < children.length - 1) const Divider(height: 1, indent: 58),
-            ],
-          ],
-        ),
-    ],
-  );
-}
-
-class _SettingsTile extends StatelessWidget {
-  const _SettingsTile({
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    this.onTap,
-    this.warning = false,
-    this.danger = false,
-  });
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-  final VoidCallback? onTap;
-  final bool warning, danger;
-  @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
-    leading: Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: danger ? const Color(0xFFFFEEEE) : const Color(0xFFE6F1FF),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Icon(icon, color: danger ? Colors.red : appPrimary, size: 21),
-    ),
-    title: Text(title, style: TextStyle(color: danger ? Colors.red : null)),
-    subtitle:
-        subtitle == null
-            ? null
-            : Text(
-              subtitle!,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: warning ? appWarning : null,
-                fontWeight: warning ? FontWeight.w600 : null,
-              ),
-            ),
-    trailing: onTap == null ? null : const Icon(Icons.chevron_right_rounded),
-    onTap: onTap,
-  );
-}
-
-class PauseSettingsScreen extends StatefulWidget {
-  const PauseSettingsScreen({
-    super.key,
-    required this.bridge,
-    required this.snapshot,
-  });
-  final NanishiniBridge bridge;
-  final AppSnapshot snapshot;
-  @override
-  State<PauseSettingsScreen> createState() => _PauseSettingsScreenState();
-}
-
-class _PauseSettingsScreenState extends State<PauseSettingsScreen> {
-  late FeaturePauseSummary pause = widget.snapshot.pauseSummary;
-  bool busy = false;
-  Future<void> run(Future<void> Function() action) async {
-    if (busy) return;
-    setState(() => busy = true);
+    if (ok != true) return;
     await action();
-    final value = await widget.bridge.loadSnapshot();
-    if (mounted) {
-      setState(() {
-        pause = value.pauseSummary;
-        busy = false;
-      });
+    await onChanged();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
     }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('一時停止')),
+    appBar: AppBar(title: const Text('データとプライバシー')),
     body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -403,35 +682,38 @@ class _PauseSettingsScreenState extends State<PauseSettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SectionTitle('現在の状態'),
-              const SizedBox(height: 8),
-              Text(pause.description),
+              Text(summary, style: Theme.of(context).textTheme.bodyLarge),
+              const SizedBox(height: 12),
+              const Text('保存期間：無期限（端末内のみ）'),
+              const SizedBox(height: 6),
+              const Text('よく開いているアプリの提案に使う、アプリごとの回数と時間は14日分だけ残します（利用履歴の削除で消えます）。'),
             ],
           ),
         ),
         const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed:
-              busy ? null : () => run(() => widget.bridge.pauseForMinutes(15)),
-          icon: const Icon(Icons.pause_rounded),
-          label: const Text('15分停止'),
-        ),
         OutlinedButton(
+          key: const ValueKey('delete_history'),
           onPressed:
-              busy ? null : () => run(() => widget.bridge.pauseForMinutes(60)),
-          child: const Text('1時間停止'),
+              () => _delete(
+                context,
+                '利用履歴をすべて削除しますか？',
+                '利用履歴を削除しました',
+                bridge.deleteUsageHistory,
+              ),
+          child: const Text('利用履歴を削除'),
         ),
+        const SizedBox(height: 8),
         OutlinedButton(
+          key: const ValueKey('delete_all'),
           onPressed:
-              busy ? null : () => run(widget.bridge.pauseUntilNextAppOpen),
-          child: const Text('次のアプリ起動まで'),
+              () => _delete(
+                context,
+                '設定を含む全データを削除しますか？',
+                '全データを削除しました',
+                bridge.deleteAllData,
+              ),
+          child: const Text('すべてのデータを削除'),
         ),
-        if (pause.isPaused)
-          FilledButton.tonalIcon(
-            onPressed: busy ? null : () => run(widget.bridge.resumeFeature),
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text('再開'),
-          ),
       ],
     ),
   );
@@ -530,7 +812,11 @@ class PrivacyScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.shield_outlined, color: appPrimary, size: 38),
+              Icon(
+                Icons.shield_outlined,
+                color: JourneyColors.of(context).verm,
+                size: 38,
+              ),
               const SizedBox(height: 16),
               Text(summary, style: Theme.of(context).textTheme.bodyLarge),
               const SizedBox(height: 16),

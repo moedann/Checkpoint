@@ -1,0 +1,620 @@
+<title>はじめの画面 rev3</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+/* 配置：左に「このアプリは何のためにあるか」と、そこから決まる最初に聞くこと。右に端末6台を押す順に並べる */
+:root{
+  --paper:#F4ECDC;--card:#FBF6EA;--sand:#E9DCC3;--ink:#1F2A2C;--muted:#62584A;--verm:#B23A12;--onverm:#FFF8EC;
+  --teal:#2B5B60;--moss:#4A6A3A;--line:#8F7F62;--hair:#CDBFA2;
+  --display:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;
+  --body:"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#131C1C;--card:#1C2827;--sand:#243231;--ink:#EFE6D4;--muted:#B5A994;--verm:#F2936B;--onverm:#131C1C;
+  --teal:#7FB3B0;--moss:#8FB27C;--line:#8C8270;--hair:#34433F;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#131C1C;--card:#1C2827;--sand:#243231;--ink:#EFE6D4;--muted:#B5A994;--verm:#F2936B;--onverm:#131C1C;
+  --teal:#7FB3B0;--moss:#8FB27C;--line:#8C8270;--hair:#34433F;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);line-height:1.7}
+.wrap{max-width:1500px;margin:0 auto;padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:var(--display);font-weight:900;font-size:clamp(26px,4vw,36px);line-height:1.25;margin:0 0 8px;text-wrap:balance}
+.lead{color:var(--muted);max-width:66ch;margin:0 0 28px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:32px}
+@media (min-width:1100px){.layout{grid-template-columns:360px minmax(0,1fr)}}
+.notes{display:flex;flex-direction:column;gap:20px;min-width:0}
+.notes section{border-top:1px solid var(--hair);padding-top:12px}
+.tag{display:block;font-size:11px;letter-spacing:.08em;color:var(--verm);font-weight:700;margin-bottom:6px}
+.notes p,.notes li{font-size:14px;margin:0}
+.notes p+p{margin-top:6px}
+.notes ul{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
+.big-q{font-family:var(--display);font-weight:900;font-size:19px;line-height:1.45;margin:2px 0 6px}
+.taps{border-collapse:collapse;font-size:13px;width:100%}
+.taps td{padding:6px 4px;border-bottom:1px solid var(--hair);vertical-align:top}
+.taps td:last-child{text-align:right;white-space:nowrap}
+.phones{display:flex;flex-wrap:wrap;gap:22px;justify-content:center;align-items:flex-start}
+.ph{display:flex;flex-direction:column;align-items:center;gap:8px;width:290px;max-width:100%}
+.phone{width:100%;height:610px;background:var(--paper);border:1px solid var(--hair);border-radius:30px;overflow:hidden;box-shadow:0 18px 40px -24px rgba(40,30,10,.45);display:flex;flex-direction:column}
+.cap{font-size:12px;color:var(--muted);text-align:center}
+.cap b{color:var(--ink);font-weight:700}
+.bar{display:flex;justify-content:space-between;font-size:11px;padding:10px 20px 0;color:var(--muted)}
+.dots{display:flex;gap:5px;justify-content:center;padding:10px 0 0}
+.dots i{width:6px;height:6px;border-radius:3px;background:var(--hair)}
+.dots i.on{width:18px;background:var(--verm)}
+.scr{flex:1;padding:16px 20px 20px;display:flex;flex-direction:column;gap:13px;min-height:0}
+.q{font-family:var(--display);font-weight:900;font-size:24px;line-height:1.32;margin:0;text-wrap:balance}
+.q em{font-style:normal;color:var(--verm)}
+.sub{font-size:13px;color:var(--muted);margin:-5px 0 0}
+.grow{flex:1}
+.btn{display:block;text-align:center;border-radius:16px;padding:14px;font-weight:700;font-size:15px;font-family:var(--display);background:var(--verm);color:var(--onverm)}
+.link{text-align:center;font-size:13px;color:var(--teal);font-weight:700}
+.hero{display:grid;place-items:center;padding-top:34px}
+.hero svg{width:140px;height:auto}
+.pillars{display:flex;flex-direction:column;gap:10px;font-size:14px}
+.pillars div{background:var(--card);border-radius:14px;padding:10px 12px}
+.pillars b{display:block;font-family:var(--display);font-size:15px}
+.pillars span{font-size:12px;color:var(--muted)}
+.perm{background:var(--card);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.mock{background:var(--paper);border:1px solid var(--hair);border-radius:14px;padding:11px 13px;display:flex;align-items:center;gap:10px;font-size:14px}
+.mock .mi{width:28px;height:28px;border-radius:8px;background:var(--sand);display:grid;place-items:center}
+.mock b{flex:1;font-weight:500}
+.sw{width:40px;height:24px;border-radius:12px;background:var(--verm);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:19px;width:18px;height:18px;border-radius:50%;background:var(--card)}
+.finger{font-size:12px;color:var(--verm);font-weight:700;text-align:right;margin-top:-4px}
+.safe{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--muted)}
+.safe div::before{content:"✓ ";color:var(--moss);font-weight:900}
+.prog{display:flex;gap:6px}
+.prog span{flex:1;font-size:11px;text-align:center;padding:5px 0;border-radius:99px;background:var(--sand);color:var(--muted)}
+.prog span.now{background:var(--verm);color:var(--onverm);font-weight:700}
+/* 使用時間の一覧 */
+.use{background:var(--card);border-radius:18px;overflow:hidden}
+.urow{display:grid;grid-template-columns:30px 1fr auto 22px;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid var(--hair);font-size:13.5px}
+.urow:first-child{border-top:0}
+.ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:900;font-size:13px;font-family:var(--display)}
+.urow .nm{display:flex;flex-direction:column;min-width:0}
+.urow .nm i{display:block;height:5px;border-radius:3px;background:var(--verm);margin-top:4px;opacity:.75}
+.urow .h{font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--muted)}
+.ck{width:22px;height:22px;border-radius:50%;background:var(--verm);color:var(--onverm);display:grid;place-items:center;font-size:12px;font-weight:900}
+.urow.off{color:var(--muted)}
+.urow.off .ic{opacity:.45}
+.urow.off .nm i{background:var(--hair)}
+.urow.off .ck{background:transparent;border:2px solid var(--hair);color:transparent}
+.note{font-size:12px;color:var(--muted);background:var(--card);border-radius:12px;padding:9px 12px}
+/* 勉強 */
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{border:1px solid var(--hair);background:var(--card);border-radius:14px;padding:10px 13px;font-size:14px;display:flex;flex-direction:column;gap:8px}
+.opt small{color:var(--muted);font-size:12px}
+.opt.sel{border:2px solid var(--verm)}
+.opt .row2{display:flex;gap:8px}
+.input{flex:1;border:1px solid var(--hair);border-radius:10px;padding:8px 10px;font-size:12.5px;color:var(--ink);background:var(--paper)}
+.input.ph2{color:var(--muted)}
+/* 1問の見本：ホーム→押す→1問→正解→開く を5秒でくり返す */
+.demo{position:relative;height:150px;border-radius:18px;background:var(--sand);overflow:hidden}
+.d-home{position:absolute;inset:0;display:flex;gap:10px;justify-content:center;align-items:center;animation:dHome 5s infinite}
+.d-tap{position:absolute;left:calc(50% - 76px);top:50%;width:34px;height:34px;margin:-17px 0 0 -2px;border-radius:50%;background:color-mix(in srgb,var(--ink) 35%,transparent);animation:dTap 5s infinite}
+.d-card{position:absolute;left:12px;right:12px;bottom:12px;background:var(--card);border-radius:14px;padding:10px 12px;font-size:12.5px;box-shadow:0 8px 20px -10px rgba(0,0,0,.4);animation:dCard 5s infinite}
+.d-ch{display:flex;gap:6px;margin-top:8px}
+.d-ch span{flex:1;text-align:center;border:1px solid var(--hair);border-radius:9px;padding:4px 0;font-size:12px;white-space:nowrap;min-width:0;font-variant-numeric:tabular-nums}
+.d-ok{animation:dOk 5s infinite}
+.d-open{position:absolute;inset:0;display:grid;place-items:center;background:#C4302B;animation:dOpen 5s infinite}
+.d-open .ic{width:44px;height:44px;font-size:20px;background:rgba(255,255,255,.18)!important}
+@keyframes dHome{0%,62%{opacity:1}70%,100%{opacity:0}}
+@keyframes dTap{0%,10%{opacity:0;transform:scale(.6)}16%{opacity:1;transform:scale(1)}24%,100%{opacity:0}}
+@keyframes dCard{0%,22%{transform:translateY(140%)}30%,62%{transform:translateY(0)}70%,100%{transform:translateY(140%)}}
+@keyframes dOk{0%,46%{background:transparent;color:inherit}52%,100%{background:var(--moss);color:var(--onverm);border-color:var(--moss)}}
+@keyframes dOpen{0%,64%{opacity:0}74%,94%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.d-home,.d-tap,.d-open,.d-ok{animation:none}.d-card{animation:none}.d-open,.d-tap{opacity:0}}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pc{display:flex;flex-direction:column;gap:5px;align-items:center;font-size:12px;color:var(--muted)}
+.pc.sel{color:var(--ink);font-weight:700}
+.mq{width:100%;background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:7px 8px;display:flex;flex-wrap:wrap;gap:4px;font-size:11px;min-height:58px;align-content:flex-start}
+.mq b{width:100%;font-size:12px}
+.mq i{font-style:normal;flex:1;text-align:center;border:1px solid var(--hair);border-radius:7px;padding:1px 0}
+.lines{width:100%;display:flex;flex-direction:column;gap:4px;margin:2px 0 3px}
+.lines i{display:block;height:6px;border-radius:3px;background:var(--hair);border:0!important;flex:none!important;padding:0!important;width:100%}
+.d-card .lines i{height:8px}
+.badge{font-style:normal;font-size:10px;font-weight:700;color:var(--verm);border:1px solid var(--verm);border-radius:5px;padding:0 5px}
+.subj{width:100%;display:flex;gap:3px}
+.subj u{text-decoration:none;font-size:10px;border-radius:5px;padding:0 4px;background:var(--sand)}
+.subj u.on{background:var(--teal);color:var(--card)}
+.mq .word{font-family:var(--display);font-size:15px;text-align:center}
+.clock{width:100%;text-align:center;font-size:18px;line-height:1.4}
+.pc.sel .mq{border:2px solid var(--verm);padding:6px 7px}
+.done-c{display:grid;place-items:center;gap:8px;padding-top:26px;text-align:center}
+.done-c .bigc{width:72px;height:72px;border-radius:50%;background:color-mix(in srgb,var(--moss) 20%,transparent);color:var(--moss);display:grid;place-items:center;font-size:34px;font-weight:900}
+.sum{background:var(--card);border-radius:16px;padding:12px 14px;font-size:13px;display:flex;flex-direction:column;gap:6px}
+.sum div{display:flex;justify-content:space-between;gap:10px}
+.sum span{color:var(--muted)}
+.mini{display:flex;gap:4px}
+.mini i{width:20px;height:20px;border-radius:6px;display:block}
+/* 4枚目の別案 */
+.alt{margin-top:48px;border-top:2px solid var(--hair);padding-top:24px}
+.alt h2{font-family:var(--display);font-weight:900;font-size:24px;margin:0 0 6px}
+.alt .lead{margin-bottom:20px}
+.fakehome{background:var(--sand);border-radius:18px;padding:18px 10px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px;justify-items:center;position:relative}
+.fakehome .ic{width:44px;height:44px;font-size:17px}
+.pulse{position:relative}
+.pulse::after{content:"";position:absolute;inset:-7px;border-radius:18px;border:3px solid var(--verm);animation:pl 1.6s infinite}
+@keyframes pl{0%{transform:scale(.9);opacity:1}100%{transform:scale(1.25);opacity:0}}
+@media (prefers-reduced-motion:reduce){.pulse::after{animation:none}}
+.hand{font-size:12px;color:var(--verm);font-weight:700;text-align:center}
+.qcard{background:var(--card);border-radius:16px;padding:12px 14px;box-shadow:0 10px 24px -14px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:8px;font-size:14px}
+.qcard .chs{display:flex;gap:6px}
+.qcard .chs span{flex:1;text-align:center;border:1px solid var(--hair);border-radius:10px;padding:6px 0;font-size:13px}
+.qcard .chs span.ok{background:var(--moss);color:var(--onverm);border-color:var(--moss)}
+.goal{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gc{background:var(--card);border:1px solid var(--hair);border-radius:16px;padding:12px 8px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;text-align:center}
+.gc.sel{border:2px solid var(--verm)}
+.gc svg{width:54px;height:40px}
+.gc small{font-size:11px;color:var(--muted);line-height:1.4}
+.later{background:var(--card);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.later b{font-family:var(--display);font-size:15px}
+.phone{position:relative}
+.phone:has(.back) .scr{padding-top:40px}
+.back{position:absolute;top:30px;left:10px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:24px;line-height:1;color:var(--ink);background:var(--card);z-index:2}
+.lede{font-size:15px;line-height:1.8;margin:0}
+.lede span{display:block;color:var(--muted);font-size:13.5px}
+/* 1枚目：言葉なしの4コマ（押す→時間を選ぶ→使う→やっていたことに戻る）を7秒でくり返す */
+.story{position:relative;height:300px;border-radius:22px;background:var(--sand);overflow:hidden}
+.story>div{position:absolute;inset:0;display:grid;place-items:center;opacity:0}
+.st1{animation:st1 7s infinite}.st2{animation:st2 7s infinite}.st3{animation:st3 7s infinite}.st4{animation:st4 7s infinite}
+@keyframes st1{0%,22%{opacity:1}27%,100%{opacity:0}}
+@keyframes st2{0%,24%{opacity:0}29%,47%{opacity:1}52%,100%{opacity:0}}
+@keyframes st3{0%,49%{opacity:0}54%,72%{opacity:1}77%,100%{opacity:0}}
+@keyframes st4{0%,74%{opacity:0}79%,97%{opacity:1}100%{opacity:0}}
+.st1 .row{display:flex;gap:12px;position:relative}
+.st1 .ic{width:52px;height:52px;font-size:20px}
+.st1 .tap{position:absolute;left:4px;top:4px;width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,var(--ink) 35%,transparent);animation:tp 7s infinite}
+@keyframes tp{0%,8%{opacity:0;transform:scale(.5)}13%{opacity:1;transform:scale(1)}20%,100%{opacity:0}}
+.st2 .tcard{background:var(--card);border-radius:18px;padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px;width:80%;box-shadow:0 10px 24px -14px rgba(0,0,0,.45)}
+.st2 .tcard svg{width:40px;height:40px}
+.st2 .chs{display:flex;gap:8px;width:100%}
+.st2 .chs span{flex:1;text-align:center;border:1px solid var(--hair);border-radius:10px;padding:7px 0;font-weight:700;font-variant-numeric:tabular-nums}
+.st2 .chs .pick15{animation:pk 7s infinite}
+@keyframes pk{0%,36%{background:transparent;color:inherit}40%,100%{background:var(--verm);color:var(--onverm);border-color:var(--verm)}}
+.st3{background:#C4302B}
+.st3 svg{width:120px;height:120px}
+.st3 .ring{stroke-dasharray:302;animation:rg 7s infinite linear}
+@keyframes rg{0%,52%{stroke-dashoffset:0}72%,100%{stroke-dashoffset:302}}
+.st4 svg{width:150px;height:120px}
+@media (prefers-reduced-motion:reduce){.story>div,.st1 .tap,.st2 .chs .pick15,.st3 .ring{animation:none}.st1{opacity:1}}
+.scr.airy{padding:44px 26px 22px;gap:0}
+.pre{font-size:14px;color:var(--muted);margin:0 0 6px}
+.airy .q{font-size:23px;line-height:1.5}
+.bars{width:78%;align-self:center;height:auto}
+.airy-safe{gap:9px;font-size:13px;margin-bottom:22px}
+.foot{display:flex;flex-direction:column;gap:12px}
+.setmock{position:relative;align-self:stretch;background:var(--card);border:1px solid var(--hair);border-radius:16px;padding:8px 0 10px;font-size:13px}
+.sm-top{font-size:12px;color:var(--muted);padding:2px 14px 8px;border-bottom:1px solid var(--hair)}
+.sm-row{display:flex;align-items:center;gap:10px;padding:9px 14px}
+.sm-row i{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-style:normal;font-size:12px;flex:none}
+.sm-row .sm-mt{background:var(--sand)}
+.sm-row span{flex:1}
+.sm-row.dim{opacity:.4}
+.sm-row.hit{background:color-mix(in srgb,var(--verm) 10%,transparent);outline:2px solid var(--verm);outline-offset:-2px;border-radius:10px;margin:2px 6px;padding:9px 8px}
+.sm-sw{width:34px;height:20px;border-radius:10px;background:var(--hair);position:relative;flex:none}
+.sm-sw::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--card)}
+.sm-sw.on{background:var(--verm)}.sm-sw.on::after{left:17px}
+.sm-tip{position:absolute;right:10px;bottom:-12px;background:var(--verm);color:var(--onverm);font-size:11px;font-weight:700;border-radius:99px;padding:2px 10px}
+.absw{align-self:center;display:flex;align-items:center;gap:12px;background:var(--card);border-radius:99px;padding:12px 16px 12px 12px;box-shadow:0 10px 26px -16px rgba(40,30,10,.5)}
+.ab-ic{width:36px;height:36px;border-radius:11px;background:var(--sand);display:grid;place-items:center;font-size:18px}
+.ab-nm{font-family:var(--display);font-weight:700;font-size:16px}
+.ab-sw{width:52px;height:30px;border-radius:15px;background:var(--hair);position:relative;margin-left:6px;animation:abg 3s infinite}
+.ab-sw::after{content:"";position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:50%;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.3);animation:abk 3s infinite}
+@keyframes abg{0%,30%{background:var(--hair)}45%,100%{background:var(--verm)}}
+@keyframes abk{0%,30%{left:4px}45%,100%{left:26px}}
+@media (prefers-reduced-motion:reduce){.ab-sw{animation:none;background:var(--verm)}.ab-sw::after{animation:none;left:26px}}
+.permname{align-self:center;font-size:13px;color:var(--muted);margin:0 0 10px}
+.dq{display:block;font-size:13px;margin:6px 0 2px}
+.mqq{width:100%;font-size:11.5px}
+/* 4枚目：仮体験 */
+[hidden]{display:none!important}
+.tr{background:linear-gradient(170deg,color-mix(in srgb,var(--teal) 30%,var(--paper)),var(--paper))}
+.tr .bar{position:relative;z-index:1}
+.tr-home{position:absolute;inset:0;padding:96px 18px 18px;display:flex;flex-direction:column}
+.tr-hint{align-self:flex-start;margin-left:2px;background:var(--ink);color:var(--paper);font-size:13px;font-weight:700;border-radius:12px;padding:6px 12px;position:relative;margin-bottom:14px}
+.tr-hint::after{content:"";position:absolute;left:22px;bottom:-6px;border:6px solid transparent;border-top-color:var(--ink);border-bottom:0}
+.tr-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tr-app{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;color:var(--ink);background:none;border:0;padding:0;font-family:inherit;cursor:default}
+button.tr-app{cursor:pointer}
+.tr-app .ic{width:48px;height:48px;font-size:18px}
+.tr-dock{margin-top:auto;display:flex;justify-content:space-around;background:color-mix(in srgb,var(--card) 70%,transparent);border-radius:22px;padding:10px}
+.tr-dock .ic{width:42px;height:42px;font-size:16px}
+.tr-done{position:absolute;inset:0;background:color-mix(in srgb,var(--paper) 92%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px}
+.tr-done b{font-family:var(--display);font-size:22px}
+.tr-done .btn{align-self:stretch}
+.tr-flag{font-size:46px}
+.tr-sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:24px 24px 0 0;padding:22px 18px 26px;box-shadow:0 -10px 30px -16px rgba(0,0,0,.5);animation:up .3s ease-out}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+.tr-step{display:flex;flex-direction:column;gap:14px;align-items:center;font-size:16px}
+.tr-step b{font-family:var(--display)}
+.tr-step .btn{align-self:stretch;border:0;cursor:pointer}
+.tr-chs{display:flex;gap:8px;width:100%}
+.tr-chs button{flex:1;font:inherit;font-size:14px;padding:10px 0;border-radius:12px;border:1px solid var(--hair);background:var(--paper);color:var(--ink);cursor:pointer}
+.tr-chs button.ok{background:var(--moss);border-color:var(--moss);color:var(--onverm)}
+.tr-chs button.ng{opacity:.4}
+.tr-clock{font-size:34px;line-height:1}
+.tr-app-open{position:absolute;inset:0;background:#C4302B;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;font-weight:700}
+.tr-app-open svg{width:120px;height:120px}
+#trRing{transition:stroke-dashoffset 3.2s linear}
+@media (prefers-reduced-motion:reduce){.tr-sheet{animation:none}#trRing{transition:none}}
+</style>
+
+<div class="wrap">
+  <h1>このアプリは何のためにあるか、から作り直す</h1>
+  <p class="lead">はじめの画面で聞くのは、このアプリが働くために本当に要る2つだけにします。「どのアプリに時間を取られているか」は本人の先週の使用時間から決め、「開こうとした瞬間に何を1問解くか」は勉強していることを1つ選んでもらいます。戻る場所（チェックポイント）は、その時やっていることなので最初には聞きません。</p>
+
+  <div class="layout">
+    <div class="notes">
+      <section>
+        <span class="tag">本質</span>
+        <p class="big-q">スマホを開こうとする瞬間を、止めるのではなく、向き直す。</p>
+        <p>SNS や動画は「ちょっとだけ」のつもりで開き、気づくと時間が溶ける。これは意志ではなく手癖なので、禁止しても反発して消されるだけ。このアプリは、開く瞬間に一呼吸を挟み、その手を元の作業と勉強へ向け直す。</p>
+      </section>
+      <section>
+        <span class="tag">2本の柱（D-026）</span>
+        <ul>
+          <li><b>無意識に開くのを防ぐ</b>：開く前に目的と時間を決め、時間が来たら<b>その時やっていたこと</b>（チェックポイント）へ戻る</li>
+          <li><b>無意識を勉強にする</b>：開こうとした瞬間を、勉強の1問にする。山は、その積み重ねが目標へ近づく様子</li>
+        </ul>
+      </section>
+      <section>
+        <span class="tag">だから最初に聞くのは2つだけ</span>
+        <table class="taps">
+          <tr><td>柱1に要る：どのアプリで手癖が出るか</td><td>先週の使用時間から決める</td></tr>
+          <tr><td>柱2に要る：1問を何から出すか</td><td>1問を体験させてから、目標を1つ</td></tr>
+          <tr><td>チェックポイント（戻る場所）</td><td>聞かない。開く度に、その時のことを選ぶ</td></tr>
+        </table>
+        <p style="margin-top:8px">前の案の「置いたら何をしたい？」は、開く度に変わるチェックポイントを最初に決めさせていたので、ぼやけていた。</p>
+      </section>
+      <section>
+        <span class="tag">守るアプリを使用時間から決める</span>
+        <ul>
+          <li>Android の「使用状況へのアクセス」で、<b>直近7日にアプリごとに前面にいた時間</b>だけを読む（画面の中身は読まない）。新しい許可が1つ増える</li>
+          <li>連絡・用事のアプリ（LINE・電話・メール・地図・支払い・乗換・カメラ・設定・キーボード）とこのアプリは除く</li>
+          <li>残りを長い順に最大6つ並べ、<b>週1時間以上のものを選んだ状態</b>にする。15分〜1時間は並べるだけ（選ばない）</li>
+          <li>見出しは本人の数字：「先週、この4つに12時間」。選ぶ画面が、そのまま気づきの画面になる</li>
+          <li>許可しなかった・使用時間がまだない時は、時間を取られやすいアプリの一覧と分類（ゲーム・動画・SNS）で選んだ状態にする</li>
+          <li>同じ許可で「よく開いているアプリ」の提案（D-057）も作れるので、自前の数え上げは要らなくなる</li>
+        </ul>
+      </section>
+      <section>
+        <span class="tag">押す回数</span>
+        <table class="taps">
+          <tr><td>はじめる</td><td>1</td></tr>
+          <tr><td>使用状況（設定でオンにして戻る）</td><td>2</td></tr>
+          <tr><td>守るアプリ（そのまま）</td><td>1</td></tr>
+          <tr><td>試してみる（押して答える）</td><td>2</td></tr>
+          <tr><td>目標（選ぶ）</td><td>2</td></tr>
+          <tr><td>出る1問（そのまま）</td><td>1</td></tr>
+          <tr><td>許可3つ</td><td>3×2</td></tr>
+          <tr><td>（どの画面も左上の ‹ と戻るキーで前へ）</td><td></td></tr>
+          <tr><td>ホームへ</td><td>1</td></tr>
+        </table>
+      </section>
+    </div>
+
+    <div class="phones">
+      <!-- 1 -->
+      <div class="ph">
+        <div class="phone">
+          <div class="bar"><span>9:45</span><span>97%</span></div>
+          <div class="scr">
+            <div class="grow"></div>
+            <div style="display:grid;place-items:center;gap:18px;text-align:center">
+              <svg viewBox="0 0 120 80" width="150" aria-hidden="true"><path d="M4 76 L40 26 L58 46 L78 14 L116 76 Z" fill="var(--sand)" stroke="var(--line)" stroke-width="2" stroke-linejoin="round"/><path d="M78 14 V2" stroke="var(--ink)" stroke-width="2"/><path d="M78 2 L90 6 L78 10 Z" fill="var(--verm)"/></svg>
+              <p class="q">チェックポイントへ<br>ようこそ</p>
+            </div>
+            <div class="grow"></div>
+            <span class="btn">はじめる</span>
+          </div>
+        </div>
+        <div class="cap"><b>1 ようこそ</b>　山とあいさつだけ</div>
+      </div>
+
+      <!-- 2 -->
+      <div class="ph">
+        <div class="phone">
+          <span class="back" aria-label="前の画面へ">‹</span>
+          <div class="bar"><span>9:45</span><span>97%</span></div>
+          <div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
+          <div class="scr airy">
+            <p class="pre">あなたのことを知るために、</p>
+            <p class="q">アプリを使った時間を<br>見せてください</p>
+            <div class="grow"></div>
+            <p class="permname">「使用状況へのアクセス」で</p>
+            <div class="absw" role="img" aria-label="チェックポイントの切り替えをオンにする">
+              <span class="ab-ic">⛰</span><span class="ab-nm">チェックポイント</span><b class="ab-sw"></b>
+            </div>
+            <div class="grow"></div>
+            <div class="safe airy-safe">
+              <div>見るのは、アプリごとの時間だけ</div>
+              <div>画面の中身は読みません</div>
+              <div>スマホの外に出しません</div>
+            </div>
+            <div class="foot">
+              <span class="btn">設定を開く</span>
+            </div>
+          </div>
+        </div>
+        <div class="cap"><b>2 あなたを知る</b>　機種で設定画面の見た目が違うので、絵は「チェックポイントの切り替えをオン」だけに絞る。断る道は見せない</div>
+      </div>
+
+      <!-- 3 -->
+      <div class="ph">
+        <div class="phone">
+          <span class="back" aria-label="前の画面へ">‹</span>
+          <div class="bar"><span>9:45</span><span>97%</span></div>
+          <div class="dots"><i></i><i class="on"></i><i></i><i></i></div>
+          <div class="scr">
+            <p class="q">先週、この4つに<br><em>12時間</em></p>
+            <p class="sub">この4つを守ります。外したいものだけ押してください</p>
+            <div class="use">
+              <div class="urow"><div class="ic" style="background:#C4302B">Y</div><div class="nm">YouTube<i style="width:100%"></i></div><span class="h">5時間20分</span><span class="ck">✓</span></div>
+              <div class="urow"><div class="ic" style="background:#25262B">T</div><div class="nm">TikTok<i style="width:59%"></i></div><span class="h">3時間10分</span><span class="ck">✓</span></div>
+              <div class="urow"><div class="ic" style="background:#1C1C1C">X</div><div class="nm">X<i style="width:39%"></i></div><span class="h">2時間05分</span><span class="ck">✓</span></div>
+              <div class="urow"><div class="ic" style="background:#5B8C3A">G</div><div class="nm">パズルゲーム<i style="width:27%"></i></div><span class="h">1時間25分</span><span class="ck">✓</span></div>
+              <div class="urow off"><div class="ic" style="background:#B8407A">I</div><div class="nm">Instagram<i style="width:10%"></i></div><span class="h">32分</span><span class="ck">✓</span></div>
+            </div>
+            <div class="grow"></div>
+            <div class="note">LINE・地図など用事のアプリは出していません。</div>
+            <span class="btn">この4つを守る</span>
+          </div>
+        </div>
+        <div class="cap"><b>3 守るアプリ</b>　週1時間以上を選んだ状態。見出しが本人の数字</div>
+      </div>
+
+      <!-- 4 -->
+      <div class="ph">
+        <div class="phone tr" id="trial">
+          <span class="back" aria-label="前の画面へ">‹</span>
+          <div class="bar"><span>9:45</span><span>97%</span></div>
+          <!-- 本物のホーム画面に見立てた面。押せる。1問→時間→使う→時間切れ→戻る を本当に通る -->
+          <div class="tr-home">
+            <div class="tr-hint" id="trHint">ためしに押してみて</div>
+            <div class="tr-grid">
+              <button class="tr-app" id="trYt" type="button" aria-label="YouTube を開く"><span class="ic pulse" style="background:#C4302B">Y</span>YouTube</button>
+              <span class="tr-app"><span class="ic" style="background:#25262B">T</span>TikTok</span>
+              <span class="tr-app"><span class="ic" style="background:#1C1C1C">X</span>X</span>
+              <span class="tr-app"><span class="ic" style="background:#5B8C3A">G</span>ゲーム</span>
+            </div>
+            <div class="tr-dock"><span class="ic" style="background:#8F7F62">☎</span><span class="ic" style="background:#2B5B60">✉</span><span class="ic" style="background:#4A6A3A">⌖</span><span class="ic" style="background:#62584A">◎</span></div>
+            <div class="tr-done" id="trDone" hidden>
+              <div class="tr-flag">⛳</div>
+              <b>戻ってこられました</b>
+              <span class="btn" id="trNext">次へ</span>
+            </div>
+          </div>
+          <!-- 開く前のシート -->
+          <div class="tr-sheet" id="trSheet" hidden>
+            <div class="tr-step" id="trQ">
+              <b>日本で一番高い山は？</b>
+              <div class="tr-chs"><button type="button" data-a="0">北岳</button><button type="button" data-a="1">富士山</button><button type="button" data-a="0">槍ヶ岳</button></div>
+            </div>
+            <div class="tr-step" id="trT" hidden>
+              <div class="tr-clock">⏱</div>
+              <div class="tr-chs"><button type="button" data-m="5">5分</button><button type="button" data-m="15">15分</button><button type="button" data-m="30">30分</button></div>
+            </div>
+          </div>
+          <!-- アプリを使っている間（数秒に縮めて見せる） -->
+          <div class="tr-app-open" id="trOpen" hidden>
+            <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="46" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="9"/><circle id="trRing" cx="60" cy="60" r="46" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="289" stroke-dashoffset="0"/></svg>
+            <span id="trMin">15分</span>
+          </div>
+          <!-- 時間切れ -->
+          <div class="tr-sheet" id="trUp" hidden>
+            <div class="tr-step">
+              <div class="tr-clock">⏰</div>
+              <b>時間です</b>
+              <button type="button" class="btn" id="trBackBtn">戻る</button>
+            </div>
+          </div>
+        </div>
+        <div class="cap"><b>4 試してみる</b>　実際に押せる。アプリを押す→1問→時間を選ぶ→使う（数秒に縮める）→時間です→戻る、を一度通る。終わると［次へ］</div>
+      </div>
+      <!-- 5 -->
+      <div class="ph">
+        <div class="phone">
+          <span class="back" aria-label="前の画面へ">‹</span>
+          <div class="bar"><span>9:45</span><span>97%</span></div>
+          <div class="scr">
+            <p class="q">いま、何を<br>伸ばしたい？</p>
+            <div class="goal">
+              <div class="gc sel"><svg viewBox="0 0 54 40" aria-hidden="true"><rect x="9" y="5" width="36" height="28" rx="3" fill="var(--sand)" stroke="var(--line)"/><circle cx="27" cy="17" r="6" fill="var(--verm)"/><path d="M23 22 l-3 10 l7-3 l7 3 l-3-10" fill="var(--verm)"/></svg>資格・検定</div>
+              <div class="gc"><svg viewBox="0 0 54 40" aria-hidden="true"><path d="M27 6 L50 16 L27 26 L4 16 Z" fill="var(--ink)"/><path d="M14 21 v8 c6 5 20 5 26 0 v-8" fill="none" stroke="var(--ink)" stroke-width="2"/></svg>受験・学校</div>
+              <div class="gc"><svg viewBox="0 0 54 40" aria-hidden="true"><rect x="5" y="6" width="26" height="18" rx="6" fill="var(--teal)"/><rect x="23" y="16" width="26" height="18" rx="6" fill="var(--sand)" stroke="var(--line)"/><text x="18" y="19" font-size="10" text-anchor="middle" fill="var(--card)">A</text><text x="36" y="29" font-size="10" text-anchor="middle" fill="var(--ink)">あ</text></svg>語学</div>
+              <div class="gc"><svg viewBox="0 0 54 40" aria-hidden="true"><rect x="13" y="3" width="28" height="34" rx="5" fill="var(--sand)" stroke="var(--line)"/><g font-size="11" font-weight="700" text-anchor="middle" fill="var(--ink)"><text x="21" y="17">+</text><text x="33" y="17">−</text><text x="21" y="31">×</text><text x="33" y="31">÷</text></g></svg>頭の回転</div>
+            </div>
+            <div class="grow"></div>
+            <span class="btn">これにする</span>
+          </div>
+        </div>
+        <div class="cap"><b>5 目標</b>　「何を解く」でなく、本人がすぐ答えられる「何に向けてがんばってるか」。1問の種類はそこから決まる。ホームの山の頂上にもなる</div>
+      </div>
+      <!-- 6 -->
+      <div class="ph">
+        <div class="phone">
+          <span class="back" aria-label="前の画面へ">‹</span>
+          <div class="bar"><span>9:45</span><span>97%</span></div>
+          <div class="scr">
+            <p class="q" style="font-size:22px">こんな1問が出ます</p>
+            <div class="demo" style="height:170px"><div class="d-home"><div class="ic" style="background:#C4302B">Y</div><div class="ic" style="background:#25262B">T</div><div class="ic" style="background:#1C1C1C">X</div><span class="d-tap"></span></div><div class="d-card"><em class="badge">運転免許 問 12</em><b class="dq">一般道の法定速度は？</b><div class="d-ch"><span>50km</span><span class="d-ok">60km</span><span>80km</span></div></div><div class="d-open"><div class="ic">Y</div></div></div>
+            <div class="pick">
+              <div class="pc sel"><div class="mq"><em class="badge">運転免許 問 12</em><b class="mqq">一般道の法定速度は？</b><i>50km</i><i>60km</i></div><span>資格・検定</span></div>
+              <div class="pc"><div class="mq"><span class="subj"><u>国</u><u>数</u><u>英</u><u class="on">理</u></span><b class="mqq">2kgに4Nの力。加速度は？</b><i>2m/s²</i><i>8m/s²</i></div><span>受験・学校</span></div>
+              <div class="pc"><div class="mq"><b class="word">apple</b><i>りんご</i><i>なし</i></div><span>語学</span></div>
+              <div class="pc"><div class="mq"><b class="word">17 × 3 = ?</b><i>51</i><i>54</i></div><span>計算・脳トレ</span></div>
+            </div>
+            <div class="grow"></div>
+            <span class="btn">これでいい</span>
+          </div>
+        </div>
+        <div class="cap"><b>6 出る1問</b>　5で選んだ目標の形で、動きが流れる。下は同じ目標の見本が選ばれた状態で、違えば押して変える（押すと上の動きが流れ直す）</div>
+      </div>
+      <!-- 7 -->
+      <div class="ph">
+        <div class="phone">
+          <span class="back" aria-label="前の画面へ">‹</span>
+          <div class="bar"><span>9:45</span><span>97%</span></div>
+          <div class="dots"><i></i><i></i><i></i><i class="on"></i></div>
+          <div class="scr">
+            <p class="q">この4つを開いた時に<br>気づけるようにします</p>
+            <div class="mini" style="gap:6px;margin-top:-4px"><i style="background:#C4302B"></i><i style="background:#25262B"></i><i style="background:#1C1C1C"></i><i style="background:#5B8C3A"></i></div>
+            <div class="prog"><span class="now">ユーザー補助</span><span>上に表示</span><span>通知</span></div>
+            <div class="perm">
+              <div style="font-size:13px">設定で、これをオンにして戻ってきてください</div>
+              <div class="mock"><span class="mi">⛰</span><b>チェックポイント</b><span class="sw"></span></div>
+              <div class="finger">ここをオン ↑</div>
+            </div>
+            <div class="safe">
+              <div>見るのは、どのアプリを開いたかだけ</div>
+              <div>画面の文字や入力は読みません</div>
+            </div>
+            <div class="grow"></div>
+            <span class="btn">設定を開く</span>
+          </div>
+        </div>
+        <div class="cap"><b>7 許可</b>　1つずつ。戻ると自動で次へ</div>
+      </div>
+
+      <!-- 8 -->
+      <div class="ph">
+        <div class="phone">
+          <div class="bar"><span>9:45</span><span>97%</span></div>
+          <div class="scr">
+            <div class="done-c">
+              <div class="bigc">✓</div>
+              <p class="q">準備できました</p>
+            </div>
+            <div class="sum">
+              <div><span>守るアプリ</span><div class="mini"><i style="background:#C4302B"></i><i style="background:#25262B"></i><i style="background:#1C1C1C"></i><i style="background:#5B8C3A"></i></div></div>
+              <div><span>先週</span>12時間</div>
+              <div><span>1問</span>基本情報技術者</div>
+            </div>
+            <p class="sub" style="margin:0">守るアプリのどれかを開いてみてください。開く前に1問と確認が出ます。</p>
+            <div class="grow"></div>
+            <span class="btn">ホームへ</span>
+          </div>
+        </div>
+        <div class="cap"><b>8 完了</b>　次にすることを1つだけ</div>
+      </div>
+    </div>
+  </div>
+
+  <section class="alt">
+    <h2>4枚目の考え方を広げる</h2>
+    <p class="lead">行き詰まっていた原因は、「1問」という、まだ知らない仕組みについて質問していたこと。知らない仕組みは、聞く前に体験させるか、本人が知っている言葉（目標）で聞くか、最初は聞かないか、のどれかにする。4つの方向を並べます。</p>
+    <div class="phones">
+
+      <div class="ph">
+        <div class="phone">
+          <div class="bar"><span>9:45</span><span>97%</span></div>
+          <div class="scr">
+            <p class="q">押してみて</p>
+            <div class="fakehome">
+              <div class="ic pulse" style="background:#C4302B">Y</div><div class="ic" style="background:#25262B">T</div><div class="ic" style="background:#1C1C1C">X</div><div class="ic" style="background:#5B8C3A">G</div>
+              <div class="ic" style="background:#8F7F62">☎</div><div class="ic" style="background:#2B5B60">✉</div><div class="ic" style="background:#4A6A3A">⌖</div><div class="ic" style="background:#62584A">◎</div>
+            </div>
+            <div class="hand">↑ 本人の守るアプリが光る</div>
+            <div class="qcard">
+              <b>日本で一番高い山は？</b>
+              <div class="chs"><span>北岳</span><span class="ok">富士山</span><span>槍ヶ岳</span></div>
+            </div>
+            <p class="sub" style="margin:0">押すと1問が出て、答えるとアプリが開く。誰でも答えられる問題なので、特定の科目に見えない</p>
+          </div>
+        </div>
+        <div class="cap"><b>案A 体験させる</b>　説明せず、守るアプリを押させて1問を実際に解かせる。そのあと案Bへ</div>
+      </div>
+
+      <div class="ph">
+        <div class="phone">
+          <div class="bar"><span>9:45</span><span>97%</span></div>
+          <div class="scr">
+            <p class="q">いま、何に向けて<br>がんばってる？</p>
+            <div class="goal">
+              <div class="gc sel"><svg viewBox="0 0 54 40" aria-hidden="true"><rect x="9" y="5" width="36" height="28" rx="3" fill="var(--sand)" stroke="var(--line)"/><circle cx="27" cy="17" r="6" fill="var(--verm)"/><path d="M23 22 l-3 10 l7-3 l7 3 l-3-10" fill="var(--verm)"/></svg>資格・検定</div>
+              <div class="gc"><svg viewBox="0 0 54 40" aria-hidden="true"><path d="M27 6 L50 16 L27 26 L4 16 Z" fill="var(--ink)"/><path d="M14 21 v8 c6 5 20 5 26 0 v-8" fill="none" stroke="var(--ink)" stroke-width="2"/></svg>受験・学校</div>
+              <div class="gc"><svg viewBox="0 0 54 40" aria-hidden="true"><rect x="5" y="6" width="26" height="18" rx="6" fill="var(--teal)"/><rect x="23" y="16" width="26" height="18" rx="6" fill="var(--sand)" stroke="var(--line)"/><text x="18" y="19" font-size="10" text-anchor="middle" fill="var(--card)">A</text><text x="36" y="29" font-size="10" text-anchor="middle" fill="var(--ink)">あ</text></svg>語学</div>
+              <div class="gc"><svg viewBox="0 0 54 40" aria-hidden="true"><circle cx="27" cy="20" r="13" fill="none" stroke="var(--line)" stroke-width="2"/><path d="M27 12 v8 l6 4" stroke="var(--line)" stroke-width="2" fill="none"/></svg>特にない<small>時間を決めるだけ</small></div>
+            </div>
+            <div class="grow"></div>
+            <span class="btn">これにする</span>
+          </div>
+        </div>
+        <div class="cap"><b>案B 目標で聞く</b>　「何を解く」でなく、本人がすぐ答えられる「何に向けてがんばってるか」。1問の種類はそこから決まる。ホームの山の頂上にもなる</div>
+      </div>
+
+      <div class="ph">
+        <div class="phone">
+          <div class="bar"><span>9:45</span><span>97%</span></div>
+          <div class="scr">
+            <div class="demo" style="height:170px"><div class="d-home"><div class="ic" style="background:#C4302B">Y</div><div class="ic" style="background:#25262B">T</div><div class="ic" style="background:#1C1C1C">X</div><span class="d-tap"></span></div><div class="d-card"><em class="badge">問 12</em><div class="lines" style="margin-top:6px"><i></i><i style="width:70%"></i></div><div class="d-ch"><span>ア</span><span class="d-ok">イ</span><span>ウ</span><span>エ</span></div></div><div class="d-open"><div class="ic">Y</div></div></div>
+            <div class="pick">
+              <div class="pc sel"><div class="mq"><em class="badge">問 12</em><div class="lines"><i></i></div><i>ア</i><i>イ</i><i>ウ</i><i>エ</i></div><span>資格・検定</span></div>
+              <div class="pc"><div class="mq"><span class="subj"><u>国</u><u class="on">数</u><u>英</u></span><div class="lines"><i></i></div><i>1</i><i>2</i><i>3</i></div><span>受験・学校</span></div>
+              <div class="pc"><div class="mq"><b class="word">apple</b><i>りんご</i><i>なし</i></div><span>語学</span></div>
+              <div class="pc"><div class="mq none"><span class="clock">⏱</span><i>5分</i><i>15分</i></div><span>出さない</span></div>
+            </div>
+            <div class="grow"></div>
+            <span class="btn">これにする</span>
+          </div>
+        </div>
+        <div class="cap"><b>案C 見出しを置かない</b>　下を押すと、上の動きがその中身で流れ直す。言葉に頼らず、押して見比べる</div>
+      </div>
+
+      <div class="ph">
+        <div class="phone">
+          <div class="bar"><span>9:45</span><span>97%</span></div>
+          <div class="scr">
+            <p class="sub" style="margin:0">はじめの日は、時間を決めるだけ。3日後のホーム：</p>
+            <div class="later">
+              <b>3日で、開く前に41回立ち止まりました</b>
+              <span>この41回を、勉強の1問にできます</span>
+              <div class="goal" style="gap:6px">
+                <div class="gc" style="padding:8px 4px;font-size:12px">資格・検定</div><div class="gc" style="padding:8px 4px;font-size:12px">受験・学校</div>
+                <div class="gc" style="padding:8px 4px;font-size:12px">語学</div><div class="gc" style="padding:8px 4px;font-size:12px">まだいい</div>
+              </div>
+            </div>
+            <div class="grow"></div>
+            <p class="sub" style="margin:0">はじめの画面は5枚に減る。仕組みを体験した後に、本人の回数で誘う</p>
+          </div>
+        </div>
+        <div class="cap"><b>案D 最初は聞かない</b>　1問は数日使ってから、ホームで回数と一緒に勧める</div>
+      </div>
+    </div>
+    <p class="lead" style="margin-top:22px"><b>採用：案A → 案B</b>（2026-11-23）。まず守るアプリを押して1問を解いてもらい（仕組みが体で分かる）、すぐ「いま、何に向けてがんばってる？」と聞く。答えやすく、山の頂上にもつながる。とにかく最初を軽くしたいなら案D。</p>
+  </section>
+</div>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var yt = $('trYt'); if (!yt) return;
+  function show(el, on){ el.hidden = !on; }
+  function reset(){
+    show($('trSheet'), false); show($('trOpen'), false); show($('trUp'), false); show($('trDone'), false);
+    show($('trQ'), true); show($('trT'), false); show($('trHint'), true);
+    document.querySelectorAll('#trQ button').forEach(function(b){ b.className=''; b.disabled=false; });
+    $('trRing').style.transition='none'; $('trRing').setAttribute('stroke-dashoffset','0');
+  }
+  yt.addEventListener('click', function(){ show($('trHint'), false); show($('trSheet'), true); });
+  document.querySelectorAll('#trQ button').forEach(function(b){
+    b.addEventListener('click', function(){
+      var right = b.dataset.a === '1';
+      document.querySelectorAll('#trQ button').forEach(function(x){ x.disabled=true; if (x.dataset.a==='1') x.className='ok'; else if (x===b) x.className='ng'; });
+      setTimeout(function(){ show($('trQ'), false); show($('trT'), true); }, right ? 600 : 1100);
+    });
+  });
+  document.querySelectorAll('#trT button').forEach(function(b){
+    b.addEventListener('click', function(){
+      $('trMin').textContent = b.textContent;
+      show($('trSheet'), false); show($('trOpen'), true);
+      var ring = $('trRing');
+      requestAnimationFrame(function(){ ring.style.transition=''; requestAnimationFrame(function(){ ring.setAttribute('stroke-dashoffset','289'); }); });
+      setTimeout(function(){ show($('trUp'), true); }, 3400);
+    });
+  });
+  $('trBackBtn').addEventListener('click', function(){ show($('trUp'), false); show($('trOpen'), false); show($('trDone'), true); });
+  $('trNext').addEventListener('click', reset);
+})();
+</script>

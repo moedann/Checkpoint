@@ -1,0 +1,351 @@
+<title>選んだ目標の活かし方</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+/* 配置：左に「選んだものがどこに効くか」、右に端末を流れの順に並べる（はじめの画面 → 毎日の画面） */
+:root{
+  --paper:#F4ECDC;--card:#FBF6EA;--sand:#E9DCC3;--ink:#1F2A2C;--muted:#62584A;--verm:#B23A12;--onverm:#FFF8EC;
+  --teal:#2B5B60;--moss:#4A6A3A;--hair:#CDBFA2;--scrim:rgba(10,14,14,.5);
+  --display:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;
+  --body:"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#131C1C;--card:#1C2827;--sand:#243231;--ink:#EFE6D4;--muted:#B5A994;--verm:#F2936B;--onverm:#131C1C;
+  --teal:#7FB3B0;--moss:#8FB27C;--hair:#34433F;--scrim:rgba(0,0,0,.6);color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#131C1C;--card:#1C2827;--sand:#243231;--ink:#EFE6D4;--muted:#B5A994;--verm:#F2936B;--onverm:#131C1C;
+  --teal:#7FB3B0;--moss:#8FB27C;--hair:#34433F;--scrim:rgba(0,0,0,.6);color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);line-height:1.7}
+.wrap{max-width:1500px;margin:0 auto;padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:var(--display);font-weight:900;font-size:clamp(26px,4vw,36px);line-height:1.25;margin:0 0 8px;text-wrap:balance}
+h2{font-family:var(--display);font-weight:900;font-size:21px;margin:0 0 14px;text-wrap:balance}
+.lead{color:var(--muted);max-width:66ch;margin:0 0 28px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:32px}
+@media (min-width:1100px){.layout{grid-template-columns:340px minmax(0,1fr)}}
+.notes{display:flex;flex-direction:column;gap:20px;min-width:0}
+.notes section{border-top:1px solid var(--hair);padding-top:12px}
+.tag{display:block;font-size:11px;letter-spacing:.08em;color:var(--verm);font-weight:700;margin-bottom:6px}
+.notes p,.notes li{font-size:14px;margin:0}
+.notes ul{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
+.map{border-collapse:collapse;font-size:13px;width:100%}
+.map td{padding:6px 4px;border-bottom:1px solid var(--hair);vertical-align:top}
+.map td:first-child{font-weight:700;white-space:nowrap;padding-right:10px}
+.group+.group{margin-top:44px}
+.phones{display:flex;flex-wrap:wrap;gap:22px;justify-content:flex-start;align-items:flex-start}
+.ph{display:flex;flex-direction:column;align-items:center;gap:8px;width:290px;max-width:100%}
+.phone{position:relative;width:100%;height:610px;background:var(--paper);border:1px solid var(--hair);border-radius:30px;overflow:hidden;box-shadow:0 18px 40px -24px rgba(40,30,10,.45);display:flex;flex-direction:column}
+.cap{font-size:12px;color:var(--muted);text-align:center;max-width:270px}
+.cap b{color:var(--ink)}
+.bar{display:flex;justify-content:space-between;font-size:11px;padding:10px 20px 0;color:var(--muted)}
+.dots{display:flex;gap:5px;justify-content:center;padding:10px 0 0}
+.dots i{width:6px;height:6px;border-radius:3px;background:var(--hair)}
+.dots i.on{width:18px;background:var(--verm)}
+.back{position:absolute;top:30px;left:10px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:24px;line-height:1;background:var(--card);z-index:2}
+.scr{flex:1;padding:44px 22px 20px;display:flex;flex-direction:column;gap:14px;min-height:0}
+.scr.top{padding-top:16px}
+.q{font-family:var(--display);font-weight:900;font-size:23px;line-height:1.4;margin:0;text-wrap:balance}
+.sub{font-size:13px;color:var(--muted);margin:-6px 0 0}
+.grow{flex:1}
+.btn{display:block;text-align:center;border-radius:16px;padding:14px;font-weight:700;font-size:15px;font-family:var(--display);background:var(--verm);color:var(--onverm)}
+.link{text-align:center;font-size:13px;color:var(--teal);font-weight:700}
+.new{display:inline-block;font-size:10px;font-weight:700;color:var(--onverm);background:var(--teal);border-radius:5px;padding:0 6px;margin-left:4px;vertical-align:2px}
+/* 試験を選ぶタイル */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--card);border:1px solid var(--hair);border-radius:16px;padding:12px 8px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13.5px;font-weight:700;text-align:center}
+.tile svg{width:46px;height:34px}
+.tile.sel{border:2px solid var(--verm);padding:11px 7px 9px}
+.tile small{font-weight:400;font-size:11px;color:var(--muted)}
+.tile.more{border-style:dashed;color:var(--muted);font-weight:500;justify-content:center}
+.seg{display:flex;gap:6px}
+.seg span{flex:1;text-align:center;border:1px solid var(--hair);border-radius:12px;padding:8px 0;font-size:13.5px;background:var(--card)}
+.seg span.on{background:var(--verm);border-color:var(--verm);color:var(--onverm);font-weight:700}
+.lbl{font-size:12px;color:var(--muted);font-weight:700;margin-bottom:-6px}
+.subjects{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.subjects span{aspect-ratio:1;max-width:100%;display:grid;place-items:center;border-radius:14px;font-family:var(--display);font-weight:900;font-size:22px;border:1px solid var(--hair);background:var(--card);color:var(--muted)}
+.subjects span.on{background:var(--teal);color:var(--card);border-color:var(--teal)}
+/* 問題カード */
+.qcard{background:var(--card);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 24px -14px rgba(0,0,0,.45)}
+.qhead{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--muted)}
+.badge{font-size:11px;font-weight:700;color:var(--verm);border:1px solid var(--verm);border-radius:6px;padding:0 6px}
+.qtext{font-family:var(--display);font-weight:700;font-size:16px;line-height:1.5}
+.chs{display:flex;gap:6px}
+.chs span{flex:1;text-align:center;border:1px solid var(--hair);border-radius:10px;padding:8px 0;font-size:13.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chs span.ok{background:var(--moss);color:var(--onverm);border-color:var(--moss)}
+.chs.col{flex-direction:column}
+.chs.col span{text-align:left;padding:8px 12px;white-space:normal}
+.chs.col span.pick{border:2px solid var(--verm);padding:7px 11px}
+.pack{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:12px 14px}
+.book{width:42px;height:54px;border-radius:5px 9px 9px 5px;background:var(--teal);color:var(--card);display:grid;place-items:center;font-family:var(--display);font-weight:900;font-size:13px;flex:none;box-shadow:inset 5px 0 0 rgba(0,0,0,.18)}
+.book.b2{background:var(--verm);color:var(--onverm)}
+.pack div{display:flex;flex-direction:column;min-width:0;font-size:13px}
+.pack b{font-family:var(--display);font-size:15px}
+.pack span{color:var(--muted);font-size:12px}
+.meter{height:6px;border-radius:3px;background:var(--sand);overflow:hidden;margin-top:5px}
+.meter i{display:block;height:100%;background:var(--moss)}
+.sum{background:var(--card);border-radius:16px;padding:12px 14px;font-size:13px;display:flex;flex-direction:column;gap:8px}
+.sum div{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.sum span{color:var(--muted)}
+.mini{display:flex;gap:4px}
+.mini i{width:20px;height:20px;border-radius:6px;display:block}
+.donec{display:grid;place-items:center;gap:6px;padding-top:12px;text-align:center}
+.bigc{width:64px;height:64px;border-radius:50%;background:color-mix(in srgb,var(--moss) 20%,transparent);color:var(--moss);display:grid;place-items:center;font-size:30px;font-weight:900}
+/* ホーム */
+.hm-top{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}
+.hm-title{font-family:var(--display);font-weight:900;font-size:26px;line-height:1.25;margin:0}
+.days{font-size:12.5px;color:var(--muted);margin-top:-8px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stats div{background:var(--card);border-radius:14px;padding:9px 6px;text-align:center;font-size:11px;color:var(--muted)}
+.stats b{display:block;font-family:var(--display);font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
+.weak{background:var(--card);border-radius:16px;padding:12px 14px;font-size:13px;display:flex;flex-direction:column;gap:6px}
+.weak b{font-family:var(--display);font-size:14px}
+.chip{display:inline-block;font-size:12px;border-radius:99px;padding:2px 10px;background:var(--sand);margin:0 4px 4px 0}
+.nav{display:flex;justify-content:space-around;border-top:1px solid var(--hair);padding:8px 0 12px;font-size:11px;color:var(--muted)}
+.nav b{color:var(--verm)}
+/* オーバーレイ */
+.app{position:absolute;inset:0;top:26px;background:#fff;display:flex;flex-direction:column;gap:10px;padding:10px 14px}
+.app .ah{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;color:#222}
+.app .ah i{width:22px;height:16px;border-radius:4px;background:#C4302B}
+.app .blk{height:120px;border-radius:10px;background:#E6E6E6}
+.app .ln{height:9px;border-radius:5px;background:#EEE;width:80%}
+.scrim{position:absolute;inset:0;top:26px;background:var(--scrim)}
+.sheet{position:absolute;left:0;right:0;bottom:0;height:88%;background:var(--paper);border-radius:24px 24px 0 0;padding:18px 18px 18px;display:flex;flex-direction:column;gap:12px}
+.handle{width:40px;height:4px;border-radius:2px;background:var(--hair);align-self:center;margin-top:-8px}
+.oh{font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+.oq{font-family:var(--display);font-weight:900;font-size:19px;line-height:1.4;margin:0}
+.rets{display:flex;flex-direction:column;gap:8px}
+.rets span{background:var(--card);border:1px solid var(--hair);border-radius:14px;padding:11px 14px;font-size:14px}
+.rets span.top{border:2px solid var(--verm);padding:10px 13px;font-weight:700}
+.rets small{display:block;font-size:11px;color:var(--muted);font-weight:400}
+.add{border:1px dashed var(--hair);border-radius:16px;padding:12px 14px;font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.add b{color:var(--teal)}
+</style>
+
+<div class="wrap">
+<h1>選んだ目標を、毎日の1問まで届ける</h1>
+<p class="lead">今は「伸ばしたいこと」を選んでも保存されるだけで、問題が入っていないため1問も出ません。下の案では、選んだ試験の問題集を最初から入れておき、ホーム・1問・戻る場所・本棚がその試験に合わせて変わります。運転免許を選んだ人の場合で並べています。</p>
+
+<div class="layout">
+<div class="notes">
+  <section>
+    <span class="tag">いちばん大事なこと</span>
+    <p>はじめの画面が終わった時点で、選んだ試験の問題がもう入っている。次に YouTube を開いたとき、見本で見たのと同じ種類の1問が出る。</p>
+  </section>
+  <section>
+    <span class="tag">選んだものが効く場所</span>
+    <table class="map">
+      <tr><td>1問</td><td>同梱の「運転免許 学科」から出る</td></tr>
+      <tr><td>ホーム</td><td>見出しが「運転免許」。今日解いた数と、よく間違える分野</td></tr>
+      <tr><td>戻る場所</td><td>「運転免許の勉強」が先頭（選んだ状態にはしない）</td></tr>
+      <tr><td>本棚</td><td>最初の1冊として並ぶ。問題集を作るときの試験名が入っている</td></tr>
+    </table>
+  </section>
+  <section>
+    <span class="tag">増える画面は1枚</span>
+    <p>「伸ばしたいこと」の次に「どれ？」を1枚足します。文字は打たず、タイルを押すだけ。同梱がない試験は「ほかの試験」から名前を入れ、問題集は作る画面へ案内します。</p>
+  </section>
+  <section>
+    <span class="tag">同梱する問題集（案）</span>
+    <ul>
+      <li>資格・検定：運転免許 学科／簿記3級／ITパスポート</li>
+      <li>受験・学校：国・数・英・理（中学の範囲から）</li>
+      <li>語学：英単語</li>
+      <li>頭の回転：計算（その場で作るので数に限りなし）</li>
+    </ul>
+    <p style="margin-top:6px">1つあたり50問前後。中身の正しさを誰が確かめるかは、実装の前に決める必要があります。</p>
+  </section>
+</div>
+
+<div>
+<div class="group">
+<h2>はじめの画面（⑤の次に1枚足す）</h2>
+<div class="phones">
+
+  <div class="ph">
+    <div class="phone">
+      <div class="bar"><span>9:41</span><span>●●●</span></div>
+      <div class="dots"><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i></div>
+      <div class="back">‹</div>
+      <div class="scr">
+        <p class="q">どの試験？<span class="new">新</span></p>
+        <div class="tiles">
+          <div class="tile sel">
+            <svg viewBox="0 0 46 34" aria-hidden="true"><rect x="5" y="12" width="36" height="13" rx="5" fill="var(--verm)"/><path d="M11 12l5-7h14l5 7" fill="none" stroke="var(--verm)" stroke-width="3"/><circle cx="13" cy="27" r="4" fill="var(--ink)"/><circle cx="33" cy="27" r="4" fill="var(--ink)"/></svg>
+            運転免許<small>学科 50問</small></div>
+          <div class="tile">
+            <svg viewBox="0 0 46 34" aria-hidden="true"><rect x="9" y="3" width="28" height="28" rx="4" fill="var(--sand)" stroke="var(--teal)" stroke-width="2"/><path d="M14 11h18M14 17h18M14 23h10" stroke="var(--teal)" stroke-width="2.5"/></svg>
+            簿記3級<small>仕訳 50問</small></div>
+          <div class="tile">
+            <svg viewBox="0 0 46 34" aria-hidden="true"><rect x="6" y="5" width="34" height="20" rx="3" fill="var(--sand)" stroke="var(--teal)" stroke-width="2"/><path d="M15 31h16" stroke="var(--teal)" stroke-width="3"/><path d="M16 12l-4 3 4 3M30 12l4 3-4 3" fill="none" stroke="var(--teal)" stroke-width="2"/></svg>
+            ITパスポート<small>50問</small></div>
+          <div class="tile more">＋ ほかの試験</div>
+        </div>
+        <div class="grow"></div>
+        <div class="btn">これにする</div>
+      </div>
+    </div>
+    <div class="cap"><b>資格・検定を選んだ人</b>。押すだけで決まる。問題の数も見えるので「入っている」ことが分かる</div>
+  </div>
+
+  <div class="ph">
+    <div class="phone">
+      <div class="bar"><span>9:41</span><span>●●●</span></div>
+      <div class="dots"><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i></div>
+      <div class="back">‹</div>
+      <div class="scr">
+        <p class="q">どの教科？<span class="new">新</span></p>
+        <div class="lbl">いま</div>
+        <div class="seg"><span class="on">中学</span><span>高校</span><span>大学受験</span></div>
+        <div class="lbl">教科（いくつでも）</div>
+        <div class="subjects"><span class="on">国</span><span class="on">数</span><span>英</span><span class="on">理</span></div>
+        <div class="grow"></div>
+        <div class="btn">この3つにする</div>
+      </div>
+    </div>
+    <div class="cap"><b>受験・学校を選んだ人</b>。同じ1枚で、段階と教科を押して選ぶ</div>
+  </div>
+
+  <div class="ph">
+    <div class="phone">
+      <div class="bar"><span>9:41</span><span>●●●</span></div>
+      <div class="dots"><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i></div>
+      <div class="back">‹</div>
+      <div class="scr">
+        <p class="q">こんな1問が出ます</p>
+        <div class="qcard">
+          <div class="qhead"><span class="badge">運転免許</span><span>問 12 / 50</span></div>
+          <div class="qtext">一般道での普通車の法定速度は？</div>
+          <div class="chs"><span>50km/h</span><span class="ok">60km/h</span><span>80km/h</span></div>
+        </div>
+        <div class="pack">
+          <div class="book">免許</div>
+          <div><b>運転免許 学科</b><span>50問 入れておきます</span></div>
+        </div>
+        <div class="grow"></div>
+        <div class="btn">次へ</div>
+      </div>
+    </div>
+    <div class="cap">見本は<b>選んだ試験の本物の1問</b>。下に、入る問題集をそのまま見せる</div>
+  </div>
+
+  <div class="ph">
+    <div class="phone">
+      <div class="bar"><span>9:41</span><span>●●●</span></div>
+      <div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i></div>
+      <div class="scr">
+        <div class="donec"><div class="bigc">✓</div><p class="q">準備できました</p></div>
+        <div class="sum">
+          <div><span>守るアプリ</span><div class="mini"><i style="background:#C4302B"></i><i style="background:#C13584"></i></div></div>
+          <div><span>出る1問</span><b>運転免許 学科</b></div>
+          <div><span>問題の数</span><b>50問</b></div>
+        </div>
+        <div class="grow"></div>
+        <div class="btn">はじめる</div>
+      </div>
+    </div>
+    <div class="cap">完了の画面で、<b>何が出るか</b>を最後にもう一度見せる</div>
+  </div>
+
+</div>
+</div>
+
+<div class="group">
+<h2>そのあとの毎日</h2>
+<div class="phones">
+
+  <div class="ph">
+    <div class="phone">
+      <div class="bar"><span>9:41</span><span>●●●</span></div>
+      <div class="scr top">
+        <div class="hm-top"><span>チェックポイント</span><span>設定</span></div>
+        <p class="hm-title">運転免許</p>
+        <div class="days">はじめて 4日目</div>
+        <div class="stats">
+          <div><b>3</b>今日の1問</div>
+          <div><b>2</b>正解</div>
+          <div><b>18</b>ここまで</div>
+        </div>
+        <div class="weak">
+          <b>よく間違える</b>
+          <div><span class="chip">標識</span><span class="chip">駐車・停車</span></div>
+          <span style="font-size:12px;color:var(--muted)">次の1問は、ここから多めに出ます</span>
+        </div>
+        <div class="pack">
+          <div class="book">免許</div>
+          <div style="flex:1"><b>運転免許 学科</b><span>18 / 50 解いた</span><div class="meter"><i style="width:36%"></i></div></div>
+        </div>
+        <div class="grow"></div>
+      </div>
+      <div class="nav"><b>ホーム</b><span>本棚</span><span>記録</span></div>
+    </div>
+    <div class="cap"><b>ホーム</b>の見出しが選んだ試験になり、開くたびに解いた数がたまっていく</div>
+  </div>
+
+  <div class="ph">
+    <div class="phone">
+      <div class="bar"><span>9:41</span><span>●●●</span></div>
+      <div class="app"><div class="ah"><i></i>YouTube</div><div class="blk"></div><div class="ln"></div><div class="ln" style="width:55%"></div></div>
+      <div class="scrim"></div>
+      <div class="sheet">
+        <div class="handle"></div>
+        <div class="oh"><span>YouTube の前に、1問</span><span class="badge">運転免許</span></div>
+        <p class="oq">黄色の灯火の点滅信号では、どうする？</p>
+        <div class="chs col">
+          <span>必ず一時停止する</span>
+          <span class="pick">他の交通に注意して進める</span>
+          <span>止まって青を待つ</span>
+        </div>
+        <div class="grow"></div>
+        <div class="btn">解答する</div>
+      </div>
+    </div>
+    <div class="cap">アプリを開くと、<b>同梱の問題集から1問</b>。はじめの画面で見たのと同じ形</div>
+  </div>
+
+  <div class="ph">
+    <div class="phone">
+      <div class="bar"><span>9:41</span><span>●●●</span></div>
+      <div class="app"><div class="ah"><i></i>YouTube</div><div class="blk"></div><div class="ln"></div></div>
+      <div class="scrim"></div>
+      <div class="sheet">
+        <div class="handle"></div>
+        <div class="oh"><span>15分 使ったあと</span><span></span></div>
+        <p class="oq">終わったらどこに戻る？</p>
+        <div class="rets">
+          <span class="top">運転免許の勉強<small>選んだ試験から</small></span>
+          <span>勉強</span>
+          <span>読書</span>
+          <span>アプリ開発</span>
+        </div>
+        <div class="grow"></div>
+        <div class="btn">開く</div>
+      </div>
+    </div>
+    <div class="cap"><b>戻る場所</b>の先頭が「運転免許の勉強」。選んだ状態にはしないので、押すのは自分</div>
+  </div>
+
+  <div class="ph">
+    <div class="phone">
+      <div class="bar"><span>9:41</span><span>●●●</span></div>
+      <div class="scr top">
+        <p class="hm-title" style="font-size:22px">運転免許の本棚</p>
+        <div class="pack">
+          <div class="book">免許</div>
+          <div style="flex:1"><b>運転免許 学科</b><span>はじめから入っています · 50問</span><div class="meter"><i style="width:36%"></i></div></div>
+        </div>
+        <div class="add">
+          <b>＋ 問題集を足す</b>
+          <span>試験名「運転免許」が入った状態で作る画面が開きます</span>
+        </div>
+        <div class="grow"></div>
+      </div>
+      <div class="nav"><span>ホーム</span><b>本棚</b><span>記録</span></div>
+    </div>
+    <div class="cap"><b>本棚</b>には同梱の1冊が最初から並ぶ。足すときも試験名を打ち直さない</div>
+  </div>
+
+</div>
+</div>
+</div>
+</div>
+</div>
